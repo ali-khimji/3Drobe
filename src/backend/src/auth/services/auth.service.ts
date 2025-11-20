@@ -1,5 +1,5 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { UsersService } from '../users/users.service';
+import { UsersService } from '../../users/services/users.service';
 import * as bcrypt from 'bcryptjs';
 import { JwtService } from '@nestjs/jwt';
 import { OAuth2Client } from 'google-auth-library';
@@ -12,7 +12,6 @@ export class AuthService {
   private readonly usersService: UsersService,
   private readonly jwtService: JwtService,
 ) {}
-
 
   async register(name: string, email: string, password: string) {
     const existingUser = await this.usersService.findByEmail(email);
@@ -47,9 +46,8 @@ export class AuthService {
 
     const payload = ticket.getPayload();
     if (!payload) throw new UnauthorizedException('Google login failed');
-
-const { sub, email, name, picture } = payload;
-
+    
+    const { sub, email, name, picture } = payload;
 
     let user = await this.usersService.findByGoogleId(sub);
 
@@ -66,18 +64,15 @@ const { sub, email, name, picture } = payload;
   }
 
   private generateToken(user: any) {
-  const payload = { sub: user._id, email: user.email };
+    const payload = { sub: user._id, email: user.email };
 
-  // Convert mongoose document → plain object
-  const userObj = user.toObject ? user.toObject() : user;
+    const userObj = user.toObject ? user.toObject() : user;
 
-  // Remove hashed password
-  delete userObj.password;
+    delete userObj.password;
 
-  return {
-    access_token: this.jwtService.sign(payload),
-    user: userObj,
-  };
-}
-
+    return {
+      access_token: this.jwtService.sign(payload),
+      user: userObj,
+    };
+  }
 }
