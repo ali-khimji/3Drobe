@@ -1,0 +1,38 @@
+import { InjectModel } from "@nestjs/mongoose";
+import { User, UserDocument } from "../schemas/user.schema";
+import { Injectable } from "@nestjs/common";
+import { Model } from "mongoose";
+import { CreateUserDto } from "../dto/create-user.dto";
+
+@Injectable()
+export class UsersService {
+  constructor(
+    @InjectModel(User.name)
+    private readonly userModel: Model<UserDocument>,
+  ) {}
+
+  async create(data: CreateUserDto): Promise<UserDocument> {
+    const created = new this.userModel(data);
+    return created.save();
+  }
+
+  async findByGoogleId(googleId: string): Promise<UserDocument | null> {
+    return this.userModel.findOne({ googleId }).exec();
+  }skdsjklds
+
+  async findById(id: string): Promise<UserDocument | null> {
+    return this.userModel.findById(id).exec();
+  }
+
+  async findByEmail(email: string): Promise<UserDocument | null> {
+    return this.userModel.findOne({ email }).exec();
+  }
+
+  async update(id: string, data: Partial<User>): Promise<UserDocument | null> {
+    return this.userModel.findByIdAndUpdate(id, data, { new: true }).exec();
+  }
+
+  async delete(id: string): Promise<void> {
+    await this.userModel.findByIdAndDelete(id).exec();
+  }
+}
