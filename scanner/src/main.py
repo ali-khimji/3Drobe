@@ -2,7 +2,7 @@ import argparse
 from pathlib import Path
 import sys
 
-from pipeline.dummy_pipeline import ScanConfig, run_dummy_pipeline
+from .pipeline.dummy_pipeline import ScanConfig, run_dummy_pipeline
 
 
 def parse_args() -> argparse.Namespace:
