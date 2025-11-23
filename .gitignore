@@ -137,3 +137,54 @@ dist
 # Vite logs files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+
+###############################################################
+# ==========================
+# PYTHON SCANNER ADDITIONS
+# ==========================
+###############################################################
+
+# Virtual environments
+scanner/.venv/
+scanner/venv/
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Scanner outputs (meshes, measurements)
+scanner/data/outputs/
+
+# Raw scan images (large files) — REMOVE THIS if you want test images committed
+scanner/data/scans/
+
+# Python build / packaging
+build/
+dist/
+*.egg-info/
+
+###############################################################
+# ==========================
+# OS / EDITOR NOISE
+# ==========================
+###############################################################
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+desktop.ini
+
+# VS Code local settings
+.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
