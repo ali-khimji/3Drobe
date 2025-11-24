@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import {
   View,
@@ -12,11 +11,9 @@ import {
 import { useNavigation } from "@react-navigation/native";
 import SuitAnimation from "../components/SuitAnimation";
 
-/* STATIC IMAGE IMPORTS (mandatory for mobile/iOS/Android) */
-/* STATIC IMAGE IMPORTS (mandatory for mobile/iOS/Android) */
+/* STATIC IMAGE IMPORTS */
 const googleIcon = require("../icons/google.png");
 const appleIcon = require("../icons/apple.png");
-
 
 export default function SignUpScreen() {
   const navigation = useNavigation();
@@ -70,6 +67,7 @@ export default function SignUpScreen() {
             <Text style={styles.signupButtonText}>Sign Up</Text>
           </TouchableOpacity>
 
+          {/* ➤ Already have an account */}
           <TouchableOpacity
             onPress={() => navigation.navigate("SignIn" as never)}
           >
@@ -79,7 +77,9 @@ export default function SignUpScreen() {
           {/* GOOGLE BUTTON BELOW FORM */}
           <TouchableOpacity
             style={styles.smallGoogleButton}
-            onPress={() => Linking.openURL("https://accounts.google.com/signin")}
+            onPress={() =>
+              Linking.openURL("https://accounts.google.com/signin")
+            }
           >
             <Image source={googleIcon} style={styles.smallGoogleIcon} />
             <Text style={styles.smallGoogleText}>Continue with Google</Text>
@@ -92,7 +92,9 @@ export default function SignUpScreen() {
           {/* Continue with Google */}
           <TouchableOpacity
             style={styles.googleButton}
-            onPress={() => Linking.openURL("https://accounts.google.com/signin")}
+            onPress={() =>
+              Linking.openURL("https://accounts.google.com/signin")
+            }
           >
             <Image source={googleIcon} style={styles.googleIcon} />
             <Text style={styles.googleText}>Continue with Google</Text>
@@ -114,6 +116,14 @@ export default function SignUpScreen() {
           >
             <Text style={styles.emailText}>Sign Up with Email</Text>
           </TouchableOpacity>
+
+          {/* ➤ NEW SIGN IN BUTTON ON MAIN PAGE */}
+          <TouchableOpacity
+            style={styles.signInButton}
+            onPress={() => navigation.navigate("SignIn" as never)}
+          >
+            <Text style={styles.signInText}>Already have an account? Sign In</Text>
+          </TouchableOpacity>
         </>
       )}
     </View>
@@ -121,14 +131,14 @@ export default function SignUpScreen() {
 }
 
 /* ----------------------------------------------------------- */
-/* 🔵 Blue Neon Glow Style (applies to ALL ROUND BUTTONS) */
+/* 🔵 Blue Neon Glow Style */
 /* ----------------------------------------------------------- */
 const glow = {
   shadowColor: "#4aa8ff",
   shadowOffset: { width: 0, height: 0 },
   shadowOpacity: 0.8,
   shadowRadius: 18,
-  elevation: 15, // Android glow
+  elevation: 15,
 };
 
 /* ----------------------------------------------------------- */
@@ -227,6 +237,7 @@ const styles = StyleSheet.create({
     padding: 15,
     borderRadius: 12,
     marginTop: 10,
+    ...glow,
   },
   signupButtonText: {
     textAlign: "center",
@@ -242,7 +253,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
 
-  /* ——— SMALL GOOGLE BUTTON (UNDER FORM) ——— */
+  /* ——— SMALL GOOGLE BUTTON BELOW FORM ——— */
   smallGoogleButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -262,5 +273,19 @@ const styles = StyleSheet.create({
     color: "white",
     fontSize: 16,
     fontWeight: "600",
+  },
+
+  /* ——— NEW SIGN IN BUTTON ON MAIN PAGE ——— */
+  signInButton: {
+    marginTop: 18,
+    padding: 14,
+    alignItems: "center",
+    borderRadius: 50,
+  },
+  signInText: {
+    color: "#4aa8ff",
+    fontSize: 16,
+    fontWeight: "600",
+    textAlign: "center",
   },
 });
