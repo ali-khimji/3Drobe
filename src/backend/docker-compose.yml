@@ -13,8 +13,8 @@ services:
     environment:
       - NODE_ENV=development
     volumes:
-      - ./:/app           # Mount local backend folder
-      - /app/node_modules # Keep container node_modules intact
+      - ./:/app
+      - /app/node_modules
     command: npm run start:dev
     depends_on:
       - mongo

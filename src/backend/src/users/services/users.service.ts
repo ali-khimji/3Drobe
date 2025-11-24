@@ -18,7 +18,7 @@ export class UsersService {
 
   async findByGoogleId(googleId: string): Promise<UserDocument | null> {
     return this.userModel.findOne({ googleId }).exec();
-  }skdsjklds
+  }
 
   async findById(id: string): Promise<UserDocument | null> {
     return this.userModel.findById(id).exec();
