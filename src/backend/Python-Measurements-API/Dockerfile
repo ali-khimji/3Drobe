@@ -1,20 +1,17 @@
 FROM python:3.12-slim
+FROM nvidia/cuda:12.2.0-cudnn8-runtime-ubuntu22.04
 
-WORKDIR /app
-COPY . /app
-
-# Install build dependencies
 RUN apt-get update && apt-get install -y \
-    build-essential \
-    cmake \
-    libgl1 \
-    libglib2.0-0 \
+    python3-pip python3-dev git ffmpeg libsm6 libxext6 libgl1-mesa-glx \
     && rm -rf /var/lib/apt/lists/*
 
-# Upgrade pip and install Python dependencies
-RUN pip install --upgrade pip
-RUN pip install -r requirements.txt
+WORKDIR /app
 
-EXPOSE 8001
+COPY requirements.txt .
+RUN pip3 install --upgrade pip
+RUN pip3 install -r requirements.txt
 
-CMD ["python", "app.py"]
+COPY . .
+
+EXPOSE 8000
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -65,14 +65,11 @@ export class AuthService {
 
   private generateToken(user: any) {
     const payload = { sub: user._id, email: user.email };
-
-    const userObj = user.toObject ? user.toObject() : user;
-
-    delete userObj.password;
-
     return {
-      access_token: this.jwtService.sign(payload),
-      user: userObj,
+      user_access_token: this.jwtService.sign(payload),
+      id: user._id?.toString?.() ?? user._id,
+      name: user.name,
+      email: user.email,
     };
   }
 }
