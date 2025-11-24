@@ -62,12 +62,11 @@ export class UsersController {
   @ApiBearerAuth()
   @Delete('me')
   @ApiOperation({ summary: 'Delete current authenticated user' })
-  @ApiResponse({ status: 200, description: 'User deleted', schema: { example: { message: 'User deleted' } } })
+  @ApiResponse({ status: 200, description: 'User deleted' })
   @ApiResponse({ status: 404, description: 'User not found' })
   async deleteMe(@Req() req: any) {
     const user = await this.usersService.findById(req.user._id);
     if (!user) throw new NotFoundException('User not found');
     await this.usersService.delete(req.user._id);
-    return { message: 'User deleted' };
   }
 }
