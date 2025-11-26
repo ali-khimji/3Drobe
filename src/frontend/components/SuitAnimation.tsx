@@ -9,19 +9,30 @@ import {
 } from "react-native";
 import Lottie from "lottie-react";
 
-// ✅ FIX: STATIC IMPORT so iOS does NOT crash
+// static import (required on iOS)
 import businessmanAnimation from "./businessman-notes.json";
+
+// --- FIX: Let TypeScript know window exists on web ---
+declare const window: any;
 
 export default function SuitAnimation() {
   const rotateX = useRef(new Animated.Value(0)).current;
   const rotateY = useRef(new Animated.Value(0)).current;
 
+  // ------------------------------
+  // MOUSE MOVE (WEB ONLY)
+  // ------------------------------
   const handleMouseMove = (e: any) => {
-    const x = e.nativeEvent.clientX;
-    const y = e.nativeEvent.clientY;
+    if (Platform.OS !== "web") return;
 
-    const tiltX = ((y / window.innerHeight) - 0.5) * 30; // -15° to 15°
-    const tiltY = ((x / window.innerWidth) - 0.5) * 30;
+    const x = e?.nativeEvent?.clientX ?? 0;
+    const y = e?.nativeEvent?.clientY ?? 0;
+
+    const h = window?.innerHeight ?? 1;
+    const w = window?.innerWidth ?? 1;
+
+    const tiltX = ((y / h) - 0.5) * 30;
+    const tiltY = ((x / w) - 0.5) * 30;
 
     Animated.spring(rotateX, {
       toValue: tiltX,
@@ -43,6 +54,7 @@ export default function SuitAnimation() {
       toValue: 0,
       useNativeDriver: true,
     }).start();
+
     Animated.spring(rotateY, {
       toValue: 0,
       useNativeDriver: true,
@@ -51,19 +63,21 @@ export default function SuitAnimation() {
 
   return (
     <View style={styles.container}>
-      {/* Floating neon particles */}
+      {/* Background Particles */}
       <View style={styles.particlesContainer}>
         {[...Array(25)].map((_, i) => (
           <View key={i} style={styles.particle} />
         ))}
       </View>
 
-      {/* 3D interactive logo (web only) */}
+      {/* 3D Tilt Logo (Web only) */}
       {Platform.OS === "web" ? (
         <Pressable
+          {...({
+            onMouseMove: handleMouseMove,
+            onMouseLeave: resetTilt,
+          } as any)} // <-- FIX: suppress RN type errors safely
           style={styles.logoWrapper}
-          onMouseMove={handleMouseMove}
-          onMouseLeave={resetTilt}
         >
           <Animated.Text
             style={[
@@ -107,6 +121,9 @@ export default function SuitAnimation() {
   );
 }
 
+/* ------------------------------ */
+/* STYLES */
+/* ------------------------------ */
 const styles = StyleSheet.create({
   container: {
     width: "100%",
@@ -117,7 +134,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     position: "relative",
     borderBottomWidth: 2,
-    borderColor: "rgba(0, 150, 255, 0.4)",
+    borderColor: "rgba(0,150,255,0.4)",
   },
 
   logoWrapper: {
@@ -130,7 +147,7 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     color: "#00baff",
     letterSpacing: 6,
-    textShadowColor: "rgba(0, 180, 255, 1)",
+    textShadowColor: "rgba(0,180,255,1)",
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 25,
   },
@@ -144,7 +161,7 @@ const styles = StyleSheet.create({
   particle: {
     width: 6,
     height: 6,
-    backgroundColor: "rgba(0, 150, 255, 0.6)",
+    backgroundColor: "rgba(0,150,255,0.6)",
     borderRadius: 50,
     position: "absolute",
     top: Math.random() * 600,
