@@ -27,10 +27,10 @@ export default function SignUpScreen() {
     <View style={styles.container}>
       <SuitAnimation />
 
-      {/* ---------- EMAIL FORM ---------- */}
+      {/* ---------- EMAIL SIGN-UP FORM ---------- */}
       {showEmailForm ? (
         <>
-          {/* Back button */}
+          {/* Back Button */}
           <TouchableOpacity onPress={() => setShowEmailForm(false)}>
             <Text style={styles.backButton}>← Back</Text>
           </TouchableOpacity>
@@ -63,23 +63,22 @@ export default function SignUpScreen() {
             onChangeText={setConfirmPassword}
           />
 
+          {/* Create Account Button */}
           <TouchableOpacity style={styles.signupButton}>
             <Text style={styles.signupButtonText}>Sign Up</Text>
           </TouchableOpacity>
 
-          {/* ➤ Already have an account */}
+          {/* Already have account */}
           <TouchableOpacity
             onPress={() => navigation.navigate("SignIn" as never)}
           >
             <Text style={styles.link}>Already have an account? Sign In</Text>
           </TouchableOpacity>
 
-          {/* GOOGLE BUTTON BELOW FORM */}
+          {/* Small Google Button */}
           <TouchableOpacity
             style={styles.smallGoogleButton}
-            onPress={() =>
-              Linking.openURL("https://accounts.google.com/signin")
-            }
+            onPress={() => Linking.openURL("https://accounts.google.com/signin")}
           >
             <Image source={googleIcon} style={styles.smallGoogleIcon} />
             <Text style={styles.smallGoogleText}>Continue with Google</Text>
@@ -87,20 +86,18 @@ export default function SignUpScreen() {
         </>
       ) : (
         <>
-          {/* ---------- MAIN OPTIONS ---------- */}
+          {/* ---------- MAIN SIGN-UP OPTIONS ---------- */}
 
-          {/* Continue with Google */}
+          {/* Google Sign Up */}
           <TouchableOpacity
             style={styles.googleButton}
-            onPress={() =>
-              Linking.openURL("https://accounts.google.com/signin")
-            }
+            onPress={() => Linking.openURL("https://accounts.google.com/signin")}
           >
             <Image source={googleIcon} style={styles.googleIcon} />
             <Text style={styles.googleText}>Continue with Google</Text>
           </TouchableOpacity>
 
-          {/* Continue with Apple */}
+          {/* Apple Sign Up */}
           <TouchableOpacity
             style={styles.appleButton}
             onPress={() => Linking.openURL("https://appleid.apple.com")}
@@ -117,12 +114,19 @@ export default function SignUpScreen() {
             <Text style={styles.emailText}>Sign Up with Email</Text>
           </TouchableOpacity>
 
-          {/* ➤ NEW SIGN IN BUTTON ON MAIN PAGE */}
+          {/* TEST BUTTON → Goes to MainScreen */}
           <TouchableOpacity
-            style={styles.signInButton}
+            style={styles.testButton}
+            onPress={() => navigation.navigate("MainScreen" as never)}
+          >
+            <Text style={styles.testButtonText}>Continue to App (Test)</Text>
+          </TouchableOpacity>
+
+          {/* Already have account */}
+          <TouchableOpacity
             onPress={() => navigation.navigate("SignIn" as never)}
           >
-            <Text style={styles.signInText}>Already have an account? Sign In</Text>
+            <Text style={styles.link}>Already have an account? Sign In</Text>
           </TouchableOpacity>
         </>
       )}
@@ -165,7 +169,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
 
-  /* ——— GOOGLE MAIN BUTTON ——— */
+  /* --- GOOGLE BUTTON --- */
   googleButton: {
     flexDirection: "row",
     backgroundColor: "white",
@@ -186,7 +190,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
 
-  /* ——— APPLE MAIN BUTTON ——— */
+  /* --- APPLE BUTTON --- */
   appleButton: {
     flexDirection: "row",
     backgroundColor: "white",
@@ -208,7 +212,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
 
-  /* ——— EMAIL SIGN-UP BUTTON ——— */
+  /* --- EMAIL BUTTON --- */
   emailButton: {
     backgroundColor: "#1e90ff",
     padding: 16,
@@ -223,7 +227,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
 
-  /* ——— FORM INPUTS ——— */
+  /* --- INPUTS --- */
   input: {
     backgroundColor: "white",
     padding: 15,
@@ -253,7 +257,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
 
-  /* ——— SMALL GOOGLE BUTTON BELOW FORM ——— */
+  /* --- SMALL GOOGLE BUTTON --- */
   smallGoogleButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -275,17 +279,18 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
 
-  /* ——— NEW SIGN IN BUTTON ON MAIN PAGE ——— */
-  signInButton: {
-    marginTop: 18,
+  /* --- TEST BUTTON → Go to MainScreen --- */
+  testButton: {
+    backgroundColor: "#4aa8ff",
     padding: 14,
-    alignItems: "center",
     borderRadius: 50,
+    alignItems: "center",
+    marginTop: 25,
+    ...glow,
   },
-  signInText: {
-    color: "#4aa8ff",
-    fontSize: 16,
-    fontWeight: "600",
-    textAlign: "center",
+  testButtonText: {
+    color: "white",
+    fontWeight: "700",
+    fontSize: 18,
   },
 });
