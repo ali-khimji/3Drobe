@@ -11,7 +11,7 @@ export class UsersService {
     private readonly userModel: Model<UserDocument>,
   ) {}
 
-  async create(data: CreateUserDto): Promise<UserDocument> {
+  async create(data: Partial<User>): Promise<UserDocument> {
     const created = new this.userModel(data);
     return created.save();
   }
@@ -26,6 +26,16 @@ export class UsersService {
 
   async findByEmail(email: string): Promise<UserDocument | null> {
     return this.userModel.findOne({ email }).exec();
+  }
+
+  // -------------------------------------------
+  // EMAIL VERIFICATION SUPPORT
+  // -------------------------------------------
+  async findByVerificationToken(token: string): Promise<UserDocument | null> {
+    return this.userModel.findOne({
+      emailVerificationToken: token,
+      emailVerificationTokenExpires: { $gt: new Date() }, // still valid
+    }).exec();
   }
 
   async update(id: string, data: Partial<User>): Promise<UserDocument | null> {

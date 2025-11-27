@@ -19,6 +19,17 @@ export class User {
 
   @Prop()
   avatarUrl: string;
+
+  /** NEW FIELDS **/
+  @Prop({ default: false })
+  isEmailVerified: boolean;
+
+  @Prop({ type: String, default: null })
+  emailVerificationToken: string | null;
+
+  @Prop({ type: Date, default: null })
+  emailVerificationTokenExpires: Date | null;
+
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);
