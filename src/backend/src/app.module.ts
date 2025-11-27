@@ -5,7 +5,6 @@ import databaseConfig from './config/database.config';
 import awsConfig from './config/aws.config';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
-import { MeasurementsModule } from './measurements/measurements.module';
 
 @Module({
   imports: [
@@ -22,7 +21,6 @@ import { MeasurementsModule } from './measurements/measurements.module';
         uri: config.get<string>('database.uri'),
       }),
     }),
-    MeasurementsModule,
     UsersModule,
     AuthModule,
   ],
