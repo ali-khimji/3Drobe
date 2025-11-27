@@ -1,8 +1,17 @@
-import { Controller, Post, Body, BadRequestException, UnauthorizedException } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Get,
+  Body,
+  Query,
+  BadRequestException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { AuthService } from '../services/auth.service';
 import { RegisterDto } from '../dto/register.dto';
 import { LoginDto } from '../dto/login.dto';
 import { GoogleLoginDto } from '../dto/google-login.dto';
+import { VerifyEmailDto } from '../dto/email-verify.dto';
 import { AuthResponseDto } from '../dto/auth-response.dto';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 
@@ -11,13 +20,15 @@ import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-
+  // -------------------------------------------------
+  // REGISTER USER
+  // -------------------------------------------------
   @Post('register')
   @ApiOperation({ summary: 'Register a new user' })
-  @ApiResponse({ status: 201, type: AuthResponseDto })
+  @ApiResponse({ status: 201, description: 'Verification email sent' })
   @ApiResponse({ status: 400, description: 'Invalid input' })
   @ApiResponse({ status: 401, description: 'Email already exists' })
-  async register(@Body() body: RegisterDto): Promise<AuthResponseDto> {
+  async register(@Body() body: RegisterDto) {
     try {
       const { name, email, password } = body;
       return await this.authService.register(name, email, password);
@@ -27,7 +38,26 @@ export class AuthController {
     }
   }
 
+  // -------------------------------------------------
+  // VERIFY EMAIL (CLICKED FROM EMAIL LINK)
+  // -------------------------------------------------
+  @Get('verify-email')
+  @ApiOperation({
+    summary: 'Verify a user email via token sent to email inbox',
+  })
+  @ApiResponse({ status: 200, description: 'Email verified successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid or expired token' })
+  async verifyEmail(@Query('token') token: string) {
+    try {
+      return await this.authService.verifyEmail(token);
+    } catch (err) {
+      throw new BadRequestException('Invalid or expired token');
+    }
+  }
 
+  // -------------------------------------------------
+  // LOGIN WITH EMAIL + PASSWORD
+  // -------------------------------------------------
   @Post('login')
   @ApiOperation({ summary: 'Login with email and password' })
   @ApiResponse({ status: 200, type: AuthResponseDto })
@@ -43,12 +73,17 @@ export class AuthController {
     }
   }
 
+  // -------------------------------------------------
+  // LOGIN WITH GOOGLE
+  // -------------------------------------------------
   @Post('login/google')
   @ApiOperation({ summary: 'Login with Google ID token' })
   @ApiResponse({ status: 200, type: AuthResponseDto })
   @ApiResponse({ status: 400, description: 'Invalid input' })
-  @ApiResponse({ status: 401, description: 'Invalid Google token or credentials' })
-  async loginWithGoogle(@Body() body: GoogleLoginDto): Promise<AuthResponseDto> {
+  @ApiResponse({ status: 401, description: 'Invalid Google token' })
+  async loginWithGoogle(
+    @Body() body: GoogleLoginDto,
+  ): Promise<AuthResponseDto> {
     try {
       return await this.authService.loginWithGoogle(body.idToken);
     } catch (err) {
