@@ -2,7 +2,12 @@ import argparse
 from pathlib import Path
 import sys
 
-from .pipeline.dummy_pipeline import ScanConfig, run_dummy_pipeline
+# Make sure the src folder is on sys.path so we can import pipeline.*
+ROOT = Path(__file__).resolve().parent
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+
+from pipeline.dummy_pipeline import ScanConfig, run_dummy_pipeline
 
 
 def parse_args() -> argparse.Namespace:
