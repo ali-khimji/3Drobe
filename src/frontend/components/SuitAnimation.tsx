@@ -7,13 +7,15 @@ import {
   Platform,
   Animated,
 } from "react-native";
-import Lottie from "lottie-react";
 
-// static import (required on iOS)
-import businessmanAnimation from "./businessman-notes.json";
+// Cross-platform Lottie component (auto-resolves .web.tsx on web)
+import LottieAnimation from "./LottieAnimation";
 
 // --- FIX: Let TypeScript know window exists on web ---
 declare const window: any;
+
+// static import for animation data
+import businessmanAnimation from "./businessman-notes.json";
 
 export default function SuitAnimation() {
   const rotateX = useRef(new Animated.Value(0)).current;
@@ -108,10 +110,10 @@ export default function SuitAnimation() {
         <Text style={styles.logoText}>3DROBE</Text>
       )}
 
-      {/* Lottie Animation */}
+      {/* Lottie Animation - Cross-platform */}
       <View style={styles.lottieWrapper}>
-        <Lottie
-          animationData={businessmanAnimation}
+        <LottieAnimation
+          source={businessmanAnimation}
           autoPlay
           loop
           style={{ width: 240, height: 240 }}
