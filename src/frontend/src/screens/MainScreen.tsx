@@ -11,9 +11,11 @@ import { LinearGradient } from "expo-linear-gradient";
 import { BlurView } from "expo-blur";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
+import { useAuth } from "../context/AuthContext";
 
 export default function MainScreen() {
   const navigation = useNavigation();
+  const { signOut } = useAuth();
 
   // Camera permission hook
   const [permission, requestPermission] = useCameraPermissions();
@@ -36,10 +38,10 @@ export default function MainScreen() {
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* 🔵 BACK BUTTON */}
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={22} color="#4aa8ff" />
-          <Text style={styles.backText}>Back</Text>
+        {/* 🔵 SIGN OUT BUTTON */}
+        <TouchableOpacity style={styles.backButton} onPress={signOut}>
+          <Ionicons name="log-out-outline" size={22} color="#4aa8ff" />
+          <Text style={styles.backText}>Sign Out</Text>
         </TouchableOpacity>
 
         {/* MAIN CARD */}

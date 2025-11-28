@@ -4,13 +4,18 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
+  Platform,
 } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Speech from "expo-speech";
 import { useNavigation } from "@react-navigation/native";
+import { StackNavigationProp } from "@react-navigation/stack";
+import { RootStackParamList } from "../navigation/RootNavigator";
+
+type ScannerNavigationProp = StackNavigationProp<RootStackParamList, 'Scanner'>;
 
 export default function Scanner() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<ScannerNavigationProp>();
 
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
@@ -122,7 +127,7 @@ export default function Scanner() {
       {/* BACK BUTTON */}
       <TouchableOpacity
         style={styles.backButton}
-        onPress={() => navigation.goBack()}
+        onPress={() => navigation.navigate('MainScreen')}
       >
         <Text style={styles.backText}>← Back</Text>
       </TouchableOpacity>
@@ -166,12 +171,13 @@ const styles = StyleSheet.create({
 
   backButton: {
     position: "absolute",
-    top: 50,
+    top: Platform.OS === 'web' ? 20 : 50,
     left: 20,
     backgroundColor: "rgba(0,0,0,0.6)",
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: 8,
+    zIndex: 10,
   },
   backText: { color: "white", fontSize: 18 },
 

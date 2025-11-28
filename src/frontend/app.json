@@ -3,13 +3,28 @@
     "name": "3Drobe",
     "slug": "3drobe",
     "version": "1.0.0",
+    "scheme": "3drobe",
     "orientation": "portrait",
-    "platforms": ["ios", "android", "web"],
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.SE4450.3drobe"
     },
     "web": {
       "bundler": "metro"
-    }
+    },
+    "android": {
+      "package": "com.SE4450.3drobe"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "fb3d3bf0-2854-49db-b39d-1b09368dd518"
+      }
+    },
+    "owner": "amahdi4"
   }
 }

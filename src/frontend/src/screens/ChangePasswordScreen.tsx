@@ -42,6 +42,14 @@ export default function ChangePasswordScreen() {
 
   return (
     <View style={styles.container}>
+      {/* Back Button */}
+      <TouchableOpacity 
+        style={styles.backButton} 
+        onPress={() => navigation.navigate('SignIn' as never)}
+      >
+        <Text style={styles.backButtonText}>← Back</Text>
+      </TouchableOpacity>
+
       <SuitAnimation />
 
       <Text style={styles.title}>Reset Your Password</Text>
@@ -76,6 +84,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#0e1a2b',
     padding: 20,
     justifyContent: 'center',
+  },
+  backButton: {
+    position: 'absolute',
+    top: 50,
+    left: 20,
+    zIndex: 10,
+  },
+  backButtonText: {
+    color: '#4aa8ff',
+    fontSize: 18,
+    fontWeight: '600',
   },
   title: {
     color: 'white',

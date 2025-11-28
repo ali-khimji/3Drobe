@@ -12,7 +12,7 @@ import Preview3D from '../screens/Preview3D';
 import { useAuth } from '../context/AuthContext';
 
 export type RootStackParamList = {
-  SignUp: undefined;
+  SignUp: { showEmailForm?: boolean } | undefined;
   SignIn: undefined;
   SignOut: undefined;
   ChangePassword: undefined;
