@@ -8,7 +8,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation/RootNavigator';
 import FormInput from '../components/FormInput';
@@ -67,6 +67,15 @@ export default function SignInScreen() {
     // If successful, the AuthContext will update isAuthenticated
     // and RootNavigator will automatically navigate to AppStack
   };
+
+  // Clear error when screen loses focus
+  useFocusEffect(
+    React.useCallback(() => {
+      return () => {
+        setError(null);
+      };
+    }, [])
+  );
 
   return (
     <KeyboardAvoidingView
