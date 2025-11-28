@@ -7,7 +7,6 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-
 import SuitAnimation from '../components/SuitAnimation';
 import FormInput from '../components/FormInput';
 import GlowButton from '../components/GlowButton';
@@ -42,7 +41,6 @@ export default function ChangePasswordScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Back Button */}
       <TouchableOpacity 
         style={styles.backButton} 
         onPress={() => navigation.navigate('SignIn' as never)}

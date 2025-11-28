@@ -6,24 +6,20 @@ import {
   Pressable,
   Platform,
   Animated,
+  Dimensions,
 } from "react-native";
 
-// Cross-platform Lottie component (auto-resolves .web.tsx on web)
 import LottieAnimation from "./LottieAnimation";
-
-// --- FIX: Let TypeScript know window exists on web ---
 declare const window: any;
 
-// static import for animation data
 import businessmanAnimation from "./businessman-notes.json";
+
+const { width } = Dimensions.get('window');
 
 export default function SuitAnimation() {
   const rotateX = useRef(new Animated.Value(0)).current;
   const rotateY = useRef(new Animated.Value(0)).current;
 
-  // ------------------------------
-  // MOUSE MOVE (WEB ONLY)
-  // ------------------------------
   const handleMouseMove = (e: any) => {
     if (Platform.OS !== "web") return;
 
@@ -72,13 +68,12 @@ export default function SuitAnimation() {
         ))}
       </View>
 
-      {/* 3D Tilt Logo (Web only) */}
       {Platform.OS === "web" ? (
         <Pressable
           {...({
             onMouseMove: handleMouseMove,
             onMouseLeave: resetTilt,
-          } as any)} // <-- FIX: suppress RN type errors safely
+          } as any)}
           style={styles.logoWrapper}
         >
           <Animated.Text
@@ -110,22 +105,18 @@ export default function SuitAnimation() {
         <Text style={styles.logoText}>3DROBE</Text>
       )}
 
-      {/* Lottie Animation - Cross-platform */}
       <View style={styles.lottieWrapper}>
         <LottieAnimation
           source={businessmanAnimation}
           autoPlay
           loop
-          style={{ width: 240, height: 240 }}
+          style={{ width: Math.min(width * 0.8, 360), aspectRatio: 1 }}
         />
       </View>
     </View>
   );
 }
 
-/* ------------------------------ */
-/* STYLES */
-/* ------------------------------ */
 const styles = StyleSheet.create({
   container: {
     width: "100%",
