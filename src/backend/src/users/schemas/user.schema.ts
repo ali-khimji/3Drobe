@@ -14,6 +14,14 @@ export class User {
   @Prop()
   password: string;
 
+  @Prop({ 
+  type: String, 
+  enum: ['admin', 'normal', 'tailor'], 
+  default: 'normal' 
+  })
+  role: 'admin' | 'normal' | 'tailor';
+
+
   @Prop()
   googleId: string;
 

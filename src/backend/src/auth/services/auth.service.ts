@@ -11,11 +11,10 @@ import { sendPasswordResetEmail } from '../utils/email-reset.util';
 export class AuthService {
   private googleClient = new OAuth2Client();
 
-constructor(
-  private readonly usersService: UsersService,
-  private readonly jwtService: JwtService,
-) {}
-
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly jwtService: JwtService,
+  ) {}
 
   // -----------------------------------
   // REGISTER + EMAIL VERIFICATION
@@ -32,9 +31,10 @@ constructor(
       name,
       email,
       password: hashed,
+      role: 'normal', // DEFAULT ROLE
       isEmailVerified: false,
       emailVerificationToken: verificationToken,
-      emailVerificationTokenExpires: new Date(Date.now() + 1000 * 60 * 60 * 24), // 24 hours
+      emailVerificationTokenExpires: new Date(Date.now() + 1000 * 60 * 60 * 24),
     });
 
     await sendVerificationEmail(user.email, verificationToken);
@@ -51,14 +51,11 @@ constructor(
   async verifyEmail(token: string) {
     const user = await this.usersService.findByVerificationToken(token);
 
-    if (!user) {
-      throw new BadRequestException('Invalid or expired verification token');
-    }
+    if (!user) throw new BadRequestException('Invalid or expired verification token');
 
     user.isEmailVerified = true;
     user.emailVerificationToken = null;
     user.emailVerificationTokenExpires = null;
-
     await user.save();
 
     return { message: 'Email verified successfully!' };
@@ -84,49 +81,54 @@ constructor(
   // -----------------------------------
   // GOOGLE LOGIN (WEB + MOBILE)
   // -----------------------------------
- async loginWithGoogle(idToken: string) {
-  const ticket = await this.googleClient.verifyIdToken({
-    idToken,
-    audience: [
-      process.env.GOOGLE_WEB_CLIENT_ID!,
-      process.env.GOOGLE_IOS_CLIENT_ID!,
-      process.env.GOOGLE_ANDROID_CLIENT_ID!,
-      process.env.GOOGLE_EXPO_CLIENT_ID!,
-    ],
-  });
-
-  const payload = ticket.getPayload();
-  if (!payload) throw new UnauthorizedException('Google login failed');
-
-  const { sub, email, name, picture } = payload;
-
-  let user = await this.usersService.findByGoogleId(sub);
-
-  if (!user) {
-    user = await this.usersService.create({
-      name,
-      email,
-      googleId: sub,
-      avatarUrl: picture,
-      isEmailVerified: true,
+  async loginWithGoogle(idToken: string) {
+    const ticket = await this.googleClient.verifyIdToken({
+      idToken,
+      audience: [
+        process.env.GOOGLE_WEB_CLIENT_ID!,
+        process.env.GOOGLE_IOS_CLIENT_ID!,
+        process.env.GOOGLE_ANDROID_CLIENT_ID!,
+        process.env.GOOGLE_EXPO_CLIENT_ID!,
+      ],
     });
+
+    const payload = ticket.getPayload();
+    if (!payload) throw new UnauthorizedException('Google login failed');
+
+    const { sub, email, name, picture } = payload;
+
+    let user = await this.usersService.findByGoogleId(sub);
+
+    if (!user) {
+      user = await this.usersService.create({
+        name,
+        email,
+        googleId: sub,
+        avatarUrl: picture,
+        role: 'normal', // DEFAULT ROLE HERE TOO
+        isEmailVerified: true,
+      });
+    }
+
+    return this.generateToken(user);
   }
 
-  return this.generateToken(user);
-}
-
-
   // -----------------------------------
-  // JWT GENERATION
+  // JWT GENERATION (NOW WITH ROLE INCLUDED)
   // -----------------------------------
   private generateToken(user: any) {
-    const payload = { sub: user._id, email: user.email };
+    const payload = { 
+      sub: user._id, 
+      email: user.email,
+      role: user.role, // 🔥 Include role inside JWT token
+    };
 
     return {
       user_access_token: this.jwtService.sign(payload),
       id: user._id?.toString?.() ?? user._id,
       name: user.name,
       email: user.email,
+      role: user.role, // 🔥 Return role to frontend
     };
   }
 
@@ -136,7 +138,6 @@ constructor(
   async requestPasswordReset(email: string) {
     const user = await this.usersService.findByEmail(email);
 
-    // Do NOT reveal whether the email exists
     if (!user) {
       return { message: 'Password reset email sent if the account exists.' };
     }
@@ -144,7 +145,7 @@ constructor(
     const resetToken = crypto.randomBytes(32).toString('hex');
 
     user.passwordResetToken = resetToken;
-    user.passwordResetExpires = new Date(Date.now() + 1000 * 60 * 15); // 15 min
+    user.passwordResetExpires = new Date(Date.now() + 1000 * 60 * 15);
     await user.save();
 
     await sendPasswordResetEmail(email, resetToken);

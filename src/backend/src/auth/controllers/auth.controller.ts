@@ -6,16 +6,17 @@ import {
   Query,
   BadRequestException,
   UnauthorizedException,
+  Res,
 } from '@nestjs/common';
 import { AuthService } from '../services/auth.service';
 import { RegisterDto } from '../dto/register.dto';
 import { LoginDto } from '../dto/login.dto';
 import { GoogleLoginDto } from '../dto/google-login.dto';
-import { VerifyEmailDto } from '../dto/email-verify.dto';
 import { AuthResponseDto } from '../dto/auth-response.dto';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { RequestPasswordResetDto } from '../dto/request-password-reset.dto';
 import { ResetPasswordDto } from '../dto/reset-password.dto';
+import { join } from 'path';
 
 
 @ApiTags('Auth')
@@ -42,7 +43,7 @@ export class AuthController {
   }
 
   // -------------------------------------------------
-  // VERIFY EMAIL (CLICKED FROM EMAIL LINK)
+  // VERIFY EMAIL — SERVE HTML PAGE
   // -------------------------------------------------
   @Get('verify-email')
   @ApiOperation({
@@ -50,13 +51,21 @@ export class AuthController {
   })
   @ApiResponse({ status: 200, description: 'Email verified successfully' })
   @ApiResponse({ status: 400, description: 'Invalid or expired token' })
-  async verifyEmail(@Query('token') token: string) {
+  async verifyEmail(@Query('token') token: string, @Res() res: any) {
     try {
-      return await this.authService.verifyEmail(token);
+      await this.authService.verifyEmail(token);
+
+      return res.sendFile(
+  join(process.cwd(), 'public', 'email-verified.html'),
+);
+
     } catch (err) {
-      throw new BadRequestException('Invalid or expired token');
+      return res
+        .status(400)
+        .json({ message: 'Invalid or expired verification token' });
     }
   }
+
 
   // -------------------------------------------------
   // LOGIN WITH EMAIL + PASSWORD
