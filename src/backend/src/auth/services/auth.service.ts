@@ -5,6 +5,7 @@ import { JwtService } from '@nestjs/jwt';
 import { OAuth2Client } from 'google-auth-library';
 import * as crypto from 'crypto';
 import { sendVerificationEmail } from '../utils/email.util';
+import { sendPasswordResetEmail } from '../utils/email-reset.util';
 
 @Injectable()
 export class AuthService {
@@ -122,4 +123,50 @@ export class AuthService {
       email: user.email,
     };
   }
+
+
+  async requestPasswordReset(email: string) {
+  const user = await this.usersService.findByEmail(email);
+
+  // Do NOT reveal if email exists (security best practice)
+  if (!user) return { message: 'Password reset email sent if the account exists.' };
+
+  const resetToken = crypto.randomBytes(32).toString('hex');
+
+  user.passwordResetToken = resetToken;
+  user.passwordResetExpires = new Date(Date.now() + 1000 * 60 * 15); // 15 minutes
+  await user.save();
+
+  await sendPasswordResetEmail(email, resetToken);
+
+  return { message: 'Password reset email sent if the account exists.' };
+}
+
+
+async resetPassword(token: string, newPassword: string) {
+  const user = await this.usersService.findOne({
+    passwordResetToken: token,
+  });
+
+  if (
+    !user ||
+    !user.passwordResetExpires ||
+    user.passwordResetExpires < new Date()
+  ) {
+    throw new BadRequestException('Invalid or expired token');
+  }
+
+  const hashed = await bcrypt.hash(newPassword, 10);
+
+  user.password = hashed;
+  user.passwordResetToken = null;
+  user.passwordResetExpires = null;
+
+  await user.save();
+
+  return { message: 'Password has been reset successfully.' };
+}
+
+
+
 }

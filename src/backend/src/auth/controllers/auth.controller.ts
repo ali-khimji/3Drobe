@@ -14,6 +14,9 @@ import { GoogleLoginDto } from '../dto/google-login.dto';
 import { VerifyEmailDto } from '../dto/email-verify.dto';
 import { AuthResponseDto } from '../dto/auth-response.dto';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { RequestPasswordResetDto } from '../dto/request-password-reset.dto';
+import { ResetPasswordDto } from '../dto/reset-password.dto';
+
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -73,6 +76,21 @@ export class AuthController {
     }
   }
 
+  @Post('request-password-reset')
+  @ApiOperation({ summary: 'Request a password reset email' })
+  async requestPasswordReset(@Body() body: RequestPasswordResetDto) {
+  return await this.authService.requestPasswordReset(body.email);
+}
+
+
+@Post('reset-password')
+@ApiOperation({ summary: 'Reset password using token' })
+async resetPassword(@Body() body: ResetPasswordDto) {
+  return await this.authService.resetPassword(body.token, body.newPassword);
+}
+
+
+
   // -------------------------------------------------
   // LOGIN WITH GOOGLE
   // -------------------------------------------------
@@ -91,4 +109,7 @@ export class AuthController {
       throw new BadRequestException('Invalid input or Google token');
     }
   }
+
+
+  
 }
