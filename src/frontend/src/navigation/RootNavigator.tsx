@@ -46,9 +46,9 @@ export function AppStack() {
 }
 
 export function RootNavigator() {
-  const { token, isLoading } = useAuth();
+  const { isAuthenticated, isInitializing } = useAuth();
 
-  if (isLoading) {
+  if (isInitializing) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0e1a2b' }}>
         <ActivityIndicator size="large" color="#4aa8ff" />
@@ -56,5 +56,5 @@ export function RootNavigator() {
     );
   }
 
-  return token ? <AppStack /> : <AuthStack />;
+  return isAuthenticated ? <AppStack /> : <AuthStack />;
 }

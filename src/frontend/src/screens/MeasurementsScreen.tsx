@@ -48,7 +48,7 @@ const MeasurementsScreen: React.FC = () => {
     armLength: '24',
   };
 
-  const hasScanned = false; // TODO: Get from context/state
+  const hasScanned = true; // Set to true for testing purposes
 
   return (
     <LinearGradient

@@ -6,7 +6,9 @@ import {
   TouchableOpacity,
   ScrollView,
   Platform,
-  Dimensions,
+  SafeAreaView,
+  StatusBar,
+  useWindowDimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,11 +18,14 @@ import { RootStackParamList } from '../navigation/RootNavigator';
 import { useAuth } from '../context/AuthContext';
 import SuitAnimation from '../components/SuitAnimation';
 import { colors, spacing, typography, shadows, borderRadius } from '../styles/theme';
+
 type HomeScreenNavigationProp = StackNavigationProp<RootStackParamList, 'Home'>;
 
 export default function HomeScreen() {
   const navigation = useNavigation<HomeScreenNavigationProp>();
   const { user, signOut } = useAuth();
+  const { width } = useWindowDimensions();
+  const isWideScreen = width > 500;
   
   // TODO: This should come from backend/context - placeholder for now
   const [hasScan, setHasScan] = useState(false);
@@ -73,22 +78,20 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
+      <StatusBar barStyle="light-content" backgroundColor={colors.background} />
       <LinearGradient
         colors={[colors.background, colors.backgroundDark, colors.backgroundDarker]}
         style={styles.background}
       />
 
-      {/* FIX: Wrap scrollable area in flex:1 so web stretches correctly */}
-      <View style={{ flex: 1 }}>
-      
+      <SafeAreaView style={styles.safeArea}>
         <ScrollView
           style={styles.scrollView}
           contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={true}
+          showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          nestedScrollEnabled={true}
         >
-        {/* Header */}
+        {/* Header with greeting and settings */}
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             <Text style={styles.greeting}>Welcome back,</Text>
@@ -97,14 +100,15 @@ export default function HomeScreen() {
           <TouchableOpacity 
             style={styles.settingsButton}
             onPress={() => navigation.navigate('AccountSettings')}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             <Ionicons name="settings-outline" size={24} color={colors.primary} />
           </TouchableOpacity>
         </View>
 
-        {/* Animation Section */}
+        {/* Compact Animation Section */}
         <View style={styles.animationContainer}>
-          <SuitAnimation />
+          <SuitAnimation compact />
         </View>
 
         {/* Status Card */}
@@ -117,7 +121,7 @@ export default function HomeScreen() {
           >
             <Ionicons 
               name={hasScan ? "checkmark-circle" : "alert-circle"} 
-              size={24} 
+              size={22} 
               color={hasScan ? colors.success : colors.error} 
             />
             <Text style={styles.statusText}>
@@ -131,7 +135,7 @@ export default function HomeScreen() {
         {/* Menu Section */}
         <Text style={styles.sectionTitle}>Quick Actions</Text>
         
-        <View style={styles.menuGrid}>
+        <View style={[styles.menuGrid, isWideScreen && styles.menuGridWide]}>
           {/* Start New Scan - Only show if no scan */}
           {!hasScan && (
             <MenuCard
@@ -154,24 +158,22 @@ export default function HomeScreen() {
             />
           )}
 
-          {/* View Measurements - Only enabled if has scan */}
+          {/* View Measurements - Always enabled for testing */}
           <MenuCard
             icon="analytics-outline"
             title="View Measurements"
-            subtitle={hasScan ? "See your body measurements" : "Complete a scan first"}
+            subtitle="See your body measurements"
             onPress={() => navigation.navigate('Measurements')}
             color="#9b59b6"
-            disabled={!hasScan}
           />
 
-          {/* Try On Suits */}
+          {/* Try On Suits - Always enabled for testing */}
           <MenuCard
             icon="shirt-outline"
             title="Try On Suits"
-            subtitle={hasScan ? "Virtual fitting room" : "Complete a scan first"}
+            subtitle="Virtual fitting room"
             onPress={() => navigation.navigate('TryOnSuits')}
             color="#2ecc71"
-            disabled={!hasScan}
           />
 
           {/* Account Settings */}
@@ -193,8 +195,8 @@ export default function HomeScreen() {
         {/* App Version */}
         <Text style={styles.version}>3Drobe v1.0.0</Text>
       </ScrollView>
+      </SafeAreaView>
     </View>
-  </View>
   );
 }
 
@@ -202,9 +204,10 @@ export const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
-    ...(Platform.OS === "web"
-      ? { minHeight: "100%", display: "flex", flexDirection: "column", overflowY: "auto" } // Ensure scrolling on web
-      : { minHeight: "100%" }),
+  },
+
+  safeArea: {
+    flex: 1,
   },
 
   background: {
@@ -212,28 +215,28 @@ export const styles = StyleSheet.create({
   },
 
   scrollView: {
-    flex: 1, // Ensure ScrollView takes up available space
+    flex: 1,
   },
 
   scrollContent: {
-    padding: spacing.xl,
-    paddingTop: Platform.OS === "ios" ? 60 : Platform.OS === "web" ? 30 : 40,
-    paddingBottom: 60, // Ensure enough padding for bottom content
-    flexGrow: 1, // Allow content to grow and enable scrolling
-    ...(Platform.OS === "web" ? { display: "flex", flexDirection: "column" } : {}),
+    paddingHorizontal: spacing.lg,
+    paddingTop: Platform.OS === "ios" ? spacing.sm : spacing.md,
+    paddingBottom: 40,
   },
 
   header: {
-    width: "100%",
-    marginBottom: spacing.xl,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginBottom: spacing.md,
   },
 
   headerLeft: {
-    marginBottom: spacing.sm,
+    flex: 1,
   },
 
   greeting: {
-    fontSize: typography.lg,
+    fontSize: typography.md,
     color: colors.textSecondary,
   },
 
@@ -241,34 +244,129 @@ export const styles = StyleSheet.create({
     fontSize: typography.xl,
     fontWeight: typography.bold,
     color: colors.text,
+    marginTop: 2,
   },
 
   settingsButton: {
-    position: "absolute",
-    right: 0,
-    top: 0,
     padding: spacing.sm,
+    borderRadius: borderRadius.sm,
+    backgroundColor: colors.surface,
   },
 
   animationContainer: {
-    width: "100%",
-    marginVertical: spacing.md,
-    borderRadius: 20,
-    backgroundColor: colors.surface,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingVertical: 20,
-    paddingHorizontal: spacing.md,
+    marginVertical: spacing.sm,
+    borderRadius: borderRadius.lg,
+    overflow: "hidden",
   },
 
-  section: {
-    marginTop: spacing.lg,
+  statusCard: {
+    marginVertical: spacing.sm,
+    borderRadius: borderRadius.md,
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+  },
+
+  statusGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    gap: spacing.md,
+  },
+
+  statusText: {
+    flex: 1,
+    fontSize: typography.sm,
+    color: colors.text,
+    fontWeight: typography.medium,
   },
 
   sectionTitle: {
-    fontSize: typography.lg,
+    fontSize: typography.md,
     fontWeight: typography.bold,
     color: colors.text,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+  },
+
+  menuGrid: {
+    gap: spacing.sm,
+  },
+
+  menuGridWide: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+
+  menuCard: {
+    borderRadius: borderRadius.md,
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+  },
+
+  menuCardDisabled: {
+    opacity: 0.5,
+  },
+
+  menuCardGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    gap: spacing.md,
+  },
+
+  iconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: borderRadius.sm,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  menuCardContent: {
+    flex: 1,
+  },
+
+  menuCardTitle: {
+    fontSize: typography.md,
+    fontWeight: typography.semibold,
+  },
+
+  menuCardSubtitle: {
+    fontSize: typography.xs,
+    color: colors.textMuted,
+    marginTop: 2,
+  },
+
+  signOutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.xl,
+    paddingVertical: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 68, 68, 0.2)',
+  },
+
+  signOutText: {
+    color: colors.error,
+    fontSize: typography.md,
+    fontWeight: typography.medium,
+  },
+
+  version: {
+    textAlign: 'center',
+    color: colors.textMuted,
+    fontSize: typography.xs,
+    marginTop: spacing.lg,
     marginBottom: spacing.md,
   },
 
@@ -291,83 +389,5 @@ export const styles = StyleSheet.create({
   buttonText: {
     color: colors.text,
     fontWeight: typography.bold,
-  },
-
-  menuCard: {
-    borderRadius: 16,
-    overflow: 'hidden',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-  },
-  menuCardDisabled: {
-    opacity: 0.5,
-  },
-  menuCardGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  iconContainer: {
-    width: 50,
-    height: 50,
-    borderRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  menuCardContent: {
-    flex: 1,
-  },
-  menuCardTitle: {
-    fontSize: typography.md,
-    fontWeight: typography.semibold,
-  },
-  menuCardSubtitle: {
-    fontSize: typography.sm,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-  statusCard: {
-    marginVertical: spacing.md,
-    borderRadius: 16,
-    overflow: 'hidden',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-  },
-  statusGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  statusText: {
-    flex: 1,
-    fontSize: typography.md,
-    color: colors.text,
-    fontWeight: typography.medium,
-  },
-  menuGrid: {
-    gap: spacing.md,
-  },
-  signOutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.xxl,
-    paddingVertical: spacing.md,
-  },
-  signOutText: {
-    color: colors.error,
-    fontSize: typography.md,
-    fontWeight: typography.medium,
-  },
-  version: {
-    textAlign: 'center',
-    color: colors.textMuted,
-    fontSize: typography.xs,
-    marginTop: spacing.md,
   },
 });
