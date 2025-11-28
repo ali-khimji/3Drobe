@@ -18,7 +18,7 @@ interface AuthContextType {
   isInitializing: boolean; // True while checking stored token on app start
   
   // Auth actions - return success/error instead of throwing
-  signUp: (name: string, email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  signUp: (name: string, email: string, password: string) => Promise<{ success: boolean; error?: string; requiresVerification?: boolean }>;
   signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   signInWithGoogle: (idToken: string) => Promise<{ success: boolean; error?: string }>;
   signOut: () => Promise<void>;
@@ -81,28 +81,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await AsyncStorage.multiRemove([STORAGE_KEYS.TOKEN, STORAGE_KEYS.USER]);
   };
 
-  const signUp = useCallback(async (name: string, email: string, password: string): Promise<{ success: boolean; error?: string }> => {
+  const signUp = useCallback(async (name: string, email: string, password: string): Promise<{ success: boolean; error?: string; requiresVerification?: boolean }> => {
     const result = await authService.register(name, email, password);
     
-    if (!result.success || !result.data) {
+    if (!result.success) {
       return { 
         success: false, 
         error: result.error?.message || 'Registration failed' 
       };
     }
 
-    try {
-      await persistAuthData(result.data.user_access_token, result.data);
-      setAuthState({
-        token: result.data.user_access_token,
-        user: result.data,
-        isAuthenticated: true,
-      });
-      return { success: true };
-    } catch (e) {
-      console.error('Failed to persist auth data:', e);
-      return { success: false, error: 'Failed to save authentication data' };
-    }
+    // Backend now requires email verification before login
+    // Registration success returns a message, not a token
+    return { 
+      success: true, 
+      requiresVerification: true 
+    };
   }, []);
 
   const signIn = useCallback(async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {

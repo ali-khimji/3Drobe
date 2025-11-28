@@ -9,13 +9,20 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import FormInput from '../components/FormInput';
 import GlowButton from '../components/GlowButton';
 import Alert from '../components/Alert';
 import { colors, spacing, typography } from '../styles/theme';
+import { authService } from '../services/authService';
+
+// Email validation regex
+const isValidEmail = (email: string): boolean => {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+};
 
 export default function ChangePasswordScreen() {
   const navigation = useNavigation();
@@ -23,6 +30,7 @@ export default function ChangePasswordScreen() {
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleReset = async () => {
     setError(null);
@@ -33,16 +41,36 @@ export default function ChangePasswordScreen() {
       return;
     }
 
-    try {
-      // TODO: Implement password reset endpoint on backend
-      setMessage('Password reset link sent to your email!');
+    if (!isValidEmail(email)) {
+      setError('Please enter a valid email address');
+      return;
+    }
+
+    setIsSubmitting(true);
+    
+    const result = await authService.requestPasswordReset(email);
+    
+    setIsSubmitting(false);
+    
+    if (!result.success) {
+      setError(result.error?.message || 'Failed to send reset link');
+    } else {
+      setMessage(result.data?.message || 'Password reset link sent to your email!');
       setTimeout(() => {
         navigation.navigate('SignIn' as never);
-      }, 2000);
-    } catch (err: any) {
-      setError(err.message || 'Failed to send reset link');
+      }, 3000);
     }
   };
+
+  // Clear errors when screen loses focus
+  useFocusEffect(
+    React.useCallback(() => {
+      return () => {
+        setError(null);
+        setMessage(null);
+      };
+    }, [])
+  );
 
   return (
     <LinearGradient
@@ -86,14 +114,19 @@ export default function ChangePasswordScreen() {
               label="Email Address"
               placeholder="you@example.com"
               value={email}
-              onChangeText={setEmail}
+              onChangeText={(text) => {
+                setEmail(text);
+                if (error) setError(null);
+              }}
               keyboardType="email-address"
               autoCapitalize="none"
             />
 
             <GlowButton
-              label="Send Reset Link"
+              label={isSubmitting ? 'Sending...' : 'Send Reset Link'}
               onPress={handleReset}
+              loading={isSubmitting}
+              disabled={isSubmitting}
             />
 
             <TouchableOpacity 

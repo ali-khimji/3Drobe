@@ -28,7 +28,6 @@ export class User {
   @Prop()
   avatarUrl: string;
 
-  /** NEW FIELDS **/
   @Prop({ default: false })
   isEmailVerified: boolean;
 
@@ -43,8 +42,6 @@ export class User {
 
   @Prop({ type: Date, default: null })
   passwordResetExpires: Date | null;
-
-
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

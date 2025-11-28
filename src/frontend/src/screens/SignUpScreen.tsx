@@ -7,8 +7,9 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
+  Alert as RNAlert,
 } from 'react-native';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation/RootNavigator';
 
@@ -76,16 +77,26 @@ export default function SignUpScreen() {
 
     setIsSubmitting(true);
     
-    // Call signUp - it now returns { success, error } instead of throwing
+    // Call signUp - it now returns { success, error, requiresVerification }
     const result = await signUp(name, email, password);
     
     setIsSubmitting(false);
     
     if (!result.success) {
       setError(result.error || 'Registration failed. Please try again.');
+    } else if (result.requiresVerification) {
+      // Show success message and redirect to sign in
+      RNAlert.alert(
+        'Registration Successful!',
+        'Please check your email to verify your account before signing in.',
+        [
+          {
+            text: 'OK',
+            onPress: () => navigation.navigate('SignIn' as never),
+          },
+        ]
+      );
     }
-    // If successful, the AuthContext will update isAuthenticated
-    // and RootNavigator will automatically navigate to AppStack
   };
 
   // Clear error when user starts typing
@@ -93,6 +104,15 @@ export default function SignUpScreen() {
     setter(text);
     if (error) setError(null);
   };
+
+  // Clear error when screen loses focus
+  useFocusEffect(
+    React.useCallback(() => {
+      return () => {
+        setError(null);
+      };
+    }, [])
+  );
 
   return (
     <KeyboardAvoidingView
