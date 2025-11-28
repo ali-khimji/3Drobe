@@ -39,32 +39,50 @@ export class AuthService {
   }
 
   async loginWithGoogle(idToken: string) {
-    const ticket = this.googleClient.verifyIdToken({
-      idToken,
-      audience: [
-        process.env.GOOGLE_CLIENT_ID,
-        process.env.GOOGLE_IOS_CLIENT_ID,
-        process.env.GOOGLE_ANDROID_CLIENT_ID
-      ].filter((id): id is string => !!id),
-    });
-
-    const payload = (await ticket).getPayload();
-    if (!payload) throw new UnauthorizedException('Google login failed');
-    
-    const { sub, email, name, picture } = payload;
-
-    let user = await this.usersService.findByGoogleId(sub);
-
-    if (!user) {
-      user = await this.usersService.create({
-        name,
-        email,
-        googleId: sub,
-        avatarUrl: picture,
+    try {
+      const ticket = await this.googleClient.verifyIdToken({
+        idToken,
+        audience: [
+          process.env.GOOGLE_CLIENT_ID,
+          process.env.GOOGLE_IOS_CLIENT_ID,
+          process.env.GOOGLE_ANDROID_CLIENT_ID
+        ].filter((id): id is string => !!id),
       });
-    }
 
-    return this.generateToken(user);
+      const payload = ticket.getPayload();
+      if (!payload) throw new UnauthorizedException('Google login failed: No payload');
+      if (!payload.email) throw new UnauthorizedException('Google login failed: No email in token');
+      
+      const { sub, email, name, picture } = payload;
+
+      // First, try to find user by Google ID
+      let user = await this.usersService.findByGoogleId(sub);
+
+      if (!user) {
+        // If no user with this Google ID, check if user exists with this email
+        const existingUserByEmail = await this.usersService.findByEmail(email);
+        
+        if (existingUserByEmail) {
+          // Link Google account to existing user
+          user = await this.usersService.update(existingUserByEmail._id.toString(), {
+            googleId: sub,
+            avatarUrl: picture || existingUserByEmail.avatarUrl,
+          });
+        } else {
+          // Create new user
+          user = await this.usersService.create({
+            name,
+            email,
+            googleId: sub,
+            avatarUrl: picture,
+          });
+        }
+      }
+
+      return this.generateToken(user);
+    } catch (error) {
+      throw new UnauthorizedException('Google login failed');
+    }
   }
 
   private generateToken(user: any) {

@@ -8,37 +8,56 @@ import {
   TouchableOpacity,
   StyleSheet,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-import { GoogleSignin } from '@react-native-google-signin/google-signin';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { StackNavigationProp } from '@react-navigation/stack';
+import { RootStackParamList } from '../navigation/RootNavigator';
 
 import SuitAnimation from '../components/SuitAnimation';
 import FormInput from '../components/FormInput';
 import GlowButton from '../components/GlowButton';
-import SocialButtons from '../components/SocialButtons';
+import GoogleSignInButton from '../components/GoogleSignInButton';
 import Alert from '../components/Alert';
 import { useAuth } from '../context/AuthContext';
+import { colors, spacing, typography } from '../styles/theme';
+
+type SignUpScreenNavigationProp = StackNavigationProp<RootStackParamList, 'SignUp'>;
+type SignUpScreenRouteProp = RouteProp<RootStackParamList, 'SignUp'>;
+
+// Email validation regex
+const isValidEmail = (email: string): boolean => {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+};
 
 export default function SignUpScreen() {
-  const navigation = useNavigation();
-  const { signUp, signInWithGoogle, isLoading } = useAuth();
+  const navigation = useNavigation<SignUpScreenNavigationProp>();
+  const route = useRoute<SignUpScreenRouteProp>();
+  const { signUp, isLoading } = useAuth();
 
-  const [showEmailForm, setShowEmailForm] = useState(false);
+  // Initialize showEmailForm based on route params
+  const [showEmailForm, setShowEmailForm] = useState(route.params?.showEmailForm ?? false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
 
+  // Validation states
   const passwordsMatch = password === confirmPassword && password.length > 0;
   const passwordMismatch = confirmPassword.length > 0 && !passwordsMatch;
+  const emailInvalid = email.length > 0 && !isValidEmail(email);
+  const emailValid = email.length > 0 && isValidEmail(email);
 
   const handleSignUp = async () => {
     setError(null);
-    setSuccess(null);
 
-    if (!name || !email || !password) {
+    if (!name || !email || !password || !confirmPassword) {
       setError('Please fill in all fields');
+      return;
+    }
+
+    if (!isValidEmail(email)) {
+      setError('Please enter a valid email address');
       return;
     }
 
@@ -49,47 +68,26 @@ export default function SignUpScreen() {
 
     try {
       await signUp(name, email, password);
-      setSuccess('Account created! 🎉');
-      setTimeout(() => {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: 'MainScreen' as never }],
-        });
-      }, 1000);
     } catch (err: any) {
       setError(err.message || 'Sign up failed');
     }
   };
 
-  const handleGoogleSignIn = async () => {
-    setError(null);
-    try {
-      await GoogleSignin.hasPlayServices();
-      const userInfo = await GoogleSignin.signIn();
-      const idToken = (userInfo as any).idToken;
-
-      if (!idToken) throw new Error('Google sign-in did not return an idToken');
-
-      await signInWithGoogle(idToken);
-      navigation.reset({
-        index: 0,
-        routes: [{ name: 'MainScreen' as never }],
-      });
-    } catch (err: any) {
-      setError(err.message || 'Google sign-in failed');
-    }
-  };
-
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1 }}
+      style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
-        contentContainerStyle={styles.container}
+        contentContainerStyle={[
+          styles.container,
+          showEmailForm && styles.containerForm
+        ]}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={true}
       >
-        <SuitAnimation />
+        {/* Hide animation in email form to save space */}
+        {!showEmailForm && <SuitAnimation />}
 
         {showEmailForm ? (
           <>
@@ -100,7 +98,6 @@ export default function SignUpScreen() {
             <Text style={styles.title}>Create an Account</Text>
 
             {error && <Alert type="error" message={error} />}
-            {success && <Alert type="success" message={success} />}
 
             <FormInput
               label="Full Name"
@@ -108,6 +105,7 @@ export default function SignUpScreen() {
               value={name}
               onChangeText={setName}
               autoCapitalize="words"
+              textContentType="name"
             />
 
             <FormInput
@@ -117,6 +115,9 @@ export default function SignUpScreen() {
               onChangeText={setEmail}
               keyboardType="email-address"
               autoCapitalize="none"
+              textContentType="emailAddress"
+              error={emailInvalid ? 'Please enter a valid email address' : undefined}
+              isValid={emailValid}
             />
 
             <FormInput
@@ -138,21 +139,16 @@ export default function SignUpScreen() {
             />
 
             <GlowButton
-              label="Sign Up"
+              label="Create Account"
               onPress={handleSignUp}
               loading={isLoading}
               disabled={isLoading}
+              variant="secondary"
             />
 
             <TouchableOpacity onPress={() => navigation.navigate('SignIn' as never)}>
               <Text style={styles.link}>Already have an account? Sign In</Text>
             </TouchableOpacity>
-
-            <SocialButtons
-              onGooglePress={handleGoogleSignIn}
-              onApplePress={() => {}}
-              disabled={isLoading}
-            />
           </>
         ) : (
           <>
@@ -160,30 +156,28 @@ export default function SignUpScreen() {
 
             {error && <Alert type="error" message={error} />}
 
-            <SocialButtons
-              onGooglePress={handleGoogleSignIn}
-              onApplePress={() => {}}
+            {/* Buttons stacked vertically */}
+            <GoogleSignInButton 
+              onError={setError}
               disabled={isLoading}
             />
 
             <GlowButton
               label="Sign Up with Email"
               onPress={() => setShowEmailForm(true)}
-              variant="secondary"
-              style={{ marginTop: 16 }}
+              variant="outline"
               disabled={isLoading}
             />
+
+            <View style={styles.divider}>
+              <View style={styles.line} />
+              <Text style={styles.dividerText}>or</Text>
+              <View style={styles.line} />
+            </View>
 
             <TouchableOpacity onPress={() => navigation.navigate('SignIn' as never)}>
               <Text style={styles.link}>Already have an account? Sign In</Text>
             </TouchableOpacity>
-
-            <GlowButton
-              label="Continue to App (Test)"
-              onPress={() => navigation.navigate('MainScreen' as never)}
-              variant="outline"
-              style={{ marginTop: 16 }}
-            />
           </>
         )}
       </ScrollView>
@@ -192,29 +186,54 @@ export default function SignUpScreen() {
 }
 
 const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
   container: {
     flexGrow: 1,
-    backgroundColor: '#0e1a2b',
-    padding: 20,
+    backgroundColor: colors.background,
+    padding: spacing.xl,
+    justifyContent: 'center',
+  },
+  containerForm: {
+    justifyContent: 'flex-start',
+    paddingTop: spacing.xxl + 20,
+    paddingBottom: 40,
   },
   backButton: {
-    color: '#4aa8ff',
-    fontSize: 18,
-    marginVertical: 10,
-    fontWeight: '600',
+    color: colors.textLink,
+    fontSize: typography.lg,
+    marginVertical: spacing.sm,
+    fontWeight: typography.semibold,
   },
   title: {
-    color: 'white',
-    fontSize: 28,
-    fontWeight: '700',
+    color: colors.text,
+    fontSize: typography.xxl,
+    fontWeight: typography.bold,
     textAlign: 'center',
-    marginBottom: 20,
+    marginBottom: spacing.xl,
   },
   link: {
-    color: '#4aa8ff',
+    color: colors.textLink,
     textAlign: 'center',
-    marginTop: 14,
-    fontSize: 16,
-    fontWeight: '500',
+    marginTop: spacing.md,
+    fontSize: typography.md,
+    fontWeight: typography.medium,
+  },
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: spacing.xl,
+  },
+  line: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.border,
+  },
+  dividerText: {
+    color: colors.textMuted,
+    marginHorizontal: spacing.md,
+    fontSize: typography.sm,
   },
 });
