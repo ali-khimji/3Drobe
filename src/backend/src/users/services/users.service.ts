@@ -42,6 +42,11 @@ export class UsersService {
     return this.userModel.findByIdAndUpdate(id, data, { new: true }).exec();
   }
 
+  async findOne(query: any): Promise<UserDocument | null> {
+  return this.userModel.findOne(query).exec();
+}
+
+
   async delete(id: string): Promise<void> {
     await this.userModel.findByIdAndDelete(id).exec();
   }
