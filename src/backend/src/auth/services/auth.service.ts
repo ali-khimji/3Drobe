@@ -9,15 +9,16 @@ import { sendPasswordResetEmail } from '../utils/email-reset.util';
 
 @Injectable()
 export class AuthService {
-  private googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+  private googleClient = new OAuth2Client();
 
-  constructor(
-    private readonly usersService: UsersService,
-    private readonly jwtService: JwtService,
-  ) {}
+constructor(
+  private readonly usersService: UsersService,
+  private readonly jwtService: JwtService,
+) {}
+
 
   // -----------------------------------
-  // REGISTER (WITH EMAIL VERIFICATION)
+  // REGISTER + EMAIL VERIFICATION
   // -----------------------------------
   async register(name: string, email: string, password: string) {
     const existingUser = await this.usersService.findByEmail(email);
@@ -25,7 +26,6 @@ export class AuthService {
 
     const hashed = await bcrypt.hash(password, 10);
 
-    // Generate email verification token
     const verificationToken = crypto.randomBytes(40).toString('hex');
 
     const user = await this.usersService.create({
@@ -34,10 +34,9 @@ export class AuthService {
       password: hashed,
       isEmailVerified: false,
       emailVerificationToken: verificationToken,
-      emailVerificationTokenExpires: new Date(Date.now() + 1000 * 60 * 60 * 24), // 24 hrs
+      emailVerificationTokenExpires: new Date(Date.now() + 1000 * 60 * 60 * 24), // 24 hours
     });
 
-    // Send verification email
     await sendVerificationEmail(user.email, verificationToken);
 
     return {
@@ -46,9 +45,9 @@ export class AuthService {
     };
   }
 
-  // --------------------------
-  // VERIFY EMAIL HANDLER
-  // --------------------------
+  // -----------------------------------
+  // VERIFY EMAIL
+  // -----------------------------------
   async verifyEmail(token: string) {
     const user = await this.usersService.findByVerificationToken(token);
 
@@ -59,15 +58,15 @@ export class AuthService {
     user.isEmailVerified = true;
     user.emailVerificationToken = null;
     user.emailVerificationTokenExpires = null;
+
     await user.save();
 
     return { message: 'Email verified successfully!' };
   }
 
-
-  // --------------------------
-  // LOGIN (BLOCK IF NOT VERIFIED)
-  // --------------------------
+  // -----------------------------------
+  // LOGIN (EMAIL + PASSWORD)
+  // -----------------------------------
   async login(email: string, password: string) {
     const user = await this.usersService.findByEmail(email);
     if (!user) throw new UnauthorizedException('Invalid credentials');
@@ -82,40 +81,47 @@ export class AuthService {
     return this.generateToken(user);
   }
 
-  // --------------------------
-  // GOOGLE LOGIN
-  // --------------------------
-  async loginWithGoogle(idToken: string) {
-    const ticket = await this.googleClient.verifyIdToken({
-      idToken,
-      audience: process.env.GOOGLE_CLIENT_ID,
+  // -----------------------------------
+  // GOOGLE LOGIN (WEB + MOBILE)
+  // -----------------------------------
+ async loginWithGoogle(idToken: string) {
+  const ticket = await this.googleClient.verifyIdToken({
+    idToken,
+    audience: [
+      process.env.GOOGLE_WEB_CLIENT_ID!,
+      process.env.GOOGLE_IOS_CLIENT_ID!,
+      process.env.GOOGLE_ANDROID_CLIENT_ID!,
+      process.env.GOOGLE_EXPO_CLIENT_ID!,
+    ],
+  });
+
+  const payload = ticket.getPayload();
+  if (!payload) throw new UnauthorizedException('Google login failed');
+
+  const { sub, email, name, picture } = payload;
+
+  let user = await this.usersService.findByGoogleId(sub);
+
+  if (!user) {
+    user = await this.usersService.create({
+      name,
+      email,
+      googleId: sub,
+      avatarUrl: picture,
+      isEmailVerified: true,
     });
-
-    const payload = ticket.getPayload();
-    if (!payload) throw new UnauthorizedException('Google login failed');
-
-    const { sub, email, name, picture } = payload;
-
-    let user = await this.usersService.findByGoogleId(sub);
-
-    if (!user) {
-      user = await this.usersService.create({
-        name,
-        email,
-        googleId: sub,
-        avatarUrl: picture,
-        isEmailVerified: true, // Google users are always "verified"
-      });
-    }
-
-    return this.generateToken(user);
   }
 
-  // --------------------------
+  return this.generateToken(user);
+}
+
+
+  // -----------------------------------
   // JWT GENERATION
-  // --------------------------
+  // -----------------------------------
   private generateToken(user: any) {
     const payload = { sub: user._id, email: user.email };
+
     return {
       user_access_token: this.jwtService.sign(payload),
       id: user._id?.toString?.() ?? user._id,
@@ -124,49 +130,52 @@ export class AuthService {
     };
   }
 
-
+  // -----------------------------------
+  // REQUEST PASSWORD RESET
+  // -----------------------------------
   async requestPasswordReset(email: string) {
-  const user = await this.usersService.findByEmail(email);
+    const user = await this.usersService.findByEmail(email);
 
-  // Do NOT reveal if email exists (security best practice)
-  if (!user) return { message: 'Password reset email sent if the account exists.' };
+    // Do NOT reveal whether the email exists
+    if (!user) {
+      return { message: 'Password reset email sent if the account exists.' };
+    }
 
-  const resetToken = crypto.randomBytes(32).toString('hex');
+    const resetToken = crypto.randomBytes(32).toString('hex');
 
-  user.passwordResetToken = resetToken;
-  user.passwordResetExpires = new Date(Date.now() + 1000 * 60 * 15); // 15 minutes
-  await user.save();
+    user.passwordResetToken = resetToken;
+    user.passwordResetExpires = new Date(Date.now() + 1000 * 60 * 15); // 15 min
+    await user.save();
 
-  await sendPasswordResetEmail(email, resetToken);
+    await sendPasswordResetEmail(email, resetToken);
 
-  return { message: 'Password reset email sent if the account exists.' };
-}
-
-
-async resetPassword(token: string, newPassword: string) {
-  const user = await this.usersService.findOne({
-    passwordResetToken: token,
-  });
-
-  if (
-    !user ||
-    !user.passwordResetExpires ||
-    user.passwordResetExpires < new Date()
-  ) {
-    throw new BadRequestException('Invalid or expired token');
+    return { message: 'Password reset email sent if the account exists.' };
   }
 
-  const hashed = await bcrypt.hash(newPassword, 10);
+  // -----------------------------------
+  // RESET PASSWORD
+  // -----------------------------------
+  async resetPassword(token: string, newPassword: string) {
+    const user = await this.usersService.findOne({
+      passwordResetToken: token,
+    });
 
-  user.password = hashed;
-  user.passwordResetToken = null;
-  user.passwordResetExpires = null;
+    if (
+      !user ||
+      !user.passwordResetExpires ||
+      user.passwordResetExpires < new Date()
+    ) {
+      throw new BadRequestException('Invalid or expired token');
+    }
 
-  await user.save();
+    const hashed = await bcrypt.hash(newPassword, 10);
 
-  return { message: 'Password has been reset successfully.' };
-}
+    user.password = hashed;
+    user.passwordResetToken = null;
+    user.passwordResetExpires = null;
 
+    await user.save();
 
-
+    return { message: 'Password has been reset successfully.' };
+  }
 }
