@@ -2,15 +2,20 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import SuitAnimation from '../components/SuitAnimation';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import FormInput from '../components/FormInput';
 import GlowButton from '../components/GlowButton';
 import Alert from '../components/Alert';
+import { colors, spacing, typography } from '../styles/theme';
 
 export default function ChangePasswordScreen() {
   const navigation = useNavigation();
@@ -40,72 +45,130 @@ export default function ChangePasswordScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      <TouchableOpacity 
-        style={styles.backButton} 
-        onPress={() => navigation.navigate('SignIn' as never)}
-      >
-        <Text style={styles.backButtonText}>← Back</Text>
-      </TouchableOpacity>
+    <LinearGradient
+      colors={[colors.background, colors.backgroundDark]}
+      style={styles.container}
+    >
+      <SafeAreaView style={styles.safeArea}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          {/* Header with Back Button */}
+          <View style={styles.header}>
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={() => navigation.goBack()}
+            >
+              <Ionicons name="arrow-back" size={24} color={colors.primary} />
+            </TouchableOpacity>
+            <Text style={styles.headerTitle}>Reset Password</Text>
+            <View style={{ width: 40 }} />
+          </View>
 
-      <SuitAnimation />
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.iconContainer}>
+              <Ionicons name="lock-closed-outline" size={48} color={colors.primary} />
+            </View>
 
-      <Text style={styles.title}>Reset Your Password</Text>
+            <Text style={styles.description}>
+              Enter your email address and we'll send you a link to reset your password.
+            </Text>
 
-      {error && <Alert type="error" message={error} />}
-      {message && <Alert type="success" message={message} />}
+            {error && <Alert type="error" message={error} />}
+            {message && <Alert type="success" message={message} />}
 
-      <FormInput
-        label="Email Address"
-        placeholder="you@example.com"
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-        autoCapitalize="none"
-      />
+            <FormInput
+              label="Email Address"
+              placeholder="you@example.com"
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+            />
 
-      <GlowButton
-        label="Send Reset Link"
-        onPress={handleReset}
-      />
+            <GlowButton
+              label="Send Reset Link"
+              onPress={handleReset}
+            />
 
-      <TouchableOpacity onPress={() => navigation.navigate('SignIn' as never)}>
-        <Text style={styles.link}>Back to Sign In</Text>
-      </TouchableOpacity>
-    </View>
+            <TouchableOpacity 
+              style={styles.linkContainer}
+              onPress={() => navigation.navigate('SignIn' as never)}
+            >
+              <Text style={styles.link}>Back to Sign In</Text>
+            </TouchableOpacity>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0e1a2b',
-    padding: 20,
-    justifyContent: 'center',
+  },
+  safeArea: {
+    flex: 1,
+  },
+  flex: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    paddingTop: Platform.OS === 'ios' ? spacing.md : spacing.lg,
   },
   backButton: {
-    position: 'absolute',
-    top: 50,
-    left: 20,
-    zIndex: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  backButtonText: {
-    color: '#4aa8ff',
-    fontSize: 18,
-    fontWeight: '600',
+  headerTitle: {
+    fontSize: typography.xl,
+    fontWeight: typography.bold,
+    color: colors.text,
   },
-  title: {
-    color: 'white',
-    fontSize: 26,
-    fontWeight: '700',
+  scrollContent: {
+    flexGrow: 1,
+    padding: spacing.xl,
+    paddingTop: spacing.xxl,
+  },
+  iconContainer: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: `${colors.primary}20`,
+    justifyContent: 'center',
+    alignItems: 'center',
+    alignSelf: 'center',
+    marginBottom: spacing.xl,
+  },
+  description: {
+    color: colors.textSecondary,
+    fontSize: typography.md,
     textAlign: 'center',
-    marginBottom: 28,
+    marginBottom: spacing.xl,
+    lineHeight: 24,
+  },
+  linkContainer: {
+    marginTop: spacing.lg,
+    alignItems: 'center',
   },
   link: {
-    color: '#4aa8ff',
-    textAlign: 'center',
-    marginTop: 16,
-    fontSize: 16,
-    fontWeight: '500',
+    color: colors.textLink,
+    fontSize: typography.md,
+    fontWeight: typography.medium,
   },
 });

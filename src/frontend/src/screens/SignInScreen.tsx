@@ -11,37 +11,61 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation/RootNavigator';
-
 import FormInput from '../components/FormInput';
 import GlowButton from '../components/GlowButton';
-import GoogleSignInButton from '../components/GoogleSignInButton';
+import GoogleAuthButton from '../components/GoogleAuthButton';
 import Alert from '../components/Alert';
 import { useAuth } from '../context/AuthContext';
 import { colors, spacing, typography } from '../styles/theme';
 
 type SignInScreenNavigationProp = StackNavigationProp<RootStackParamList, 'SignIn'>;
 
+// Email validation regex
+const isValidEmail = (email: string): boolean => {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+};
+
 export default function SignInScreen() {
   const navigation = useNavigation<SignInScreenNavigationProp>();
-  const { signIn, isLoading } = useAuth();
+  const { signIn } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Validation states
+  const emailInvalid = email.length > 0 && !isValidEmail(email);
+  const emailValid = email.length > 0 && isValidEmail(email);
 
   const handleSignIn = async () => {
+    // Clear previous error
     setError(null);
 
+    // Client-side validation
     if (!email || !password) {
       setError('Please fill in all fields');
       return;
     }
 
-    try {
-      await signIn(email, password);
-    } catch (err: any) {
-      setError(err.message || 'Sign in failed');
+    if (!isValidEmail(email)) {
+      setError('Please enter a valid email address');
+      return;
     }
+
+    setIsSubmitting(true);
+    
+    // Call signIn - it now returns { success, error } instead of throwing
+    const result = await signIn(email, password);
+    
+    setIsSubmitting(false);
+    
+    if (!result.success) {
+      setError(result.error || 'Sign in failed. Please try again.');
+    }
+    // If successful, the AuthContext will update isAuthenticated
+    // and RootNavigator will automatically navigate to AppStack
   };
 
   return (
@@ -67,28 +91,39 @@ export default function SignInScreen() {
           label="Email"
           placeholder="you@example.com"
           value={email}
-          onChangeText={setEmail}
+          onChangeText={(text) => {
+            setEmail(text);
+            if (error) setError(null); // Clear error when user starts typing
+          }}
           keyboardType="email-address"
           autoCapitalize="none"
           textContentType="emailAddress"
+          error={emailInvalid ? 'Please enter a valid email address' : undefined}
+          isValid={emailValid}
         />
 
         <FormInput
           label="Password"
           placeholder="••••••••"
           value={password}
-          onChangeText={setPassword}
+          onChangeText={(text) => {
+            setPassword(text);
+            if (error) setError(null); // Clear error when user starts typing
+          }}
           secureTextEntry
         />
 
         <GlowButton
-          label="Sign In"
+          label={isSubmitting ? 'Signing In...' : 'Sign In'}
           onPress={handleSignIn}
-          loading={isLoading}
-          disabled={isLoading}
+          loading={isSubmitting}
+          disabled={isSubmitting}
         />
 
-        <TouchableOpacity onPress={() => navigation.navigate('ChangePassword' as never)}>
+        <TouchableOpacity 
+          onPress={() => navigation.navigate('ChangePassword' as never)}
+          disabled={isSubmitting}
+        >
           <Text style={styles.link}>Forgot Password?</Text>
         </TouchableOpacity>
 
@@ -98,12 +133,15 @@ export default function SignInScreen() {
           <View style={styles.line} />
         </View>
 
-        <GoogleSignInButton 
+        <GoogleAuthButton 
           onError={setError}
-          disabled={isLoading}
+          disabled={isSubmitting}
         />
 
-        <TouchableOpacity onPress={() => navigation.navigate('SignUp', { showEmailForm: true })}>
+        <TouchableOpacity 
+          onPress={() => navigation.navigate('SignUp', { showEmailForm: true })}
+          disabled={isSubmitting}
+        >
           <Text style={styles.link}>Don't have an account? Sign Up</Text>
         </TouchableOpacity>
       </ScrollView>

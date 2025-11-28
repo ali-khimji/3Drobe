@@ -15,7 +15,7 @@ import { RootStackParamList } from '../navigation/RootNavigator';
 import SuitAnimation from '../components/SuitAnimation';
 import FormInput from '../components/FormInput';
 import GlowButton from '../components/GlowButton';
-import GoogleSignInButton from '../components/GoogleSignInButton';
+import GoogleAuthButton from '../components/GoogleAuthButton';
 import Alert from '../components/Alert';
 import { useAuth } from '../context/AuthContext';
 import { colors, spacing, typography } from '../styles/theme';
@@ -32,7 +32,7 @@ const isValidEmail = (email: string): boolean => {
 export default function SignUpScreen() {
   const navigation = useNavigation<SignUpScreenNavigationProp>();
   const route = useRoute<SignUpScreenRouteProp>();
-  const { signUp, isLoading } = useAuth();
+  const { signUp } = useAuth();
 
   // Initialize showEmailForm based on route params
   const [showEmailForm, setShowEmailForm] = useState(route.params?.showEmailForm ?? false);
@@ -41,6 +41,7 @@ export default function SignUpScreen() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Validation states
   const passwordsMatch = password === confirmPassword && password.length > 0;
@@ -49,8 +50,10 @@ export default function SignUpScreen() {
   const emailValid = email.length > 0 && isValidEmail(email);
 
   const handleSignUp = async () => {
+    // Clear previous error
     setError(null);
 
+    // Client-side validation
     if (!name || !email || !password || !confirmPassword) {
       setError('Please fill in all fields');
       return;
@@ -66,11 +69,29 @@ export default function SignUpScreen() {
       return;
     }
 
-    try {
-      await signUp(name, email, password);
-    } catch (err: any) {
-      setError(err.message || 'Sign up failed');
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters');
+      return;
     }
+
+    setIsSubmitting(true);
+    
+    // Call signUp - it now returns { success, error } instead of throwing
+    const result = await signUp(name, email, password);
+    
+    setIsSubmitting(false);
+    
+    if (!result.success) {
+      setError(result.error || 'Registration failed. Please try again.');
+    }
+    // If successful, the AuthContext will update isAuthenticated
+    // and RootNavigator will automatically navigate to AppStack
+  };
+
+  // Clear error when user starts typing
+  const clearErrorOnChange = (setter: (value: string) => void) => (text: string) => {
+    setter(text);
+    if (error) setError(null);
   };
 
   return (
@@ -103,7 +124,7 @@ export default function SignUpScreen() {
               label="Full Name"
               placeholder="John Doe"
               value={name}
-              onChangeText={setName}
+              onChangeText={clearErrorOnChange(setName)}
               autoCapitalize="words"
               textContentType="name"
             />
@@ -112,7 +133,7 @@ export default function SignUpScreen() {
               label="Email"
               placeholder="you@example.com"
               value={email}
-              onChangeText={setEmail}
+              onChangeText={clearErrorOnChange(setEmail)}
               keyboardType="email-address"
               autoCapitalize="none"
               textContentType="emailAddress"
@@ -124,7 +145,7 @@ export default function SignUpScreen() {
               label="Password"
               placeholder="••••••••"
               value={password}
-              onChangeText={setPassword}
+              onChangeText={clearErrorOnChange(setPassword)}
               secureTextEntry
             />
 
@@ -132,21 +153,24 @@ export default function SignUpScreen() {
               label="Confirm Password"
               placeholder="••••••••"
               value={confirmPassword}
-              onChangeText={setConfirmPassword}
+              onChangeText={clearErrorOnChange(setConfirmPassword)}
               secureTextEntry
               error={passwordMismatch ? 'Passwords do not match' : undefined}
               isValid={passwordsMatch}
             />
 
             <GlowButton
-              label="Create Account"
+              label={isSubmitting ? 'Creating Account...' : 'Create Account'}
               onPress={handleSignUp}
-              loading={isLoading}
-              disabled={isLoading}
+              loading={isSubmitting}
+              disabled={isSubmitting}
               variant="secondary"
             />
 
-            <TouchableOpacity onPress={() => navigation.navigate('SignIn' as never)}>
+            <TouchableOpacity 
+              onPress={() => navigation.navigate('SignIn' as never)}
+              disabled={isSubmitting}
+            >
               <Text style={styles.link}>Already have an account? Sign In</Text>
             </TouchableOpacity>
           </>
@@ -157,16 +181,16 @@ export default function SignUpScreen() {
             {error && <Alert type="error" message={error} />}
 
             {/* Buttons stacked vertically */}
-            <GoogleSignInButton 
+            <GoogleAuthButton 
               onError={setError}
-              disabled={isLoading}
+              disabled={isSubmitting}
             />
 
             <GlowButton
               label="Sign Up with Email"
               onPress={() => setShowEmailForm(true)}
               variant="outline"
-              disabled={isLoading}
+              disabled={isSubmitting}
             />
 
             <View style={styles.divider}>
@@ -175,7 +199,10 @@ export default function SignUpScreen() {
               <View style={styles.line} />
             </View>
 
-            <TouchableOpacity onPress={() => navigation.navigate('SignIn' as never)}>
+            <TouchableOpacity 
+              onPress={() => navigation.navigate('SignIn' as never)}
+              disabled={isSubmitting}
+            >
               <Text style={styles.link}>Already have an account? Sign In</Text>
             </TouchableOpacity>
           </>

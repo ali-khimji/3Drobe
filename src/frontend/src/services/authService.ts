@@ -12,40 +12,124 @@ export interface AuthResponse {
   email: string;
 }
 
+export interface ApiError {
+  message: string;
+  statusCode: number;
+  error?: string;
+}
+
+export interface AuthResult<T> {
+  success: boolean;
+  data?: T;
+  error?: ApiError;
+}
+
+const parseResponse = async (res: Response): Promise<any> => {
+  const text = await res.text();
+  try {
+    return text ? JSON.parse(text) : {};
+  } catch {
+    return { message: text || 'Unknown error' };
+  }
+};
+
 export const authService = {
-  async register(name: string, email: string, password: string): Promise<AuthResponse> {
-    const res = await fetch(`${getBaseUrl()}/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, password }),
-    });
+  async register(name: string, email: string, password: string): Promise<AuthResult<AuthResponse>> {
+    try {
+      const res = await fetch(`${getBaseUrl()}/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, password }),
+      });
 
-    const data = await res.json();
-    if (!res.ok) throw new Error(data?.message || 'Registration failed');
-    return data;
+      const data = await parseResponse(res);
+      
+      if (!res.ok) {
+        return {
+          success: false,
+          error: {
+            message: data?.message || 'Registration failed',
+            statusCode: res.status,
+            error: data?.error,
+          },
+        };
+      }
+      
+      return { success: true, data };
+    } catch (error: any) {
+      return {
+        success: false,
+        error: {
+          message: error?.message || 'Network error. Please check your connection.',
+          statusCode: 0,
+        },
+      };
+    }
   },
 
-  async login(email: string, password: string): Promise<AuthResponse> {
-    const res = await fetch(`${getBaseUrl()}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
+  async login(email: string, password: string): Promise<AuthResult<AuthResponse>> {
+    try {
+      const res = await fetch(`${getBaseUrl()}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
 
-    const data = await res.json();
-    if (!res.ok) throw new Error(data?.message || 'Login failed');
-    return data;
+      const data = await parseResponse(res);
+      
+      if (!res.ok) {
+        return {
+          success: false,
+          error: {
+            message: data?.message || 'Login failed',
+            statusCode: res.status,
+            error: data?.error,
+          },
+        };
+      }
+      
+      return { success: true, data };
+    } catch (error: any) {
+      return {
+        success: false,
+        error: {
+          message: error?.message || 'Network error. Please check your connection.',
+          statusCode: 0,
+        },
+      };
+    }
   },
 
-  async loginWithGoogle(idToken: string): Promise<AuthResponse> {
-    const res = await fetch(`${getBaseUrl()}/auth/login/google`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken }),
-    });
+  async loginWithGoogle(idToken: string): Promise<AuthResult<AuthResponse>> {
+    try {
+      const res = await fetch(`${getBaseUrl()}/auth/login/google`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      });
 
-    const data = await res.json();
-    if (!res.ok) throw new Error(data?.message || 'Google login failed');
-    return data;
+      const data = await parseResponse(res);
+      
+      if (!res.ok) {
+        return {
+          success: false,
+          error: {
+            message: data?.message || 'Google login failed',
+            statusCode: res.status,
+            error: data?.error,
+          },
+        };
+      }
+      
+      return { success: true, data };
+    } catch (error: any) {
+      return {
+        success: false,
+        error: {
+          message: error?.message || 'Network error. Please check your connection.',
+          statusCode: 0,
+        },
+      };
+    }
   },
 };
