@@ -127,7 +127,7 @@ export default function Scanner() {
       {/* BACK BUTTON */}
       <TouchableOpacity
         style={styles.backButton}
-        onPress={() => navigation.navigate('MainScreen')}
+        onPress={() => navigation.navigate('Home')}
       >
         <Text style={styles.backText}>← Back</Text>
       </TouchableOpacity>

@@ -26,7 +26,6 @@ export default function FormInput({
         ]}
         placeholderTextColor={colors.inputPlaceholder}
         secureTextEntry={secureTextEntry}
-        // Disable iOS password autofill suggestions
         textContentType={secureTextEntry ? 'oneTimeCode' : props.textContentType}
         autoComplete={secureTextEntry ? 'off' : props.autoComplete}
         {...props}

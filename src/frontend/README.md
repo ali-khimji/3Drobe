@@ -1,97 +1,232 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# 📱 3Drobe — Developer Setup Guide
 
-# Getting Started
+## Prerequisites
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+| Tool | Installation |
+|------|--------------|
+| **Node.js** ≥ 20 | [nodejs.org](https://nodejs.org/) |
+| **Xcode** | Mac App Store (required for iOS) |
+| **Android Studio** | [developer.android.com](https://developer.android.com/studio) |
+| **Watchman** (macOS) | `brew install watchman` |
+| **CocoaPods** | `sudo gem install cocoapods` |
+| **Expo CLI** | `npm install -g expo-cli` |
+| **EAS CLI** | `npm install -g eas-cli` |
 
-## Step 1: Start Metro
+---
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## Installation
 
-To start the Metro dev server, run the following command from the root of your React Native project:
-
-```sh
-# Using npm
-npm start
-
-# OR using Yarn
-yarn start
+```bash
+git clone https://github.com/UWO-ECE-Software-Engineering/3Drobe.git
+cd 3Drobe/src/frontend
+npm install
+cd ios && pod install && cd ..
 ```
 
-## Step 2: Build and run your app
+---
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+## Environment Variables
 
-### Android
+Create `.env` in `src/frontend/`:
 
-```sh
-# Using npm
-npm run android
+```env
+EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=your-web-client-id.apps.googleusercontent.com
+EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=your-ios-client-id.apps.googleusercontent.com
+EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID=your-android-client-id.apps.googleusercontent.com
 
-# OR using Yarn
-yarn android
+# Backend API
+EXPO_PUBLIC_API_URL=http://localhost:8081
 ```
 
-### iOS
+> Restart Expo after editing `.env`.
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
+---
 
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+## 🚀 Running the App
 
-```sh
-bundle install
+| Command | Description |
+|---------|-------------|
+| `npx expo start --go` | Run in Expo Go (⚠️ Google login NOT supported on iOS) |
+| `npx expo run:ios` | Build native iOS app & run on iOS Simulator |
+| `npx expo run:android` | Build native Android app & run on Emulator |
+| `npm run web` | Run Web version |
+| `npx expo start` | Start Metro bundler (for dev builds) |
+
+### 📱 Expo Go Mode
+
+```bash
+npx expo start --go
 ```
 
-Then, and every time you update your native dependencies, run:
+Scan the QR code with:
+- **iOS:** Camera app
+- **Android:** Expo Go app
 
-```sh
-bundle exec pod install
+> ⚠️ **Google Sign-In does NOT work on Expo Go (iOS).**  
+> Only works using `expo run:ios` or an EAS dev build.
+
+### 🖥️ iOS Simulator
+
+```bash
+npx expo run:ios
 ```
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+This performs:
+- A native prebuild
+- Installs app in Simulator
+- Supports Google OAuth fully
 
-```sh
-# Using npm
-npm run ios
+### 🤖 Android Emulator
 
-# OR using Yarn
-yarn ios
+```bash
+npx expo run:android
 ```
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+Runs a fully native Android build.
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+### 🌐 Web
 
-## Step 3: Modify your app
+```bash
+npm run web
+```
 
-Now that you have successfully run the app, let's make changes!
+Web opens at: [http://localhost:8081](http://localhost:8081)
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
+---
 
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
+## 🔐 Google OAuth Setup
 
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
+In [Google Cloud Console](https://console.cloud.google.com/apis/credentials) → APIs & Services → Credentials
 
-## Congratulations! :tada:
+### 1. Web Client (required)
+- Create OAuth → Web Application
+- Add redirect URIs:
+  ```
+  https://auth.expo.io/@amahdi4/3drobe
+  ```
 
-You've successfully run and modified your React Native App. :partying_face:
+### 2. iOS Client
+- Create OAuth → iOS
+- Bundle ID must match `com.SE4450.x3drobe`
 
-### Now what?
+### 3. Android Client
+- Create OAuth → Android
+- Package name: `com.SE4450.x3drobe`
+- SHA-1 certificate: from EAS build
 
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
+### 4. OAuth Consent Screen
+- Add your team emails under **Test Users**
 
-# Troubleshooting
+---
 
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
+## ⚒️ EAS Build (critical)
 
-# Learn More
+EAS builds allow you to test the real native app on a physical device.
 
-To learn more about React Native, take a look at the following resources:
+### ▶️ Login to Expo
 
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+```bash
+expo login
+```
+
+### 📱 EAS Development Build (for testing on real iOS device)
+
+```bash
+eas build --profile development --platform ios
+```
+
+After build finishes, Expo gives you an install link:
+```
+https://expo.dev/accounts/\<user\>/projects/3drobe/builds/\<id\>
+```
+
+Open it on your iPhone and install.
+
+This build supports:
+- ✔ Google Sign-In
+- ✔ Redirect URIs
+- ✔ Deep linking
+- ✔ Real camera, sensors
+- ✔ Persistent updates via Metro
+
+---
+
+## ⚡ IMPORTANT: When You Need to Rebuild (EAS)
+
+### ❌ NO rebuild needed (just reload Metro)
+
+If you change:
+- JS/TS code
+- React components
+- Screens & logic
+- Styles
+- Context, hooks
+- Networking/API calls
+
+### ✅ Rebuild required if you change:
+
+- `app.config.js` native fields
+- Bundle identifier
+- Plugins
+- Permissions
+- Add/Remove native libraries
+- Push notification config
+- Icons & splash (after prebuild)
+- Expo SDK upgrade
+
+> **If in doubt:**  
+> "Would Xcode need to change for this?" → Yes = rebuild.
+
+---
+
+## 🔄 Update the Dev Build (if needed)
+
+If you made a **native change**:
+```bash
+eas build --profile development --platform ios
+```
+
+If you made a **JS-only change**:
+```bash
+npx expo start
+```
+
+Open Dev Build → it auto-refreshes.
+
+---
+
+## 🧪 Testing & QA
+
+```bash
+npm test              # Run tests
+npm run lint          # Run linting
+```
+
+---
+
+## 🛠️ Troubleshooting
+
+### Port 8081 already in use
+```bash
+lsof -ti:8081 | xargs kill -9
+```
+
+### iOS CocoaPods issues
+```bash
+cd ios && pod deintegrate && pod install && cd ..
+```
+
+### Reset full cache
+```bash
+rm -rf node_modules ios/Pods ios/build
+npm install
+cd ios && pod install && cd ..
+```
+
+### Google login fails in Expo Go
+
+Google login only works in:
+- `npx expo run:ios`
+- EAS dev build
+- iOS/Android production builds
+- Web

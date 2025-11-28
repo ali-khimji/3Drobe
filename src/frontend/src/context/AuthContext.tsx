@@ -22,7 +22,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isSignout, setIsSignout] = useState(false);
 
-  // Restore token from AsyncStorage on mount
   useEffect(() => {
     restoreToken();
   }, []);

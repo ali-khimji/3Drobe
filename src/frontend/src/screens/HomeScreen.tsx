@@ -15,11 +15,8 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation/RootNavigator';
 import { useAuth } from '../context/AuthContext';
 import SuitAnimation from '../components/SuitAnimation';
-import { colors, spacing, typography, shadows } from '../styles/theme';
-
+import { colors, spacing, typography, shadows, borderRadius } from '../styles/theme';
 type HomeScreenNavigationProp = StackNavigationProp<RootStackParamList, 'Home'>;
-
-const { width } = Dimensions.get('window');
 
 export default function HomeScreen() {
   const navigation = useNavigation<HomeScreenNavigationProp>();
@@ -80,11 +77,17 @@ export default function HomeScreen() {
         colors={[colors.background, colors.backgroundDark, colors.backgroundDarker]}
         style={styles.background}
       />
+
+      {/* FIX: Wrap scrollable area in flex:1 so web stretches correctly */}
+      <View style={{ flex: 1 }}>
       
-      <ScrollView 
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={true}
+          keyboardShouldPersistTaps="handled"
+          nestedScrollEnabled={true}
+        >
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerLeft}>
@@ -135,7 +138,7 @@ export default function HomeScreen() {
               icon="body-outline"
               title="Start New Scan"
               subtitle="Create your 3D body model"
-              onPress={() => navigation.navigate('ScanInfo')}
+              onPress={() => navigation.navigate('Scanner')}
               color="#4aa8ff"
             />
           )}
@@ -146,7 +149,7 @@ export default function HomeScreen() {
               icon="refresh-outline"
               title="Replace Scan"
               subtitle="Update your body measurements"
-              onPress={() => navigation.navigate('ScanInfo')}
+              onPress={() => navigation.navigate('Scanner')}
               color="#f39c12"
             />
           )}
@@ -191,86 +194,105 @@ export default function HomeScreen() {
         <Text style={styles.version}>3Drobe v1.0.0</Text>
       </ScrollView>
     </View>
+  </View>
   );
 }
 
-const styles = StyleSheet.create({
+export const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
+    ...(Platform.OS === "web"
+      ? { minHeight: "100%", display: "flex", flexDirection: "column", overflowY: "auto" } // Ensure scrolling on web
+      : { minHeight: "100%" }),
   },
+
   background: {
     ...StyleSheet.absoluteFillObject,
   },
+
+  scrollView: {
+    flex: 1, // Ensure ScrollView takes up available space
+  },
+
   scrollContent: {
     padding: spacing.xl,
-    paddingTop: Platform.OS === 'ios' ? 60 : 40,
-    paddingBottom: 40,
+    paddingTop: Platform.OS === "ios" ? 60 : Platform.OS === "web" ? 30 : 40,
+    paddingBottom: 60, // Ensure enough padding for bottom content
+    flexGrow: 1, // Allow content to grow and enable scrolling
+    ...(Platform.OS === "web" ? { display: "flex", flexDirection: "column" } : {}),
   },
+
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.lg,
+    width: "100%",
+    marginBottom: spacing.xl,
   },
+
   headerLeft: {
-    flex: 1,
+    marginBottom: spacing.sm,
   },
+
   greeting: {
-    fontSize: typography.md,
-    color: colors.textMuted,
+    fontSize: typography.lg,
+    color: colors.textSecondary,
   },
+
   userName: {
     fontSize: typography.xl,
     fontWeight: typography.bold,
     color: colors.text,
   },
+
   settingsButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.surface,
-    justifyContent: 'center',
-    alignItems: 'center',
-    ...shadows.glow,
+    position: "absolute",
+    right: 0,
+    top: 0,
+    padding: spacing.sm,
   },
+
   animationContainer: {
-    height: 200,
+    width: "100%",
     marginVertical: spacing.md,
     borderRadius: 20,
-    overflow: 'hidden',
     backgroundColor: colors.surface,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingVertical: 20,
+    paddingHorizontal: spacing.md,
   },
-  statusCard: {
-    marginVertical: spacing.md,
-    borderRadius: 16,
-    overflow: 'hidden',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
+
+  section: {
+    marginTop: spacing.lg,
   },
-  statusGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  statusText: {
-    flex: 1,
-    fontSize: typography.md,
-    color: colors.text,
-    fontWeight: typography.medium,
-  },
+
   sectionTitle: {
     fontSize: typography.lg,
     fontWeight: typography.bold,
     color: colors.text,
-    marginTop: spacing.xl,
     marginBottom: spacing.md,
   },
-  menuGrid: {
-    gap: spacing.md,
+
+  sectionContent: {
+    backgroundColor: colors.surface,
+    padding: spacing.lg,
+    borderRadius: borderRadius.md,
+    ...shadows.soft,
   },
+
+  button: {
+    backgroundColor: colors.primary,
+    padding: spacing.md,
+    borderRadius: borderRadius.md,
+    marginVertical: spacing.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  buttonText: {
+    color: colors.text,
+    fontWeight: typography.bold,
+  },
+
   menuCard: {
     borderRadius: 16,
     overflow: 'hidden',
@@ -305,6 +327,29 @@ const styles = StyleSheet.create({
     fontSize: typography.sm,
     color: colors.textMuted,
     marginTop: 2,
+  },
+  statusCard: {
+    marginVertical: spacing.md,
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+  },
+  statusGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  statusText: {
+    flex: 1,
+    fontSize: typography.md,
+    color: colors.text,
+    fontWeight: typography.medium,
+  },
+  menuGrid: {
+    gap: spacing.md,
   },
   signOutButton: {
     flexDirection: 'row',

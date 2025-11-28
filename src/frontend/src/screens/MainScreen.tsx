@@ -17,7 +17,6 @@ export default function MainScreen() {
   const navigation = useNavigation();
   const { signOut } = useAuth();
 
-  // Camera permission hook
   const [permission, requestPermission] = useCameraPermissions();
 
   useEffect(() => {
@@ -31,7 +30,6 @@ export default function MainScreen() {
 
   return (
     <View style={styles.container}>
-      {/* BACKGROUND GRADIENT */}
       <LinearGradient
         colors={["#0e1a2b", "#0b1623", "#09111c"]}
         style={styles.background}
@@ -120,9 +118,6 @@ export default function MainScreen() {
   );
 }
 
-/* ------------------------------------------------------------- */
-/* 🔵 SHARED NEON GLOW USED IN SIGN-UP */
-/* ------------------------------------------------------------- */
 const glow = {
   shadowColor: "#4aa8ff",
   shadowOffset: { width: 0, height: 0 },
@@ -130,10 +125,6 @@ const glow = {
   shadowRadius: 14,
   elevation: 10,
 };
-
-/* ------------------------------------------------------------- */
-/* 🔵 FULL STYLES */
-/* ------------------------------------------------------------- */
 
 const styles = StyleSheet.create({
   container: {
