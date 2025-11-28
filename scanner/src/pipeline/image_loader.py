@@ -2,70 +2,42 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Tuple, Optional
+from typing import List, Tuple
 
 import cv2
 import numpy as np
 
 
-# File extensions we treat as images
-SUPPORTED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff"}
-
-
 @dataclass
 class LoadedImage:
-    """Represents a single loaded image and its metadata."""
+    """Container for a single loaded image."""
 
-    path: Path
-    image_rgb: np.ndarray      # H x W x 3, RGB uint8
-    original_size: Tuple[int, int]  # (height, width) before any resizing
-
-
-def _is_image_file(path: Path) -> bool:
-    return path.suffix.lower() in SUPPORTED_IMAGE_EXTS
+    path: Path                 # original file path
+    image_rgb: np.ndarray      # image data in RGB order, uint8
+    original_size: Tuple[int, int]  # (height, width) before resizing
 
 
-def find_image_files(images_dir: Path) -> List[Path]:
-    """
-    Find all supported image files in a directory (non recursively),
-    sorted by filename.
-    """
-    if not images_dir.exists():
-        raise FileNotFoundError(f"Images directory does not exist: {images_dir}")
+def _iter_image_files(images_dir: Path) -> List[Path]:
+    """Return a sorted list of image files in a directory."""
+    exts = {".jpg", ".jpeg", ".png", ".JPG", ".JPEG", ".PNG"}
 
-    if not images_dir.is_dir():
-        raise NotADirectoryError(f"Expected a directory, got: {images_dir}")
-
-    files = [p for p in images_dir.iterdir() if p.is_file() and _is_image_file(p)]
-
-    # Sort for stable ordering
-    files.sort(key=lambda p: p.name.lower())
-
-    if not files:
-        raise FileNotFoundError(
-            f"No supported image files found in: {images_dir} "
-            f"(expected extensions: {sorted(SUPPORTED_IMAGE_EXTS)})"
-        )
-
+    files = [
+        p for p in sorted(images_dir.iterdir())
+        if p.is_file() and p.suffix in exts
+    ]
     return files
 
 
-def _resize_if_needed(
+def _resize_preserve_aspect(
     img: np.ndarray,
-    max_side: Optional[int] = 1600,
+    max_side: int,
 ) -> np.ndarray:
-    """
-    Optional resize step so that the largest side is at most `max_side`,
-    preserving aspect ratio. If max_side is None, returns the image unchanged.
-    """
-    if max_side is None:
-        return img
-
+    """Resize image so the longest side is at most max_side."""
     h, w = img.shape[:2]
     longest = max(h, w)
 
     if longest <= max_side:
-        return img
+        return img  # no need to resize
 
     scale = max_side / float(longest)
     new_w = int(round(w * scale))
@@ -77,42 +49,38 @@ def _resize_if_needed(
 
 def load_images_from_dir(
     images_dir: Path,
-    max_side: Optional[int] = 1600,
+    max_side: int = 1200,
 ) -> List[LoadedImage]:
     """
-    Load all images from `images_dir` into memory as RGB numpy arrays.
-
-    Parameters
-    ----------
-    images_dir:
-        Directory containing image files.
-    max_side:
-        If set, the longer side of each image is scaled down so that
-        max(height, width) <= max_side. Set to None to disable resizing.
-
-    Returns
-    -------
-    List[LoadedImage]
-        One entry per file in sorted order.
+    Load all images from a directory, normalizing them to RGB
+    and optionally resizing so the longest side is at most max_side.
     """
-    image_paths = find_image_files(images_dir)
+    images_dir = Path(images_dir)
+
+    if not images_dir.exists():
+        raise FileNotFoundError(f"Images directory does not exist: {images_dir}")
+
+    if not images_dir.is_dir():
+        raise NotADirectoryError(f"Images path is not a directory: {images_dir}")
+
+    files = _iter_image_files(images_dir)
+    print(f"[image_loader] Found {len(files)} image files in {images_dir}")
 
     loaded: List[LoadedImage] = []
 
-    for path in image_paths:
-        # OpenCV loads in BGR order by default
-        img_bgr = cv2.imread(str(path), cv2.IMREAD_COLOR)
+    for path in files:
+        img_bgr = cv2.imread(str(path))
+
         if img_bgr is None:
-            raise RuntimeError(f"Failed to load image with OpenCV: {path}")
+            print(f"[image_loader] Warning: could not read {path}, skipping.")
+            continue
 
-        h, w = img_bgr.shape[:2]
-        original_size = (h, w)
-
-        # Convert to RGB
+        # Convert BGR (OpenCV default) to RGB
         img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
+        original_size = img_rgb.shape[:2]  # (h, w)
 
-        # Optional resize
-        img_rgb = _resize_if_needed(img_rgb, max_side=max_side)
+        if max_side is not None:
+            img_rgb = _resize_preserve_aspect(img_rgb, max_side=max_side)
 
         loaded.append(
             LoadedImage(
@@ -122,14 +90,15 @@ def load_images_from_dir(
             )
         )
 
+    print(f"[image_loader] Successfully loaded {len(loaded)} images.")
     return loaded
 
 
+# Optional manual test runner
 if __name__ == "__main__":
-    # Simple manual test runner you can use from the command line.
-    # Adjust this path to point at a folder of test images.
+    # Adjust this path if needed
+    print(f"editing image_loader.py")
     test_dir = Path("data/scans/PersonSpinning")
-
     print(f"[image_loader] Testing load from: {test_dir}")
 
     images = load_images_from_dir(test_dir, max_side=1200)
@@ -141,3 +110,6 @@ if __name__ == "__main__":
             f"  [{i}] {item.path.name} "
             f"original={item.original_size} resized={h}x{w}"
         )
+        print(f"saving image {i} to debug/debug_image_{i}.jpg")
+        Path("debug").mkdir(exist_ok=True)
+        cv2.imwrite(f"debug/debug_image_{i}.jpg", item.image_rgb)
