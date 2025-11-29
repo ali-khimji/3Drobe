@@ -1,0 +1,59 @@
+import { Controller, Post, Body, BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { AuthService } from '../services/auth.service';
+import { RegisterDto } from '../dto/register.dto';
+import { LoginDto } from '../dto/login.dto';
+import { GoogleLoginDto } from '../dto/google-login.dto';
+import { AuthResponseDto } from '../dto/auth-response.dto';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+
+@ApiTags('Auth')
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+
+  @Post('register')
+  @ApiOperation({ summary: 'Register a new user' })
+  @ApiResponse({ status: 201, type: AuthResponseDto })
+  @ApiResponse({ status: 400, description: 'Invalid input' })
+  @ApiResponse({ status: 401, description: 'Email already exists' })
+  async register(@Body() body: RegisterDto): Promise<AuthResponseDto> {
+    try {
+      const { name, email, password } = body;
+      return await this.authService.register(name, email, password);
+    } catch (err) {
+      if (err instanceof UnauthorizedException) throw err;
+      throw new BadRequestException('Invalid input');
+    }
+  }
+
+
+  @Post('login')
+  @ApiOperation({ summary: 'Login with email and password' })
+  @ApiResponse({ status: 200, type: AuthResponseDto })
+  @ApiResponse({ status: 400, description: 'Invalid input' })
+  @ApiResponse({ status: 401, description: 'Invalid credentials' })
+  async login(@Body() body: LoginDto): Promise<AuthResponseDto> {
+    try {
+      const { email, password } = body;
+      return await this.authService.login(email, password);
+    } catch (err) {
+      if (err instanceof UnauthorizedException) throw err;
+      throw new BadRequestException('Invalid input');
+    }
+  }
+
+  @Post('login/google')
+  @ApiOperation({ summary: 'Login with Google ID token' })
+  @ApiResponse({ status: 200, type: AuthResponseDto })
+  @ApiResponse({ status: 400, description: 'Invalid input' })
+  @ApiResponse({ status: 401, description: 'Invalid Google token or credentials' })
+  async loginWithGoogle(@Body() body: GoogleLoginDto): Promise<AuthResponseDto> {
+    try {
+      return await this.authService.loginWithGoogle(body.idToken);
+    } catch (err) {
+      if (err instanceof UnauthorizedException) throw err;
+      throw new BadRequestException('Invalid input or Google token');
+    }
+  }
+}
