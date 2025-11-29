@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Tuple
+from typing import List, Tuple, Optional
 
 import cv2
 import numpy as np
@@ -50,10 +50,15 @@ def _resize_preserve_aspect(
 def load_images_from_dir(
     images_dir: Path,
     max_side: int = 1200,
+    debug_dir: Optional[Path] = None,
+    debug_stride: int = 1,
 ) -> List[LoadedImage]:
     """
     Load all images from a directory, normalizing them to RGB
     and optionally resizing so the longest side is at most max_side.
+
+    If debug_dir is provided, saves every debug_stride-th resized RGB image
+    as a BGR JPEG for quick visual checks.
     """
     images_dir = Path(images_dir)
 
@@ -66,9 +71,13 @@ def load_images_from_dir(
     files = _iter_image_files(images_dir)
     print(f"[image_loader] Found {len(files)} image files in {images_dir}")
 
+    if debug_dir is not None:
+        debug_dir = Path(debug_dir)
+        debug_dir.mkdir(parents=True, exist_ok=True)
+
     loaded: List[LoadedImage] = []
 
-    for path in files:
+    for idx, path in enumerate(files):
         img_bgr = cv2.imread(str(path))
 
         if img_bgr is None:
@@ -90,26 +99,32 @@ def load_images_from_dir(
             )
         )
 
+        # Optional debug save, every debug_stride frames
+        if debug_dir is not None and debug_stride > 0 and (idx % debug_stride == 0):
+            h, w = img_rgb.shape[:2]
+            print(
+                f"[image_loader] Debug save [{idx}] {path.name} "
+                f"original={original_size} resized={h}x{w}"
+            )
+            # Convert back to BGR for saving with OpenCV
+            dbg_bgr = cv2.cvtColor(img_rgb, cv2.COLOR_RGB2BGR)
+            out_path = debug_dir / f"img_{idx:03d}.jpg"
+            cv2.imwrite(str(out_path), img_rgb)
+
     print(f"[image_loader] Successfully loaded {len(loaded)} images.")
     return loaded
 
 
 # Optional manual test runner
 if __name__ == "__main__":
-    # Adjust this path if needed
-    print(f"editing image_loader.py")
+    print("editing image_loader.py")
     test_dir = Path("data/scans/PersonSpinning")
     print(f"[image_loader] Testing load from: {test_dir}")
 
-    images = load_images_from_dir(test_dir, max_side=1200)
+    images = load_images_from_dir(
+        test_dir,
+        max_side=1200,
+        debug_dir=Path("debug"),
+        debug_stride=20,  # save one out of every twenty images
+    )
     print(f"[image_loader] Loaded {len(images)} images")
-
-    for i, item in enumerate(images[:5]):
-        h, w = item.image_rgb.shape[:2]
-        print(
-            f"  [{i}] {item.path.name} "
-            f"original={item.original_size} resized={h}x{w}"
-        )
-        print(f"saving image {i} to debug/debug_image_{i}.jpg")
-        Path("debug").mkdir(exist_ok=True)
-        cv2.imwrite(f"debug/debug_image_{i}.jpg", item.image_rgb)

@@ -37,7 +37,12 @@ def run_dummy_pipeline(config: ScanConfig) -> ScanResult:
     print(f"[pipeline] Scale type: {config.scale_type}")
 
     # 1) Load images
-    images = load_images_from_dir(config.images_dir, max_side=1200)
+    images = load_images_from_dir(
+        config.images_dir,
+        max_side = 1200,
+        debug_dir = config.output_dir / "image_debug",
+        debug_stride = 20,
+    )
     # images = load_images_from_dir(config.images_dir, max_side=None)
 
     print(f"[pipeline] Loaded {len(images)} images for this scan.")
@@ -67,7 +72,8 @@ def run_dummy_pipeline(config: ScanConfig) -> ScanResult:
     # 3) Person segmentation (new)
     seg_results = segment_persons(
         images,
-        debug_dir=None,
+        debug_dir = Path("data/outputs/test_scan_001/seg_debug"),
+        debug_stride = 0,   # save 1 of every 20 frames
     )
     print(f"[pipeline] Segmentation complete for {len(seg_results)} frames.")
 
