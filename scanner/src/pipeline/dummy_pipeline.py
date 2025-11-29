@@ -1,15 +1,14 @@
 from __future__ import annotations
 
-from .scale_detection import estimate_aruco_scale, ScaleEstimate
-
-
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Dict, Any
+from typing import Literal
 
 import json
 
 from .image_loader import load_images_from_dir
+from .scale_detection import estimate_aruco_scale, ScaleEstimate
+from .segmentation import segment_persons
 
 
 ScaleType = Literal["aruco", "credit_card", "ruler"]
@@ -48,21 +47,34 @@ def run_dummy_pipeline(config: ScanConfig) -> ScanResult:
     if config.scale_type == "aruco":
         scale_est = estimate_aruco_scale(
             images,
-            marker_length_mm=100.0,         # we printed 10cm marker
-            debug_dir=Path("debug/aruco"),
+            marker_length_mm=100.0,  # we printed 10cm marker
+            debug_dir=None,
         )
     else:
         print(f"[pipeline] Scale type '{config.scale_type}' not implemented yet.")
 
     if scale_est is not None:
+        # Depending on your ScaleEstimate, this can be pixels_per_mm or mean_pixels_per_mm
+        px_per_mm = getattr(scale_est, "mean_pixels_per_mm", scale_est.pixels_per_mm)
         print(
-            f"[pipeline] Estimated scale: {scale_est.pixels_per_mm:.4f} "
+            f"[pipeline] Estimated scale: {px_per_mm:.4f} "
             f"pixels/mm from image {scale_est.image_index}"
         )
     else:
+        px_per_mm = None
         print("[pipeline] WARNING: No scale estimate available.")
 
-    # 3) Dummy mesh + JSON output (same as before)
+    # 3) Person segmentation (new)
+    seg_results = segment_persons(
+        images,
+        debug_dir=None,
+    )
+    print(f"[pipeline] Segmentation complete for {len(seg_results)} frames.")
+
+    # Simple segmentation stats (e.g., how many masks have a bbox)
+    num_with_bbox = sum(1 for s in seg_results if s.bbox is not None)
+
+    # 4) Dummy mesh + JSON output (same as before, but now includes seg + scale info)
     output_dir = Path(config.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -77,10 +89,13 @@ def run_dummy_pipeline(config: ScanConfig) -> ScanResult:
         "scan_id": config.scan_id,
         "status": "success",
         "scale_type": config.scale_type,
-        "pixels_per_mm": scale_est.mean_pixels_per_mm if scale_est else None,
-        "notes": "Dummy pipeline completed successfully.",
+        "pixels_per_mm": px_per_mm,
+        "num_frames": len(images),
+        "segmented_frames": len(seg_results),
+        "frames_with_bbox": num_with_bbox,
+        "notes": "Dummy pipeline completed successfully (with image loading, scale, and segmentation).",
     }
-    import json
+
     measurements_path.write_text(json.dumps(measurements, indent=2))
 
     print(f"[pipeline] Wrote dummy mesh to: {mesh_path}")
@@ -89,8 +104,7 @@ def run_dummy_pipeline(config: ScanConfig) -> ScanResult:
     return ScanResult(
         scan_id=config.scan_id,
         status="success",
-        mesh_path=str(mesh_path),
-        measurements_path=str(measurements_path),
-        message="Dummy pipeline completed successfully (with image loading + scale).",
+        mesh_path=mesh_path,
+        measurements_path=measurements_path,
+        message="Dummy pipeline completed successfully (with image loading, scale, and segmentation).",
     )
-
