@@ -13,6 +13,8 @@ RUN npm install -g npm@latest
 
 # Copy only package.json and lockfile first
 COPY package.json package-lock.json ./
+COPY public ./public
+
 
 # Clean install & force tfjs-node native build
 RUN npm ci --build-from-source=@tensorflow/tfjs-node

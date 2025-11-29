@@ -2,16 +2,27 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-
-import SuitAnimation from '../components/SuitAnimation';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import FormInput from '../components/FormInput';
 import GlowButton from '../components/GlowButton';
 import Alert from '../components/Alert';
+import { colors, spacing, typography } from '../styles/theme';
+import { authService } from '../services/authService';
+
+// Email validation regex
+const isValidEmail = (email: string): boolean => {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+};
 
 export default function ChangePasswordScreen() {
   const navigation = useNavigation();
@@ -19,6 +30,7 @@ export default function ChangePasswordScreen() {
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleReset = async () => {
     setError(null);
@@ -29,66 +41,167 @@ export default function ChangePasswordScreen() {
       return;
     }
 
-    try {
-      // TODO: Implement password reset endpoint on backend
-      setMessage('Password reset link sent to your email!');
+    if (!isValidEmail(email)) {
+      setError('Please enter a valid email address');
+      return;
+    }
+
+    setIsSubmitting(true);
+    
+    const result = await authService.requestPasswordReset(email);
+    
+    setIsSubmitting(false);
+    
+    if (!result.success) {
+      setError(result.error?.message || 'Failed to send reset link');
+    } else {
+      setMessage(result.data?.message || 'Password reset link sent to your email!');
       setTimeout(() => {
         navigation.navigate('SignIn' as never);
-      }, 2000);
-    } catch (err: any) {
-      setError(err.message || 'Failed to send reset link');
+      }, 3000);
     }
   };
 
+  // Clear errors when screen loses focus
+  useFocusEffect(
+    React.useCallback(() => {
+      return () => {
+        setError(null);
+        setMessage(null);
+      };
+    }, [])
+  );
+
   return (
-    <View style={styles.container}>
-      <SuitAnimation />
+    <LinearGradient
+      colors={[colors.background, colors.backgroundDark]}
+      style={styles.container}
+    >
+      <SafeAreaView style={styles.safeArea}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          {/* Header with Back Button */}
+          <View style={styles.header}>
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={() => navigation.goBack()}
+            >
+              <Ionicons name="arrow-back" size={24} color={colors.primary} />
+            </TouchableOpacity>
+            <Text style={styles.headerTitle}>Reset Password</Text>
+            <View style={{ width: 40 }} />
+          </View>
 
-      <Text style={styles.title}>Reset Your Password</Text>
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.iconContainer}>
+              <Ionicons name="lock-closed-outline" size={48} color={colors.primary} />
+            </View>
 
-      {error && <Alert type="error" message={error} />}
-      {message && <Alert type="success" message={message} />}
+            <Text style={styles.description}>
+              Enter your email address and we'll send you a link to reset your password.
+            </Text>
 
-      <FormInput
-        label="Email Address"
-        placeholder="you@example.com"
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-        autoCapitalize="none"
-      />
+            {error && <Alert type="error" message={error} />}
+            {message && <Alert type="success" message={message} />}
 
-      <GlowButton
-        label="Send Reset Link"
-        onPress={handleReset}
-      />
+            <FormInput
+              label="Email Address"
+              placeholder="you@example.com"
+              value={email}
+              onChangeText={(text) => {
+                setEmail(text);
+                if (error) setError(null);
+              }}
+              keyboardType="email-address"
+              autoCapitalize="none"
+            />
 
-      <TouchableOpacity onPress={() => navigation.navigate('SignIn' as never)}>
-        <Text style={styles.link}>Back to Sign In</Text>
-      </TouchableOpacity>
-    </View>
+            <GlowButton
+              label={isSubmitting ? 'Sending...' : 'Send Reset Link'}
+              onPress={handleReset}
+              loading={isSubmitting}
+              disabled={isSubmitting}
+            />
+
+            <TouchableOpacity 
+              style={styles.linkContainer}
+              onPress={() => navigation.navigate('SignIn' as never)}
+            >
+              <Text style={styles.link}>Back to Sign In</Text>
+            </TouchableOpacity>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0e1a2b',
-    padding: 20,
-    justifyContent: 'center',
   },
-  title: {
-    color: 'white',
-    fontSize: 26,
-    fontWeight: '700',
+  safeArea: {
+    flex: 1,
+  },
+  flex: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    paddingTop: Platform.OS === 'ios' ? spacing.md : spacing.lg,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerTitle: {
+    fontSize: typography.xl,
+    fontWeight: typography.bold,
+    color: colors.text,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    padding: spacing.xl,
+    paddingTop: spacing.xxl,
+  },
+  iconContainer: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: `${colors.primary}20`,
+    justifyContent: 'center',
+    alignItems: 'center',
+    alignSelf: 'center',
+    marginBottom: spacing.xl,
+  },
+  description: {
+    color: colors.textSecondary,
+    fontSize: typography.md,
     textAlign: 'center',
-    marginBottom: 28,
+    marginBottom: spacing.xl,
+    lineHeight: 24,
+  },
+  linkContainer: {
+    marginTop: spacing.lg,
+    alignItems: 'center',
   },
   link: {
-    color: '#4aa8ff',
-    textAlign: 'center',
-    marginTop: 16,
-    fontSize: 16,
-    fontWeight: '500',
+    color: colors.textLink,
+    fontSize: typography.md,
+    fontWeight: typography.medium,
   },
 });
