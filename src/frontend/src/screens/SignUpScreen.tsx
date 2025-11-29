@@ -3,26 +3,23 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  View,
   Text,
   TouchableOpacity,
   StyleSheet,
   Alert as RNAlert,
+  StatusBar,
 } from 'react-native';
-import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation/RootNavigator';
-
-import SuitAnimation from '../components/SuitAnimation';
 import FormInput from '../components/FormInput';
 import GlowButton from '../components/GlowButton';
-import GoogleAuthButton from '../components/GoogleAuthButton';
 import Alert from '../components/Alert';
 import { useAuth } from '../context/AuthContext';
 import { colors, spacing, typography } from '../styles/theme';
 
 type SignUpScreenNavigationProp = StackNavigationProp<RootStackParamList, 'SignUp'>;
-type SignUpScreenRouteProp = RouteProp<RootStackParamList, 'SignUp'>;
 
 // Email validation regex
 const isValidEmail = (email: string): boolean => {
@@ -32,11 +29,8 @@ const isValidEmail = (email: string): boolean => {
 
 export default function SignUpScreen() {
   const navigation = useNavigation<SignUpScreenNavigationProp>();
-  const route = useRoute<SignUpScreenRouteProp>();
   const { signUp } = useAuth();
 
-  // Initialize showEmailForm based on route params
-  const [showEmailForm, setShowEmailForm] = useState(route.params?.showEmailForm ?? false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -92,7 +86,7 @@ export default function SignUpScreen() {
         [
           {
             text: 'OK',
-            onPress: () => navigation.navigate('SignIn' as never),
+            onPress: () => navigation.navigate('SignIn'),
           },
         ]
       );
@@ -115,120 +109,81 @@ export default function SignUpScreen() {
   );
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView
-        contentContainerStyle={[
-          styles.container,
-          showEmailForm && styles.containerForm
-        ]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={true}
+    <SafeAreaView style={styles.flex} edges={['top']}>
+      <StatusBar barStyle="light-content" backgroundColor={colors.background} />
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        {/* Hide animation in email form to save space */}
-        {!showEmailForm && <SuitAnimation />}
+        <ScrollView
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={true}
+        >
+          <TouchableOpacity onPress={() => navigation.navigate('Welcome')}>
+            <Text style={styles.backButton}>← Back</Text>
+          </TouchableOpacity>
 
-        {showEmailForm ? (
-          <>
-            <TouchableOpacity onPress={() => setShowEmailForm(false)}>
-              <Text style={styles.backButton}>← Back</Text>
-            </TouchableOpacity>
+          <Text style={styles.title}>Create an Account</Text>
 
-            <Text style={styles.title}>Create an Account</Text>
+          {error && <Alert type="error" message={error} />}
 
-            {error && <Alert type="error" message={error} />}
+          <FormInput
+            label="Full Name"
+            placeholder="John Doe"
+            value={name}
+            onChangeText={clearErrorOnChange(setName)}
+            autoCapitalize="words"
+            textContentType="name"
+          />
 
-            <FormInput
-              label="Full Name"
-              placeholder="John Doe"
-              value={name}
-              onChangeText={clearErrorOnChange(setName)}
-              autoCapitalize="words"
-              textContentType="name"
-            />
+          <FormInput
+            label="Email"
+            placeholder="you@example.com"
+            value={email}
+            onChangeText={clearErrorOnChange(setEmail)}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            textContentType="emailAddress"
+            error={emailInvalid ? 'Please enter a valid email address' : undefined}
+            isValid={emailValid}
+          />
 
-            <FormInput
-              label="Email"
-              placeholder="you@example.com"
-              value={email}
-              onChangeText={clearErrorOnChange(setEmail)}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              textContentType="emailAddress"
-              error={emailInvalid ? 'Please enter a valid email address' : undefined}
-              isValid={emailValid}
-            />
+          <FormInput
+            label="Password"
+            placeholder="••••••••"
+            value={password}
+            onChangeText={clearErrorOnChange(setPassword)}
+            secureTextEntry
+          />
 
-            <FormInput
-              label="Password"
-              placeholder="••••••••"
-              value={password}
-              onChangeText={clearErrorOnChange(setPassword)}
-              secureTextEntry
-            />
+          <FormInput
+            label="Confirm Password"
+            placeholder="••••••••"
+            value={confirmPassword}
+            onChangeText={clearErrorOnChange(setConfirmPassword)}
+            secureTextEntry
+            error={passwordMismatch ? 'Passwords do not match' : undefined}
+            isValid={passwordsMatch}
+          />
 
-            <FormInput
-              label="Confirm Password"
-              placeholder="••••••••"
-              value={confirmPassword}
-              onChangeText={clearErrorOnChange(setConfirmPassword)}
-              secureTextEntry
-              error={passwordMismatch ? 'Passwords do not match' : undefined}
-              isValid={passwordsMatch}
-            />
+          <GlowButton
+            label={isSubmitting ? 'Creating Account...' : 'Create Account'}
+            onPress={handleSignUp}
+            loading={isSubmitting}
+            disabled={isSubmitting}
+            variant="secondary"
+          />
 
-            <GlowButton
-              label={isSubmitting ? 'Creating Account...' : 'Create Account'}
-              onPress={handleSignUp}
-              loading={isSubmitting}
-              disabled={isSubmitting}
-              variant="secondary"
-            />
-
-            <TouchableOpacity 
-              onPress={() => navigation.navigate('SignIn' as never)}
-              disabled={isSubmitting}
-            >
-              <Text style={styles.link}>Already have an account? Sign In</Text>
-            </TouchableOpacity>
-          </>
-        ) : (
-          <>
-            <Text style={styles.title}>Get Started</Text>
-
-            {error && <Alert type="error" message={error} />}
-
-            {/* Buttons stacked vertically */}
-            <GoogleAuthButton 
-              onError={setError}
-              disabled={isSubmitting}
-            />
-
-            <GlowButton
-              label="Sign Up with Email"
-              onPress={() => setShowEmailForm(true)}
-              variant="outline"
-              disabled={isSubmitting}
-            />
-
-            <View style={styles.divider}>
-              <View style={styles.line} />
-              <Text style={styles.dividerText}>or</Text>
-              <View style={styles.line} />
-            </View>
-
-            <TouchableOpacity 
-              onPress={() => navigation.navigate('SignIn' as never)}
-              disabled={isSubmitting}
-            >
-              <Text style={styles.link}>Already have an account? Sign In</Text>
-            </TouchableOpacity>
-          </>
-        )}
-      </ScrollView>
-    </KeyboardAvoidingView>
+          <TouchableOpacity 
+            onPress={() => navigation.navigate('SignIn')}
+            disabled={isSubmitting}
+          >
+            <Text style={styles.link}>Already have an account? Sign In</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
@@ -241,12 +196,9 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     backgroundColor: colors.background,
     padding: spacing.xl,
-    justifyContent: 'center',
-  },
-  containerForm: {
-    justifyContent: 'flex-start',
-    paddingTop: spacing.xxl + 20,
+    paddingTop: spacing.lg,
     paddingBottom: 40,
+    justifyContent: 'flex-start',
   },
   backButton: {
     color: colors.textLink,
@@ -267,20 +219,5 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     fontSize: typography.md,
     fontWeight: typography.medium,
-  },
-  divider: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: spacing.xl,
-  },
-  line: {
-    flex: 1,
-    height: 1,
-    backgroundColor: colors.border,
-  },
-  dividerText: {
-    color: colors.textMuted,
-    marginHorizontal: spacing.md,
-    fontSize: typography.sm,
   },
 });

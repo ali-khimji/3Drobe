@@ -2,6 +2,7 @@ import React from 'react';
 import { createStackNavigator } from '@react-navigation/stack';
 import { ActivityIndicator, View } from 'react-native';
 
+import WelcomeScreen from '../screens/WelcomeScreen';
 import SignUpScreen from '../screens/SignUpScreen';
 import SignInScreen from '../screens/SignInScreen';
 import ChangePasswordScreen from '../screens/ChangePasswordScreen';
@@ -22,7 +23,9 @@ export function AuthStack() {
   return (
     <Stack.Navigator
       screenOptions={{ headerShown: false }}
+      initialRouteName="Welcome"
     >
+      <Stack.Screen name="Welcome" component={WelcomeScreen} />
       <Stack.Screen name="SignUp" component={SignUpScreen} />
       <Stack.Screen name="SignIn" component={SignInScreen} />
       <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />

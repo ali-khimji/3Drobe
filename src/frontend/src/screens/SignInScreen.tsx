@@ -148,7 +148,7 @@ export default function SignInScreen() {
         />
 
         <TouchableOpacity 
-          onPress={() => navigation.navigate('SignUp', { showEmailForm: true })}
+          onPress={() => navigation.navigate('SignUp')}
           disabled={isSubmitting}
         >
           <Text style={styles.link}>Don't have an account? Sign Up</Text>
