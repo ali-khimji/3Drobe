@@ -7,11 +7,15 @@ from typing import Literal
 import json
 
 from .image_loader import load_images_from_dir
-from .scale_detection import estimate_aruco_scale, ScaleEstimate
 from .segmentation import segment_persons
+from .scan_quality import evaluate_scan_quality, ScanQualityMetrics
+from .scale_detection import (
+    estimate_scale_with_markers_and_user_height,
+    ScaleEstimationResult,
+)
 
 
-ScaleType = Literal["aruco", "credit_card", "ruler"]
+ScaleType = Literal["aruco"]
 
 
 @dataclass
@@ -20,6 +24,8 @@ class ScanConfig:
     images_dir: Path
     scale_type: ScaleType
     output_dir: Path
+    # user reported height in centimetres, used later for absolute scale
+    user_height_cm: float
 
 
 @dataclass
@@ -31,86 +37,130 @@ class ScanResult:
     message: str
 
 
-def run_dummy_pipeline(config: ScanConfig) -> ScanResult:
-    print(f"[pipeline] Starting dummy pipeline for scan {config.scan_id}...")
+def run_full_pipeline(config: ScanConfig) -> ScanResult:
+    print(f"[pipeline] Starting full pipeline for scan {config.scan_id}")
     print(f"[pipeline] Images dir: {config.images_dir}")
     print(f"[pipeline] Scale type: {config.scale_type}")
+    print(f"[pipeline] User height (cm): {config.user_height_cm}")
 
     # 1) Load images
     images = load_images_from_dir(
         config.images_dir,
-        max_side = 1200,
-        debug_dir = config.output_dir / "image_debug",
-        debug_stride = 20,
+        max_side=800,
+        debug_dir=config.output_dir / "image_debug",
+        debug_stride=20,
     )
-    # images = load_images_from_dir(config.images_dir, max_side=None)
+    print(f"[pipeline] Loaded {len(images)} images")
 
-    print(f"[pipeline] Loaded {len(images)} images for this scan.")
-
-    # 2) Estimate scale (only for ArUco right now)
-    scale_est: ScaleEstimate | None = None
-    if config.scale_type == "aruco":
-        scale_est = estimate_aruco_scale(
-            images,
-            marker_length_mm=100.0,  # we printed 10cm marker
-            debug_dir=None,
-        )
-    else:
-        print(f"[pipeline] Scale type '{config.scale_type}' not implemented yet.")
-
-    if scale_est is not None:
-        # Depending on your ScaleEstimate, this can be pixels_per_mm or mean_pixels_per_mm
-        px_per_mm = getattr(scale_est, "mean_pixels_per_mm", scale_est.pixels_per_mm)
-        print(
-            f"[pipeline] Estimated scale: {px_per_mm:.4f} "
-            f"pixels/mm from image {scale_est.image_index}"
-        )
-    else:
-        px_per_mm = None
-        print("[pipeline] WARNING: No scale estimate available.")
-
-    # 3) Person segmentation (new)
+    # 2) Segmentation
     seg_results = segment_persons(
         images,
-        debug_dir = Path("data/outputs/test_scan_001/seg_debug"),
-        debug_stride = 0,   # save 1 of every 20 frames
+        debug_dir=config.output_dir / "seg_debug",
+        debug_stride=10,
     )
-    print(f"[pipeline] Segmentation complete for {len(seg_results)} frames.")
+    print(f"[pipeline] Segmentation complete for {len(seg_results)} frames")
 
-    # Simple segmentation stats (e.g., how many masks have a bbox)
     num_with_bbox = sum(1 for s in seg_results if s.bbox is not None)
+    masks = [s.mask for s in seg_results]
 
-    # 4) Dummy mesh + JSON output (same as before, but now includes seg + scale info)
+    # 3) Scan quality
+    quality: ScanQualityMetrics = evaluate_scan_quality(seg_results)
+    print(f"[pipeline] Scan quality grade: {quality.grade}")
+    for note in quality.notes:
+        print(f"[pipeline]   - {note}")
+
+    # 4) Scale estimation (ArUco + user height)
+    scale_est: ScaleEstimationResult | None = None
+    if config.scale_type == "aruco" and config.user_height_cm > 0:
+        try:
+            scale_est = estimate_scale_with_markers_and_user_height(
+                images=images,
+                masks=masks,
+                marker_size_mm=100.0,  # 10 cm markers
+                user_height_cm=config.user_height_cm,
+                debug_dir=config.output_dir / "scale_debug",
+            )
+            print(
+                "[pipeline] Scale estimation:"
+                f" user_height_mm={scale_est.user_height_mm:.1f},"
+                f" marker_height_mm_mean={scale_est.marker_height_mm_mean:.1f},"
+                f" marker_height_mm_std={scale_est.marker_height_mm_std:.1f},"
+                f" mm_per_pixel_floor_mean={scale_est.mm_per_pixel_floor_mean:.5f},"
+                f" used_frames={scale_est.used_frames}"
+            )
+        except Exception as e:
+            print(f"[pipeline] WARNING: scale estimation failed: {e}")
+    else:
+        print("[pipeline] Scale estimation skipped (no user height or unsupported scale type)")
+
+    # 5) Prepare output directory
     output_dir = Path(config.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
     mesh_path = output_dir / f"{config.scan_id}_mesh.obj"
-    measurements_path = output_dir / f"{config.scan_id}_measurements.json"
+    measurements_path = output_dir / f"{config.scan_id}_results.json"
 
-    # Dummy mesh file
-    mesh_path.write_text("# dummy mesh data\n")
+    # Placeholder mesh (will be replaced by real SMPL mesh later)
+    mesh_path.write_text("# placeholder mesh; real SMPL mesh will be saved here\n")
 
-    # Dummy measurements JSON
-    measurements = {
+    # 6) Diagnostics JSON
+    if scale_est is not None:
+        scale_dict = {
+            "user_height_mm": scale_est.user_height_mm,
+            "marker_height_mm_mean": scale_est.marker_height_mm_mean,
+            "marker_height_mm_std": scale_est.marker_height_mm_std,
+            "mm_per_pixel_floor_mean": scale_est.mm_per_pixel_floor_mean,
+            "used_frames": scale_est.used_frames,
+        }
+    else:
+        scale_dict = None
+
+    result_status = "success" if quality.is_acceptable() else "warn_quality"
+    result_message = (
+        "Pipeline completed; scan looks usable"
+        if quality.is_acceptable()
+        else "Pipeline completed; scan quality issues detected"
+    )
+
+    result_json = {
         "scan_id": config.scan_id,
-        "status": "success",
+        "status": result_status,
         "scale_type": config.scale_type,
-        "pixels_per_mm": px_per_mm,
+        "user_height_cm": config.user_height_cm,
         "num_frames": len(images),
         "segmented_frames": len(seg_results),
         "frames_with_bbox": num_with_bbox,
-        "notes": "Dummy pipeline completed successfully (with image loading, scale, and segmentation).",
+        "scan_quality": {
+            "grade": quality.grade,
+            "notes": quality.notes,
+            "num_frames": quality.num_frames,
+            "num_with_bbox": quality.num_with_bbox,
+            "frac_with_bbox": quality.frac_with_bbox,
+            "mean_mask_coverage": quality.mean_mask_coverage,
+            "std_mask_coverage": quality.std_mask_coverage,
+            "mean_bbox_area_frac": quality.mean_bbox_area_frac,
+            "min_bbox_area_frac": quality.min_bbox_area_frac,
+            "max_bbox_area_frac": quality.max_bbox_area_frac,
+            "num_masks_touching_edges": quality.num_masks_touching_edges,
+            "frac_masks_touching_edges": quality.frac_masks_touching_edges,
+        },
+        "scale_estimation": scale_dict,
+        "notes": (
+            "Front half of pipeline (loading, segmentation, quality, "
+            "scale diagnostics) completed. Body model fitting and real "
+            "3D measurements not yet integrated."
+        ),
     }
 
-    measurements_path.write_text(json.dumps(measurements, indent=2))
+    measurements_path.write_text(json.dumps(result_json, indent=2))
 
-    print(f"[pipeline] Wrote dummy mesh to: {mesh_path}")
-    print(f"[pipeline] Wrote measurements to: {measurements_path}")
+    print(f"[pipeline] Wrote mesh placeholder to: {mesh_path}")
+    print(f"[pipeline] Wrote diagnostics to: {measurements_path}")
 
     return ScanResult(
         scan_id=config.scan_id,
-        status="success",
+        status=result_status,
         mesh_path=mesh_path,
         measurements_path=measurements_path,
-        message="Dummy pipeline completed successfully (with image loading, scale, and segmentation).",
+        message=result_message,
     )
