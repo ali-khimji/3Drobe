@@ -1,1 +1,1 @@
-export const DEV_API_OVERRIDE = "https://cloggy-raymundo-intersporal.ngrok-free.dev";
+export const DEV_API_OVERRIDE = 'https://cloggy-raymundo-intersporal.ngrok-free.dev';

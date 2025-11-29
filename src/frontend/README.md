@@ -2,6 +2,7 @@
 Prerequisites
 Tool	Installation
 Node.js ≥ 20	https://nodejs.org
+Expo go
 
 Xcode	Mac App Store (required for iOS)
 Android Studio	https://developer.android.com/studio
@@ -24,10 +25,6 @@ EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=your-web-client-id.apps.googleusercontent.com
 EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=your-ios-client-id.apps.googleusercontent.com
 EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID=your-android-client-id.apps.googleusercontent.com
 
-# Backend API
-EXPO_PUBLIC_API_URL=http://localhost:8081
-
-
 Restart Expo after editing .env.
 
 🚀 Running the App
@@ -40,6 +37,9 @@ npx expo start	Start Metro bundler (for dev builds)
 📱 Expo Go Mode
 npx expo start --go
 
+if network blocks LAN connections (e.g., campus Wi-Fi):
+Run following commanl then click "s"
+npx expo start --tunnel
 
 Scan the QR code with:
 

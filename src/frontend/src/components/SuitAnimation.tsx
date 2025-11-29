@@ -130,19 +130,17 @@ const styles = StyleSheet.create({
   container: {
     width: "100%",
     alignItems: "center",
-    paddingTop: 40,
-    paddingBottom: 16,
+    paddingTop: 8,
+    paddingBottom: 12,
     backgroundColor: "#001f3f",
     overflow: "hidden",
     position: "relative",
-    borderBottomWidth: 2,
-    borderColor: "rgba(0,150,255,0.4)",
+    borderRadius: 20,
   },
 
   containerCompact: {
-    paddingTop: 16,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
+    paddingTop: 8,
+    paddingBottom: 8,
   },
 
   logoWrapper: {

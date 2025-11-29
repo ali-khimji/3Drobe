@@ -3,7 +3,8 @@
 
 export type RootStackParamList = {
   // Auth screens
-  SignUp: { showEmailForm?: boolean } | undefined;
+  Welcome: undefined;
+  SignUp: undefined;
   SignIn: undefined;
   SignOut: undefined;
   ChangePassword: undefined;
@@ -15,6 +16,4 @@ export type RootStackParamList = {
   AccountSettings: undefined;
   Measurements: undefined;
   TryOnSuits: undefined;
-  // Legacy - keep for backward compatibility
-  MainScreen: undefined;
 };
