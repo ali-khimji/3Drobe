@@ -3,42 +3,59 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  View,
   Text,
   TouchableOpacity,
   StyleSheet,
+  Alert as RNAlert,
+  StatusBar,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-import { GoogleSignin } from '@react-native-google-signin/google-signin';
-
-import SuitAnimation from '../components/SuitAnimation';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { StackNavigationProp } from '@react-navigation/stack';
+import { RootStackParamList } from '../navigation/RootNavigator';
 import FormInput from '../components/FormInput';
 import GlowButton from '../components/GlowButton';
-import SocialButtons from '../components/SocialButtons';
 import Alert from '../components/Alert';
 import { useAuth } from '../context/AuthContext';
+import { colors, spacing, typography } from '../styles/theme';
+
+type SignUpScreenNavigationProp = StackNavigationProp<RootStackParamList, 'SignUp'>;
+
+// Email validation regex
+const isValidEmail = (email: string): boolean => {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+};
 
 export default function SignUpScreen() {
-  const navigation = useNavigation();
-  const { signUp, signInWithGoogle, isLoading } = useAuth();
+  const navigation = useNavigation<SignUpScreenNavigationProp>();
+  const { signUp } = useAuth();
 
-  const [showEmailForm, setShowEmailForm] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Validation states
   const passwordsMatch = password === confirmPassword && password.length > 0;
   const passwordMismatch = confirmPassword.length > 0 && !passwordsMatch;
+  const emailInvalid = email.length > 0 && !isValidEmail(email);
+  const emailValid = email.length > 0 && isValidEmail(email);
 
   const handleSignUp = async () => {
+    // Clear previous error
     setError(null);
-    setSuccess(null);
 
-    if (!name || !email || !password) {
+    // Client-side validation
+    if (!name || !email || !password || !confirmPassword) {
       setError('Please fill in all fields');
+      return;
+    }
+
+    if (!isValidEmail(email)) {
+      setError('Please enter a valid email address');
       return;
     }
 
@@ -47,174 +64,160 @@ export default function SignUpScreen() {
       return;
     }
 
-    try {
-      await signUp(name, email, password);
-      setSuccess('Account created! 🎉');
-      setTimeout(() => {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: 'MainScreen' as never }],
-        });
-      }, 1000);
-    } catch (err: any) {
-      setError(err.message || 'Sign up failed');
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters');
+      return;
+    }
+
+    setIsSubmitting(true);
+    
+    // Call signUp - it now returns { success, error, requiresVerification }
+    const result = await signUp(name, email, password);
+    
+    setIsSubmitting(false);
+    
+    if (!result.success) {
+      setError(result.error || 'Registration failed. Please try again.');
+    } else if (result.requiresVerification) {
+      // Show success message and redirect to sign in
+      RNAlert.alert(
+        'Registration Successful!',
+        'Please check your email to verify your account before signing in.',
+        [
+          {
+            text: 'OK',
+            onPress: () => navigation.navigate('SignIn'),
+          },
+        ]
+      );
     }
   };
 
-  const handleGoogleSignIn = async () => {
-    setError(null);
-    try {
-      await GoogleSignin.hasPlayServices();
-      const userInfo = await GoogleSignin.signIn();
-      const idToken = (userInfo as any).idToken;
-
-      if (!idToken) throw new Error('Google sign-in did not return an idToken');
-
-      await signInWithGoogle(idToken);
-      navigation.reset({
-        index: 0,
-        routes: [{ name: 'MainScreen' as never }],
-      });
-    } catch (err: any) {
-      setError(err.message || 'Google sign-in failed');
-    }
+  // Clear error when user starts typing
+  const clearErrorOnChange = (setter: (value: string) => void) => (text: string) => {
+    setter(text);
+    if (error) setError(null);
   };
+
+  // Clear error when screen loses focus
+  useFocusEffect(
+    React.useCallback(() => {
+      return () => {
+        setError(null);
+      };
+    }, [])
+  );
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView
-        contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled"
+    <SafeAreaView style={styles.flex} edges={['top']}>
+      <StatusBar barStyle="light-content" backgroundColor={colors.background} />
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <SuitAnimation />
+        <ScrollView
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={true}
+        >
+          <TouchableOpacity onPress={() => navigation.navigate('Welcome')}>
+            <Text style={styles.backButton}>← Back</Text>
+          </TouchableOpacity>
 
-        {showEmailForm ? (
-          <>
-            <TouchableOpacity onPress={() => setShowEmailForm(false)}>
-              <Text style={styles.backButton}>← Back</Text>
-            </TouchableOpacity>
+          <Text style={styles.title}>Create an Account</Text>
 
-            <Text style={styles.title}>Create an Account</Text>
+          {error && <Alert type="error" message={error} />}
 
-            {error && <Alert type="error" message={error} />}
-            {success && <Alert type="success" message={success} />}
+          <FormInput
+            label="Full Name"
+            placeholder="John Doe"
+            value={name}
+            onChangeText={clearErrorOnChange(setName)}
+            autoCapitalize="words"
+            textContentType="name"
+          />
 
-            <FormInput
-              label="Full Name"
-              placeholder="John Doe"
-              value={name}
-              onChangeText={setName}
-              autoCapitalize="words"
-            />
+          <FormInput
+            label="Email"
+            placeholder="you@example.com"
+            value={email}
+            onChangeText={clearErrorOnChange(setEmail)}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            textContentType="emailAddress"
+            error={emailInvalid ? 'Please enter a valid email address' : undefined}
+            isValid={emailValid}
+          />
 
-            <FormInput
-              label="Email"
-              placeholder="you@example.com"
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-            />
+          <FormInput
+            label="Password"
+            placeholder="••••••••"
+            value={password}
+            onChangeText={clearErrorOnChange(setPassword)}
+            secureTextEntry
+          />
 
-            <FormInput
-              label="Password"
-              placeholder="••••••••"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-            />
+          <FormInput
+            label="Confirm Password"
+            placeholder="••••••••"
+            value={confirmPassword}
+            onChangeText={clearErrorOnChange(setConfirmPassword)}
+            secureTextEntry
+            error={passwordMismatch ? 'Passwords do not match' : undefined}
+            isValid={passwordsMatch}
+          />
 
-            <FormInput
-              label="Confirm Password"
-              placeholder="••••••••"
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              secureTextEntry
-              error={passwordMismatch ? 'Passwords do not match' : undefined}
-              isValid={passwordsMatch}
-            />
+          <GlowButton
+            label={isSubmitting ? 'Creating Account...' : 'Create Account'}
+            onPress={handleSignUp}
+            loading={isSubmitting}
+            disabled={isSubmitting}
+            variant="secondary"
+          />
 
-            <GlowButton
-              label="Sign Up"
-              onPress={handleSignUp}
-              loading={isLoading}
-              disabled={isLoading}
-            />
-
-            <TouchableOpacity onPress={() => navigation.navigate('SignIn' as never)}>
-              <Text style={styles.link}>Already have an account? Sign In</Text>
-            </TouchableOpacity>
-
-            <SocialButtons
-              onGooglePress={handleGoogleSignIn}
-              onApplePress={() => {}}
-              disabled={isLoading}
-            />
-          </>
-        ) : (
-          <>
-            <Text style={styles.title}>Get Started</Text>
-
-            {error && <Alert type="error" message={error} />}
-
-            <SocialButtons
-              onGooglePress={handleGoogleSignIn}
-              onApplePress={() => {}}
-              disabled={isLoading}
-            />
-
-            <GlowButton
-              label="Sign Up with Email"
-              onPress={() => setShowEmailForm(true)}
-              variant="secondary"
-              style={{ marginTop: 16 }}
-              disabled={isLoading}
-            />
-
-            <TouchableOpacity onPress={() => navigation.navigate('SignIn' as never)}>
-              <Text style={styles.link}>Already have an account? Sign In</Text>
-            </TouchableOpacity>
-
-            <GlowButton
-              label="Continue to App (Test)"
-              onPress={() => navigation.navigate('MainScreen' as never)}
-              variant="outline"
-              style={{ marginTop: 16 }}
-            />
-          </>
-        )}
-      </ScrollView>
-    </KeyboardAvoidingView>
+          <TouchableOpacity 
+            onPress={() => navigation.navigate('SignIn')}
+            disabled={isSubmitting}
+          >
+            <Text style={styles.link}>Already have an account? Sign In</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
   container: {
     flexGrow: 1,
-    backgroundColor: '#0e1a2b',
-    padding: 20,
+    backgroundColor: colors.background,
+    padding: spacing.xl,
+    paddingTop: spacing.lg,
+    paddingBottom: 40,
+    justifyContent: 'flex-start',
   },
   backButton: {
-    color: '#4aa8ff',
-    fontSize: 18,
-    marginVertical: 10,
-    fontWeight: '600',
+    color: colors.textLink,
+    fontSize: typography.lg,
+    marginVertical: spacing.sm,
+    fontWeight: typography.semibold,
   },
   title: {
-    color: 'white',
-    fontSize: 28,
-    fontWeight: '700',
+    color: colors.text,
+    fontSize: typography.xxl,
+    fontWeight: typography.bold,
     textAlign: 'center',
-    marginBottom: 20,
+    marginBottom: spacing.xl,
   },
   link: {
-    color: '#4aa8ff',
+    color: colors.textLink,
     textAlign: 'center',
-    marginTop: 14,
-    fontSize: 16,
-    fontWeight: '500',
+    marginTop: spacing.md,
+    fontSize: typography.md,
+    fontWeight: typography.medium,
   },
 });

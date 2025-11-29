@@ -1,5 +1,6 @@
 import React from 'react';
-import { TextInput, StyleSheet, TextInputProps, View, Text } from 'react-native';
+import { TextInput, StyleSheet, TextInputProps, View, Text, Platform } from 'react-native';
+import { colors, spacing, borderRadius, typography } from '../styles/theme';
 
 interface FormInputProps extends TextInputProps {
   label?: string;
@@ -11,6 +12,7 @@ export default function FormInput({
   label,
   error,
   isValid,
+  secureTextEntry,
   ...props
 }: FormInputProps) {
   return (
@@ -22,7 +24,10 @@ export default function FormInput({
           error && styles.inputError,
           isValid && styles.inputValid,
         ]}
-        placeholderTextColor="#555"
+        placeholderTextColor={colors.inputPlaceholder}
+        secureTextEntry={secureTextEntry}
+        textContentType={secureTextEntry ? 'oneTimeCode' : props.textContentType}
+        autoComplete={secureTextEntry ? 'off' : props.autoComplete}
         {...props}
       />
       {error && <Text style={styles.errorText}>{error}</Text>}
@@ -32,33 +37,33 @@ export default function FormInput({
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: 12,
+    marginBottom: spacing.md,
   },
   label: {
-    color: '#4aa8ff',
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 6,
+    color: colors.primary,
+    fontSize: typography.sm,
+    fontWeight: typography.semibold,
+    marginBottom: spacing.sm,
   },
   input: {
-    backgroundColor: 'white',
-    padding: 15,
-    borderRadius: 12,
-    fontSize: 16,
+    backgroundColor: colors.inputBackground,
+    padding: spacing.lg,
+    borderRadius: borderRadius.md,
+    fontSize: typography.md,
     borderWidth: 1,
-    borderColor: 'transparent',
+    borderColor: colors.inputBorder,
   },
   inputError: {
     borderWidth: 2,
-    borderColor: 'red',
+    borderColor: colors.error,
   },
   inputValid: {
     borderWidth: 2,
-    borderColor: 'green',
+    borderColor: colors.success,
   },
   errorText: {
-    color: 'red',
-    fontSize: 12,
-    marginTop: 4,
+    color: colors.error,
+    fontSize: typography.xs,
+    marginTop: spacing.xs,
   },
 });
