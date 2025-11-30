@@ -13,6 +13,9 @@ import Preview3D from '../screens/Preview3D';
 import AccountSettingsScreen from '../screens/AccountSettingsScreen';
 import MeasurementsScreen from '../screens/MeasurementsScreen';
 import TryOnSuitsScreen from '../screens/TryOnSuitsScreen';
+import AdminDashboard from '../screens/admin/AdminDashboard';
+import UserManagementScreen from '../screens/admin/UserManagementScreen';
+import TailorManagementScreen from '../screens/admin/TailorManagementScreen';
 import { useAuth } from '../context/AuthContext';
 export type { RootStackParamList } from './types';
 import { RootStackParamList } from './types';
@@ -46,6 +49,9 @@ export function AppStack() {
       <Stack.Screen name="AccountSettings" component={AccountSettingsScreen} />
       <Stack.Screen name="Measurements" component={MeasurementsScreen} />
       <Stack.Screen name="TryOnSuits" component={TryOnSuitsScreen} />
+      <Stack.Screen name="AdminDashboard" component={AdminDashboard} />
+      <Stack.Screen name="UserManagement" component={UserManagementScreen} />
+      <Stack.Screen name="TailorManagement" component={TailorManagementScreen} />
     </Stack.Navigator>
   );
 }
