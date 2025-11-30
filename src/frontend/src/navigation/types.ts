@@ -16,4 +16,8 @@ export type RootStackParamList = {
   AccountSettings: undefined;
   Measurements: undefined;
   TryOnSuits: undefined;
+  // Admin screens
+  AdminDashboard: undefined;
+  UserManagement: undefined;
+  TailorManagement: undefined;
 };

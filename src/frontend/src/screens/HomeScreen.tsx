@@ -200,6 +200,15 @@ export default function HomeScreen() {
             onPress={() => navigation.navigate('AccountSettings')}
             color="#e74c3c"
           />
+
+          {/* Admin Dashboard - Temporary Public Access */}
+          <MenuCard
+            icon="shield-checkmark-outline"
+            title="Admin Dashboard"
+            subtitle="Manage users and system"
+            onPress={() => navigation.navigate('AdminDashboard')}
+            color={colors.primary}
+          />
         </View>
 
         {/* Sign Out Button */}
