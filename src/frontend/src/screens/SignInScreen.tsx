@@ -11,9 +11,11 @@ import {
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation/RootNavigator';
+import Checkbox from 'expo-checkbox';
 import FormInput from '../components/FormInput';
 import GlowButton from '../components/GlowButton';
 import GoogleAuthButton from '../components/GoogleAuthButton';
+import AppleAuthButton from '../components/AppleAuthButton';
 import Alert from '../components/Alert';
 import { useAuth } from '../context/AuthContext';
 import { colors, spacing, typography } from '../styles/theme';
@@ -32,6 +34,7 @@ export default function SignInScreen() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -57,7 +60,7 @@ export default function SignInScreen() {
     setIsSubmitting(true);
     
     // Call signIn - it now returns { success, error } instead of throwing
-    const result = await signIn(email, password);
+    const result = await signIn(email, password, rememberMe);
     
     setIsSubmitting(false);
     
@@ -122,6 +125,16 @@ export default function SignInScreen() {
           secureTextEntry
         />
 
+        <View style={styles.rememberMeContainer}>
+          <Checkbox
+            value={rememberMe}
+            onValueChange={setRememberMe}
+            color={rememberMe ? colors.primary : undefined}
+            style={styles.checkbox}
+          />
+          <Text style={styles.rememberMeText}>Remember Me</Text>
+        </View>
+
         <GlowButton
           label={isSubmitting ? 'Signing In...' : 'Sign In'}
           onPress={handleSignIn}
@@ -143,6 +156,11 @@ export default function SignInScreen() {
         </View>
 
         <GoogleAuthButton 
+          onError={setError}
+          disabled={isSubmitting}
+        />
+
+        <AppleAuthButton
           onError={setError}
           disabled={isSubmitting}
         />
@@ -205,5 +223,20 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     marginHorizontal: spacing.md,
     fontSize: typography.sm,
+  },
+  rememberMeContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.lg,
+    marginTop: spacing.xs,
+  },
+  checkbox: {
+    marginRight: spacing.sm,
+    borderRadius: 4,
+    borderColor: colors.border,
+  },
+  rememberMeText: {
+    color: colors.text,
+    fontSize: typography.md,
   },
 });
