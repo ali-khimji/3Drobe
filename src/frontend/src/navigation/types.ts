@@ -20,4 +20,17 @@ export type RootStackParamList = {
   AdminDashboard: undefined;
   UserManagement: undefined;
   TailorManagement: undefined;
+  // Tailor screens
+  TailorDashboard: undefined;
+  OrderManagement: undefined;
+  CatalogManagement: undefined;
+  // Order screens
+  SuitCustomization: undefined;
+  OrderSummary: {
+    fabric: { id: string; name: string; price: number };
+    color: { id: string; name: string; hex: string };
+    style: { id: string; name: string; description: string };
+  };
+  OrderConfirmation: undefined;
+  OrderHistory: undefined;
 };
