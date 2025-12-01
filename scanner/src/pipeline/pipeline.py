@@ -14,8 +14,17 @@ from .scale_detection import (
 )
 from .view_selection import select_views, ViewSelectionResult
 
+# Optional SAM2 backend
+try:
+    from .segmentation_sam2 import segment_persons_sam2, Sam2Config  # type: ignore
+    _HAS_SAM2 = True
+except ImportError:
+    # If SAM2 or its deps are not installed, we silently fall back to GrabCut
+    _HAS_SAM2 = False
+
 
 ScaleType = Literal["aruco"]
+SegBackend = Literal["grabcut", "sam2"]
 
 
 @dataclass
@@ -25,6 +34,8 @@ class ScanConfig:
     scale_type: ScaleType
     output_dir: Path
     user_height_cm: float
+    # choose which segmentation backend to use
+    seg_backend: SegBackend = "grabcut"  # "grabcut" or "sam2"
 
 
 @dataclass
@@ -41,8 +52,9 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
     print(f"[pipeline] Images dir: {config.images_dir}")
     print(f"[pipeline] Scale type: {config.scale_type}")
     print(f"[pipeline] User height (cm): {config.user_height_cm}")
+    print(f"[pipeline] Segmentation backend: {config.seg_backend}")
 
-    # 1) Load images
+    # 1) Load images (RGB, resized)
     images = load_images_from_dir(
         config.images_dir,
         max_side=800,
@@ -51,12 +63,31 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
     )
     print(f"[pipeline] Loaded {len(images)} images")
 
-    # 2) Segmentation
-    seg_results = segment_persons(
-        images,
-        debug_dir=config.output_dir / "seg_debug",
-        debug_stride=10,
-    )
+    # 2) Segmentation (choose backend)
+    if config.seg_backend == "sam2":
+        if not _HAS_SAM2:
+            print("[pipeline] SAM2 backend requested but not available; falling back to GrabCut")
+            seg_results = segment_persons(
+                images,
+                debug_dir=config.output_dir / "seg_debug",
+                debug_stride=10,
+            )
+        else:
+            print("[pipeline] Using SAM2 segmentation backend")
+            seg_results = segment_persons_sam2(
+                images,
+                debug_dir=config.output_dir / "seg_debug_sam2",
+                debug_stride=10,
+                sam2_config=Sam2Config(model_id="facebook/sam2-hiera-small", use_gpu=True),
+            )
+    else:
+        print("[pipeline] Using GrabCut segmentation backend")
+        seg_results = segment_persons(
+            images,
+            debug_dir=config.output_dir / "seg_debug",
+            debug_stride=10,
+        )
+
     print(f"[pipeline] Segmentation complete for {len(seg_results)} frames")
 
     num_with_bbox = sum(1 for s in seg_results if s.bbox is not None)
@@ -82,7 +113,6 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
     print(f"[pipeline] Selected frame indices: {view_sel.selected_indices}")
 
     # For now scale estimation still uses all masks.
-    # Later we can restrict to selected views if we want.
     scale_est: ScaleEstimationResult | None = None
     if config.scale_type == "aruco" and config.user_height_cm > 0:
         try:
@@ -143,6 +173,7 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
         "status": result_status,
         "scale_type": config.scale_type,
         "user_height_cm": config.user_height_cm,
+        "seg_backend": config.seg_backend,
         "num_frames": len(images),
         "segmented_frames": len(seg_results),
         "frames_with_bbox": num_with_bbox,
