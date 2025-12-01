@@ -16,6 +16,13 @@ import TryOnSuitsScreen from '../screens/TryOnSuitsScreen';
 import AdminDashboard from '../screens/admin/AdminDashboard';
 import UserManagementScreen from '../screens/admin/UserManagementScreen';
 import TailorManagementScreen from '../screens/admin/TailorManagementScreen';
+import TailorDashboard from '../screens/tailor/TailorDashboard';
+import OrderManagementScreen from '../screens/tailor/OrderManagementScreen';
+import CatalogManagementScreen from '../screens/tailor/CatalogManagementScreen';
+import SuitCustomizationScreen from '../screens/order/SuitCustomizationScreen';
+import OrderSummaryScreen from '../screens/order/OrderSummaryScreen';
+import OrderConfirmationScreen from '../screens/order/OrderConfirmationScreen';
+import OrderHistoryScreen from '../screens/order/OrderHistoryScreen';
 import { useAuth } from '../context/AuthContext';
 export type { RootStackParamList } from './types';
 import { RootStackParamList } from './types';
@@ -52,6 +59,13 @@ export function AppStack() {
       <Stack.Screen name="AdminDashboard" component={AdminDashboard} />
       <Stack.Screen name="UserManagement" component={UserManagementScreen} />
       <Stack.Screen name="TailorManagement" component={TailorManagementScreen} />
+      <Stack.Screen name="TailorDashboard" component={TailorDashboard} />
+      <Stack.Screen name="OrderManagement" component={OrderManagementScreen} />
+      <Stack.Screen name="CatalogManagement" component={CatalogManagementScreen} />
+      <Stack.Screen name="SuitCustomization" component={SuitCustomizationScreen} />
+      <Stack.Screen name="OrderSummary" component={OrderSummaryScreen} />
+      <Stack.Screen name="OrderConfirmation" component={OrderConfirmationScreen} />
+      <Stack.Screen name="OrderHistory" component={OrderHistoryScreen} />
     </Stack.Navigator>
   );
 }
