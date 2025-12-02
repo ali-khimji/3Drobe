@@ -92,35 +92,24 @@ export class AuthService {
         ].filter((id): id is string => !!id),
       });
 
-      const payload = ticket.getPayload();
-      if (!payload) throw new UnauthorizedException('Google login failed: No payload');
-      if (!payload.email) throw new UnauthorizedException('Google login failed: No email in token');
-      
-      const { sub, email, name, picture } = payload;
+    const payload = (await ticket).getPayload();
+    if (!payload) throw new UnauthorizedException('Google login failed');
+
+    const { sub, email, name, picture } = payload;
 
       // First, try to find user by Google ID
       let user = await this.usersService.findByGoogleId(sub);
 
-      if (!user) {
-        // If no user with this Google ID, check if user exists with this email
-        const existingUserByEmail = await this.usersService.findByEmail(email);
-        
-        if (existingUserByEmail) {
-          // Link Google account to existing user
-          user = await this.usersService.update(existingUserByEmail._id.toString(), {
-            googleId: sub,
-            avatarUrl: picture || existingUserByEmail.avatarUrl,
-          });
-        } else {
-          // Create new user
-          user = await this.usersService.create({
-            name,
-            email,
-            googleId: sub,
-            avatarUrl: picture,
-          });
-        }
-      }
+    if (!user) {
+      user = await this.usersService.create({
+        name,
+        email,
+        googleId: sub,
+        avatarUrl: picture,
+        role: 'normal', // DEFAULT ROLE HERE TOO
+        isEmailVerified: true,
+      });
+    }
 
       return this.generateToken(user);
     } catch (error) {

@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Alert as RNAlert,
   StatusBar,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -15,6 +16,7 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation/RootNavigator';
 import FormInput from '../components/FormInput';
 import GlowButton from '../components/GlowButton';
+import AppleAuthButton from '../components/AppleAuthButton';
 import Alert from '../components/Alert';
 import { useAuth } from '../context/AuthContext';
 import { colors, spacing, typography } from '../styles/theme';
@@ -25,6 +27,38 @@ type SignUpScreenNavigationProp = StackNavigationProp<RootStackParamList, 'SignU
 const isValidEmail = (email: string): boolean => {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   return emailRegex.test(email);
+};
+
+// Password validation requirements
+const PASSWORD_REQUIREMENTS = [
+  { label: 'At least 8 characters', test: (p: string) => p.length >= 8 },
+  { label: 'One uppercase letter', test: (p: string) => /[A-Z]/.test(p) },
+  { label: 'One lowercase letter', test: (p: string) => /[a-z]/.test(p) },
+  { label: 'One number', test: (p: string) => /\d/.test(p) },
+  { label: 'One special character', test: (p: string) => /[!@#$%^&*(),.?":{}|<>]/.test(p) },
+];
+
+const PasswordRequirements = ({ password }: { password: string }) => {
+  if (!password) return null;
+  
+  return (
+    <View style={styles.requirementsContainer}>
+      <Text style={styles.requirementsTitle}>Password Requirements:</Text>
+      {PASSWORD_REQUIREMENTS.map((req, index) => {
+        const isMet = req.test(password);
+        return (
+          <View key={index} style={styles.requirementRow}>
+            <Text style={[styles.requirementIcon, isMet ? styles.requirementMet : styles.requirementUnmet]}>
+              {isMet ? '✓' : '○'}
+            </Text>
+            <Text style={[styles.requirementText, isMet ? styles.requirementMetText : styles.requirementUnmetText]}>
+              {req.label}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
+  );
 };
 
 export default function SignUpScreen() {
@@ -64,8 +98,10 @@ export default function SignUpScreen() {
       return;
     }
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters');
+    // Check all password requirements
+    const unmetRequirements = PASSWORD_REQUIREMENTS.filter(req => !req.test(password));
+    if (unmetRequirements.length > 0) {
+      setError('Please meet all password requirements');
       return;
     }
 
@@ -157,6 +193,8 @@ export default function SignUpScreen() {
             secureTextEntry
           />
 
+          <PasswordRequirements password={password} />
+
           <FormInput
             label="Confirm Password"
             placeholder="••••••••"
@@ -219,5 +257,42 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     fontSize: typography.md,
     fontWeight: typography.medium,
+  },
+  requirementsContainer: {
+    marginBottom: spacing.md,
+    padding: spacing.sm,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderRadius: 8,
+  },
+  requirementsTitle: {
+    color: colors.textMuted,
+    fontSize: typography.xs,
+    marginBottom: spacing.xs,
+    fontWeight: typography.bold,
+  },
+  requirementRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 2,
+  },
+  requirementIcon: {
+    fontSize: typography.sm,
+    marginRight: spacing.xs,
+    width: 16,
+  },
+  requirementText: {
+    fontSize: typography.xs,
+  },
+  requirementMet: {
+    color: colors.success,
+  },
+  requirementUnmet: {
+    color: colors.textMuted,
+  },
+  requirementMetText: {
+    color: colors.text,
+  },
+  requirementUnmetText: {
+    color: colors.textMuted,
   },
 });

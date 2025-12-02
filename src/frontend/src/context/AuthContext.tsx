@@ -19,8 +19,9 @@ interface AuthContextType {
   
   // Auth actions - return success/error instead of throwing
   signUp: (name: string, email: string, password: string) => Promise<{ success: boolean; error?: string; requiresVerification?: boolean }>;
-  signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  signIn: (email: string, password: string, rememberMe?: boolean) => Promise<{ success: boolean; error?: string }>;
   signInWithGoogle: (idToken: string) => Promise<{ success: boolean; error?: string }>;
+  signInWithApple: (identityToken: string, email?: string | null, fullName?: { givenName?: string | null, familyName?: string | null } | null) => Promise<{ success: boolean; error?: string }>;
   signOut: () => Promise<void>;
 }
 
@@ -28,6 +29,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const STORAGE_KEYS = {
   TOKEN: 'authToken',
+  REFRESH_TOKEN: 'refreshToken',
   USER: 'authUser',
 } as const;
 
@@ -43,10 +45,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const restoreAuthState = async () => {
       try {
-        const [savedToken, savedUser] = await Promise.all([
+        // Add a timeout to prevent infinite loading if storage hangs
+        const timeoutPromise = new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('Auth restoration timed out')), 5000)
+        );
+
+        const storagePromise = Promise.all([
           AsyncStorage.getItem(STORAGE_KEYS.TOKEN),
           AsyncStorage.getItem(STORAGE_KEYS.USER),
+          AsyncStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN),
         ]);
+
+        const [savedToken, savedUser, savedRefreshToken] = await Promise.race([
+          storagePromise,
+          timeoutPromise
+        ]) as [string | null, string | null, string | null];
         
         if (savedToken && savedUser) {
           const user = JSON.parse(savedUser);
@@ -55,30 +68,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             user,
             isAuthenticated: true,
           });
+
+          // Attempt silent refresh if we have a refresh token
+          if (savedRefreshToken) {
+            // This runs in background, doesn't block app start
+            authService.refreshToken(savedRefreshToken).then(result => {
+              if (result.success && result.data) {
+                persistAuthData(result.data.user_access_token, result.data, result.data.refresh_token);
+                setAuthState(prev => ({
+                  ...prev,
+                  token: result.data!.user_access_token,
+                  user: result.data!,
+                }));
+              }
+            }).catch(err => console.log('Silent refresh failed:', err));
+          }
         }
       } catch (e) {
         console.error('Failed to restore auth state:', e);
         // Clear potentially corrupted data
-        await AsyncStorage.multiRemove([STORAGE_KEYS.TOKEN, STORAGE_KEYS.USER]);
+        try {
+          await AsyncStorage.multiRemove([STORAGE_KEYS.TOKEN, STORAGE_KEYS.USER, STORAGE_KEYS.REFRESH_TOKEN]);
+        } catch (cleanupError) {
+          console.error('Failed to cleanup auth state:', cleanupError);
+        }
       } finally {
         setIsInitializing(false);
       }
-    };
-
-    restoreAuthState();
+    };    restoreAuthState();
   }, []);
 
   // Helper to persist auth data
-  const persistAuthData = async (token: string, user: AuthResponse) => {
-    await Promise.all([
+  const persistAuthData = async (token: string, user: AuthResponse, refreshToken?: string) => {
+    const promises = [
       AsyncStorage.setItem(STORAGE_KEYS.TOKEN, token),
       AsyncStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user)),
-    ]);
+    ];
+    
+    if (refreshToken) {
+      promises.push(AsyncStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, refreshToken));
+    }
+    
+    await Promise.all(promises);
   };
 
   // Helper to clear auth data
   const clearAuthData = async () => {
-    await AsyncStorage.multiRemove([STORAGE_KEYS.TOKEN, STORAGE_KEYS.USER]);
+    await AsyncStorage.multiRemove([STORAGE_KEYS.TOKEN, STORAGE_KEYS.USER, STORAGE_KEYS.REFRESH_TOKEN]);
   };
 
   const signUp = useCallback(async (name: string, email: string, password: string): Promise<{ success: boolean; error?: string; requiresVerification?: boolean }> => {
@@ -99,7 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const signIn = useCallback(async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
+  const signIn = useCallback(async (email: string, password: string, rememberMe: boolean = true): Promise<{ success: boolean; error?: string }> => {
     const result = await authService.login(email, password);
     
     if (!result.success || !result.data) {
@@ -110,7 +146,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      await persistAuthData(result.data.user_access_token, result.data);
+      if (rememberMe) {
+        await persistAuthData(result.data.user_access_token, result.data, result.data.refresh_token);
+      }
+      
       setAuthState({
         token: result.data.user_access_token,
         user: result.data,
@@ -134,7 +173,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      await persistAuthData(result.data.user_access_token, result.data);
+      await persistAuthData(result.data.user_access_token, result.data, result.data.refresh_token);
+      setAuthState({
+        token: result.data.user_access_token,
+        user: result.data,
+        isAuthenticated: true,
+      });
+      return { success: true };
+    } catch (e) {
+      console.error('Failed to persist auth data:', e);
+      return { success: false, error: 'Failed to save authentication data' };
+    }
+  }, []);
+
+  const signInWithApple = useCallback(async (identityToken: string, email?: string | null, fullName?: { givenName?: string | null, familyName?: string | null } | null): Promise<{ success: boolean; error?: string }> => {
+    const result = await authService.loginWithApple(identityToken, email, fullName);
+    
+    if (!result.success || !result.data) {
+      return { 
+        success: false, 
+        error: result.error?.message || 'Apple login failed' 
+      };
+    }
+
+    try {
+      await persistAuthData(result.data.user_access_token, result.data, result.data.refresh_token);
       setAuthState({
         token: result.data.user_access_token,
         user: result.data,
@@ -169,6 +232,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signUp,
     signIn,
     signInWithGoogle,
+    signInWithApple,
     signOut,
   };
 
