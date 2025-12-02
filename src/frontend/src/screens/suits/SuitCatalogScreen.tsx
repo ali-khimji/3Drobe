@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -6,71 +6,148 @@ import {
   TouchableOpacity,
   ScrollView,
   Platform,
+  ActivityIndicator,
+  RefreshControl,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
-import { RootStackParamList } from '../navigation/types';
-import { colors, spacing, typography, borderRadius } from '../styles/theme';
+import { RootStackParamList } from '../../navigation/types';
+import { colors, spacing, typography, borderRadius } from '../../styles/theme';
+import { suitsService, Suit } from '../../services/suitsService';
 
-type TryOnSuitsScreenNavigationProp = StackNavigationProp<RootStackParamList, 'TryOnSuits'>;
+type SuitCatalogScreenNavigationProp = StackNavigationProp<RootStackParamList, 'SuitCatalog'>;
 
-interface SuitOption {
-  id: string;
-  name: string;
-  color: string;
-  style: string;
-  price: string;
-}
-
-const suitOptions: SuitOption[] = [
-  { id: '1', name: 'Classic Navy', color: '#1e3a5f', style: 'Two-Button', price: '$299' },
-  { id: '2', name: 'Charcoal Grey', color: '#36454f', style: 'Three-Button', price: '$329' },
-  { id: '3', name: 'Midnight Black', color: '#1a1a2e', style: 'Double-Breasted', price: '$349' },
-  { id: '4', name: 'Light Grey', color: '#6b7280', style: 'Slim Fit', price: '$279' },
-  { id: '5', name: 'Brown Tweed', color: '#6b4423', style: 'Classic Fit', price: '$359' },
-  { id: '6', name: 'Navy Pinstripe', color: '#1e3a5f', style: 'Modern Fit', price: '$379' },
-];
+const getColorHex = (colorName: string): string => {
+  const colorMap: { [key: string]: string } = {
+    navy: '#1e3a5f',
+    charcoal: '#36454f',
+    black: '#1a1a2e',
+    grey: '#6b7280',
+    gray: '#6b7280',
+    brown: '#6b4423',
+    beige: '#c4a77d',
+    blue: '#2563eb',
+    white: '#f5f5f5',
+  };
+  const lowerName = colorName.toLowerCase();
+  for (const [key, value] of Object.entries(colorMap)) {
+    if (lowerName.includes(key)) return value;
+  }
+  return '#4a5568'; // default gray
+};
 
 const SuitCard: React.FC<{
-  suit: SuitOption;
+  suit: Suit;
   isSelected: boolean;
   onSelect: () => void;
-}> = ({ suit, isSelected, onSelect }) => (
-  <TouchableOpacity
-    style={[styles.suitCard, isSelected && styles.suitCardSelected]}
-    onPress={onSelect}
-  >
-    <View style={[styles.suitPreview, { backgroundColor: suit.color }]}>
-      <Ionicons name="shirt-outline" size={40} color="rgba(255,255,255,0.8)" />
-    </View>
-    <View style={styles.suitInfo}>
-      <Text style={styles.suitName}>{suit.name}</Text>
-      <Text style={styles.suitStyle}>{suit.style}</Text>
-      <Text style={styles.suitPrice}>{suit.price}</Text>
-    </View>
-    {isSelected && (
-      <View style={styles.selectedBadge}>
-        <Ionicons name="checkmark" size={14} color="#fff" />
+}> = ({ suit, isSelected, onSelect }) => {
+  const primaryColor = suit.availableColors?.[0];
+  const colorHex = primaryColor ? getColorHex(primaryColor) : '#4a5568';
+  
+  return (
+    <TouchableOpacity
+      style={[styles.suitCard, isSelected && styles.suitCardSelected]}
+      onPress={onSelect}
+    >
+      <View style={[styles.suitPreview, { backgroundColor: colorHex }]}>
+        <Ionicons name="shirt-outline" size={40} color="rgba(255,255,255,0.8)" />
       </View>
-    )}
-  </TouchableOpacity>
-);
+      <View style={styles.suitInfo}>
+        <Text style={styles.suitName} numberOfLines={1}>{suit.name}</Text>
+        <Text style={styles.suitStyle} numberOfLines={1}>
+          {suit.availableStyles?.[0]?.name || 'Classic Fit'}
+        </Text>
+        <Text style={styles.suitPrice}>${suit.basePrice}</Text>
+        <Text style={styles.tailorName} numberOfLines={1}>
+          by {suit.tailor?.name || 'Expert Tailor'}
+        </Text>
+        {suit.tailor?.email && (
+          <View style={styles.tailorContactRow}>
+            <Ionicons name="mail-outline" size={10} color={colors.textMuted} />
+            <Text style={styles.tailorContact} numberOfLines={1}>{suit.tailor.email}</Text>
+          </View>
+        )}
+        {suit.tailor?.phone && (
+          <View style={styles.tailorContactRow}>
+            <Ionicons name="call-outline" size={10} color={colors.textMuted} />
+            <Text style={styles.tailorContact} numberOfLines={1}>{suit.tailor.phone}</Text>
+          </View>
+        )}
+      </View>
+      {isSelected && (
+        <View style={styles.selectedBadge}>
+          <Ionicons name="checkmark" size={14} color="#fff" />
+        </View>
+      )}
+    </TouchableOpacity>
+  );
+};
 
-const TryOnSuitsScreen: React.FC = () => {
-  const navigation = useNavigation<TryOnSuitsScreenNavigationProp>();
-  const [selectedSuit, setSelectedSuit] = useState<string | null>(null);
+const SuitCatalogScreen: React.FC = () => {
+  const navigation = useNavigation<SuitCatalogScreenNavigationProp>();
+  const [selectedSuit, setSelectedSuit] = useState<Suit | null>(null);
+  const [suits, setSuits] = useState<Suit[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const hasScanned = true; // Set to true for testing purposes
+  const hasScanned = true; // TODO: Check if user has scanned measurements
+
+  const fetchSuits = async () => {
+    try {
+      const result = await suitsService.getAllSuits();
+      if (result.success && result.data) {
+        // Filter to only show active suits
+        const activeSuits = result.data.suits.filter((suit: Suit) => suit.isActive);
+        setSuits(activeSuits);
+      } else {
+        Alert.alert('Error', result.error?.message || 'Failed to load suits');
+      }
+    } catch (error: any) {
+      Alert.alert('Error', error.message || 'Failed to load suits');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchSuits();
+    }, [])
+  );
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    fetchSuits();
+  };
 
   const handleTryOn = () => {
     if (selectedSuit) {
-      // TODO: Navigate to 3D preview with selected suit
-      console.log('Trying on suit:', selectedSuit);
+      // Navigate to suit customization with the selected suit
+      navigation.navigate('SuitCustomization', { suit: selectedSuit });
     }
   };
+
+  const handleSelectSuit = (suit: Suit) => {
+    setSelectedSuit(selectedSuit?._id === suit._id ? null : suit);
+  };
+
+  if (loading) {
+    return (
+      <LinearGradient
+        colors={[colors.background, colors.backgroundDark]}
+        style={styles.container}
+      >
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
+      </LinearGradient>
+    );
+  }
 
   return (
     <LinearGradient
@@ -96,23 +173,38 @@ const TryOnSuitsScreen: React.FC = () => {
               style={styles.scrollView}
               contentContainerStyle={styles.scrollContent}
               showsVerticalScrollIndicator={false}
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={onRefresh}
+                  tintColor={colors.primary}
+                />
+              }
             >
               {/* Instructions */}
               <Text style={styles.instructions}>
-                Select a suit style to see how it looks on your 3D model
+                Select a suit style to customize and order
               </Text>
 
-              {/* Suit Grid */}
-              <View style={styles.suitsGrid}>
-                {suitOptions.map((suit) => (
-                  <SuitCard
-                    key={suit.id}
-                    suit={suit}
-                    isSelected={selectedSuit === suit.id}
-                    onSelect={() => setSelectedSuit(suit.id)}
-                  />
-                ))}
-              </View>
+              {suits.length === 0 ? (
+                <View style={styles.emptyContainer}>
+                  <Ionicons name="shirt-outline" size={48} color={colors.textMuted} />
+                  <Text style={styles.emptyText}>No suits available yet</Text>
+                  <Text style={styles.emptySubtext}>Check back later for new styles</Text>
+                </View>
+              ) : (
+                /* Suit Grid */
+                <View style={styles.suitsGrid}>
+                  {suits.map((suit) => (
+                    <SuitCard
+                      key={suit._id}
+                      suit={suit}
+                      isSelected={selectedSuit?._id === suit._id}
+                      onSelect={() => handleSelectSuit(suit)}
+                    />
+                  ))}
+                </View>
+              )}
             </ScrollView>
 
             {/* Try On Button */}
@@ -132,7 +224,7 @@ const TryOnSuitsScreen: React.FC = () => {
                   style={styles.tryOnButtonGradient}
                 >
                   <Text style={styles.tryOnButtonText}>
-                    {selectedSuit ? 'Try On Selected Suit' : 'Select a Suit'}
+                    {selectedSuit ? 'Customize Selected Suit' : 'Select a Suit'}
                   </Text>
                 </LinearGradient>
               </TouchableOpacity>
@@ -174,6 +266,11 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: '100%',
   },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   safeArea: {
     flex: 1,
     minHeight: '100%',
@@ -210,6 +307,22 @@ const styles = StyleSheet.create({
     fontSize: typography.md,
     textAlign: 'center',
     marginBottom: spacing.lg,
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: spacing.xxl,
+  },
+  emptyText: {
+    color: colors.textMuted,
+    fontSize: typography.md,
+    marginTop: spacing.md,
+  },
+  emptySubtext: {
+    color: colors.textMuted,
+    fontSize: typography.sm,
+    marginTop: spacing.xs,
   },
   suitsGrid: {
     flexDirection: 'row',
@@ -251,6 +364,21 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: typography.md,
     fontWeight: '700',
+  },
+  tailorName: {
+    color: colors.textMuted,
+    fontSize: typography.xs,
+    marginTop: 4,
+  },
+  tailorContactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 2,
+  },
+  tailorContact: {
+    color: colors.textMuted,
+    fontSize: 9,
   },
   selectedBadge: {
     position: 'absolute',
@@ -327,4 +455,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default TryOnSuitsScreen;
+export default SuitCatalogScreen;

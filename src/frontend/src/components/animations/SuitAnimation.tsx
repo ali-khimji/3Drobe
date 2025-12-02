@@ -12,7 +12,7 @@ import {
 import LottieAnimation from "./LottieAnimation";
 declare const window: any;
 
-import businessmanAnimation from "./businessman-notes.json";
+import businessmanAnimation from "./assets/businessman-notes.json";
 
 interface SuitAnimationProps {
   compact?: boolean; // For smaller display on HomeScreen
@@ -69,13 +69,6 @@ export default function SuitAnimation({ compact = false }: SuitAnimationProps) {
 
   return (
     <View style={[styles.container, compact && styles.containerCompact]}>
-      {/* Background Particles - fewer in compact mode */}
-      <View style={styles.particlesContainer}>
-        {[...Array(compact ? 10 : 25)].map((_, i) => (
-          <View key={i} style={styles.particle} />
-        ))}
-      </View>
-
       {Platform.OS === "web" ? (
         <Pressable
           {...({
@@ -166,23 +159,6 @@ const styles = StyleSheet.create({
     fontSize: 28,
     letterSpacing: 3,
     textShadowRadius: 12,
-  },
-
-  particlesContainer: {
-    position: "absolute",
-    width: "100%",
-    height: "100%",
-  },
-
-  particle: {
-    width: 5,
-    height: 5,
-    backgroundColor: "rgba(0,150,255,0.6)",
-    borderRadius: 50,
-    position: "absolute",
-    top: Math.random() * 400,
-    left: Math.random() * 400,
-    opacity: 0.3,
   },
 
   lottieWrapper: {

@@ -4,33 +4,26 @@ import {
   Text,
   StyleSheet,
   ActivityIndicator,
-  ViewStyle,
   View,
   Image,
 } from 'react-native';
 import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
-import { useAuth } from '../context/AuthContext';
-import { colors, spacing, borderRadius, typography } from '../styles/theme';
+import { useAuth } from '../../context/AuthContext';
+import { colors, spacing, borderRadius, typography } from '../../styles/theme';
 
 // Required for web auth session completion
 WebBrowser.maybeCompleteAuthSession();
-const GOOGLE_LOGO = require('../../icons/google.png');
+const GOOGLE_LOGO = require('../../../icons/google.png');
 
 interface GoogleAuthButtonProps {
   onError?: (error: string) => void;
-  onSuccess?: () => void;
   disabled?: boolean;
-  style?: ViewStyle;
-  label?: string;
 }
 
 export default function GoogleAuthButton({
   onError,
-  onSuccess,
   disabled = false,
-  style,
-  label = 'Continue with Google',
 }: GoogleAuthButtonProps) {
   const { signInWithGoogle } = useAuth();
   const [isProcessing, setIsProcessing] = useState(false);
@@ -51,14 +44,10 @@ export default function GoogleAuthButton({
         }
 
         setIsProcessing(true);
-        
         const result = await signInWithGoogle(idToken);
-        
         setIsProcessing(false);
         
-        if (result.success) {
-          onSuccess?.();
-        } else {
+        if (!result.success) {
           onError?.(result.error || 'Google sign-in failed');
         }
       }
@@ -72,39 +61,43 @@ export default function GoogleAuthButton({
   }, [response]);
 
   return (
-    <TouchableOpacity
-      style={[styles.button, style, (disabled || !request) && styles.disabled]}
-      onPress={() => promptAsync()}
-      disabled={!request || disabled || isProcessing}
-      activeOpacity={0.8}
-    >
-      {isProcessing ? (
-        <ActivityIndicator color={colors.background} size="small" />
-      ) : (
-        <View style={styles.content}>
-          <View style={styles.iconContainer}>
+    <View style={styles.container}>
+      <TouchableOpacity
+        style={[styles.button, (disabled || !request) && styles.disabled]}
+        onPress={() => promptAsync()}
+        disabled={!request || disabled || isProcessing}
+        activeOpacity={0.8}
+      >
+        {isProcessing ? (
+          <ActivityIndicator color="#333333" size="small" />
+        ) : (
+          <>
             <Image 
               source={GOOGLE_LOGO}
-              style={styles.googleIcon}
+              style={styles.icon}
               resizeMode="contain"
             />
-          </View>
-          <Text style={styles.text}>{label}</Text>
-        </View>
-      )}
-    </TouchableOpacity>
+            <Text style={styles.text}>Continue with Google</Text>
+          </>
+        )}
+      </TouchableOpacity>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  container: {
+    width: '100%',
+    marginBottom: spacing.sm,
+  },
   button: {
     backgroundColor: '#ffffff',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
     borderRadius: borderRadius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: spacing.sm,
     borderWidth: 1,
     borderColor: colors.border,
     shadowColor: '#000',
@@ -113,24 +106,13 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
   },
-  content: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconContainer: {
-    width: 24,
-    height: 24,
-    marginRight: spacing.md,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  googleIcon: {
-    width: 20,
-    height: 20,
+  icon: {
+    width: 18,
+    height: 18,
+    marginRight: spacing.sm,
   },
   text: {
-    color: '#333333',
+    color: 'black',
     fontWeight: typography.semibold,
     fontSize: typography.md,
   },

@@ -1,6 +1,6 @@
 import React from 'react';
 import { TouchableOpacity, Text, StyleSheet, ViewStyle, ActivityIndicator } from 'react-native';
-import { colors, spacing, borderRadius, typography, shadows } from '../styles/theme';
+import { colors, spacing, borderRadius, typography, shadows } from '../../styles/theme';
 
 interface GlowButtonProps {
   label: string;

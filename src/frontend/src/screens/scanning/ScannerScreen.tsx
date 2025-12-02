@@ -13,8 +13,8 @@ import * as Speech from "expo-speech";
 import { useNavigation } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { Ionicons } from "@expo/vector-icons";
-import { RootStackParamList } from "../navigation/RootNavigator";
-import { colors, spacing, typography, borderRadius } from "../styles/theme";
+import { RootStackParamList } from "../../navigation/types";
+import { colors, spacing, typography, borderRadius } from "../../styles/theme";
 
 type ScannerNavigationProp = StackNavigationProp<RootStackParamList, 'Scanner'>;
 

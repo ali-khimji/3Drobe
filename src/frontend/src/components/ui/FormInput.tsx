@@ -1,6 +1,6 @@
 import React from 'react';
 import { TextInput, StyleSheet, TextInputProps, View, Text, Platform } from 'react-native';
-import { colors, spacing, borderRadius, typography } from '../styles/theme';
+import { colors, spacing, borderRadius, typography } from '../../styles/theme';
 
 interface FormInputProps extends TextInputProps {
   label?: string;

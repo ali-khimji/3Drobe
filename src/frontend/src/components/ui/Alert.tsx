@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { colors, spacing, borderRadius, typography } from '../styles/theme';
+import { colors, spacing, borderRadius, typography } from '../../styles/theme';
 
 interface AlertProps {
   type: 'error' | 'success' | 'info';

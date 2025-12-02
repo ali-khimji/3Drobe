@@ -13,13 +13,14 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
-import { RootStackParamList } from '../navigation/RootNavigator';
-import FormInput from '../components/FormInput';
-import GlowButton from '../components/GlowButton';
-import AppleAuthButton from '../components/AppleAuthButton';
-import Alert from '../components/Alert';
-import { useAuth } from '../context/AuthContext';
-import { colors, spacing, typography } from '../styles/theme';
+import { RootStackParamList } from '../../navigation/RootNavigator';
+import FormInput from '../../components/ui/FormInput';
+import GlowButton from '../../components/ui/GlowButton';
+import GoogleAuthButton from '../../components/auth/GoogleAuthButton';
+import AppleAuthButton from '../../components/auth/AppleAuthButton';
+import Alert from '../../components/ui/Alert';
+import { useAuth } from '../../context/AuthContext';
+import { colors, spacing, typography } from '../../styles/theme';
 
 type SignUpScreenNavigationProp = StackNavigationProp<RootStackParamList, 'SignUp'>;
 
@@ -213,6 +214,22 @@ export default function SignUpScreen() {
             variant="secondary"
           />
 
+          <View style={styles.divider}>
+            <View style={styles.line} />
+            <Text style={styles.dividerText}>or</Text>
+            <View style={styles.line} />
+          </View>
+
+          <GoogleAuthButton
+            onError={setError}
+            disabled={isSubmitting}
+          />
+
+          <AppleAuthButton
+            onError={setError}
+            disabled={isSubmitting}
+          />
+
           <TouchableOpacity 
             onPress={() => navigation.navigate('SignIn')}
             disabled={isSubmitting}
@@ -257,6 +274,21 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     fontSize: typography.md,
     fontWeight: typography.medium,
+  },
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: spacing.xl,
+  },
+  line: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.border,
+  },
+  dividerText: {
+    color: colors.textMuted,
+    marginHorizontal: spacing.md,
+    fontSize: typography.sm,
   },
   requirementsContainer: {
     marginBottom: spacing.md,
