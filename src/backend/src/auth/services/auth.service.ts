@@ -10,6 +10,7 @@ import { sendPasswordResetEmail } from '../utils/email-reset.util';
 @Injectable()
 export class AuthService {
   private googleClient = new OAuth2Client();
+  private appleClient = new OAuth2Client();
 
   constructor(
     private readonly usersService: UsersService,
@@ -31,7 +32,7 @@ export class AuthService {
       name,
       email,
       password: hashed,
-      role: 'normal', // DEFAULT ROLE
+      role: 'customer',
       isEmailVerified: false,
       emailVerificationToken: verificationToken,
       emailVerificationTokenExpires: new Date(Date.now() + 1000 * 60 * 60 * 24),
@@ -39,9 +40,12 @@ export class AuthService {
 
     await sendVerificationEmail(user.email, verificationToken);
 
+    // Generate JWT token with refresh token for mobile app
+    const tokens = await this.generateToken(user, true);
+
     return {
       message: 'Registration successful! Please verify your email.',
-      email: user.email,
+      ...tokens,
     };
   }
 
@@ -62,9 +66,9 @@ export class AuthService {
   }
 
   // -----------------------------------
-  // LOGIN (EMAIL + PASSWORD)
+  // LOGIN (EMAIL + PASSWORD) WITH REMEMBER ME
   // -----------------------------------
-  async login(email: string, password: string) {
+  async login(email: string, password: string, rememberMe: boolean = false) {
     const user = await this.usersService.findByEmail(email);
     if (!user) throw new UnauthorizedException('Invalid credentials');
 
@@ -75,7 +79,11 @@ export class AuthService {
       throw new UnauthorizedException('Email not verified. Check your inbox.');
     }
 
-    return this.generateToken(user);
+    // Update last login
+    user.lastLogin = new Date();
+    await user.save();
+
+    return this.generateToken(user, rememberMe);
   }
 
   // -----------------------------------
@@ -92,24 +100,43 @@ export class AuthService {
         ].filter((id): id is string => !!id),
       });
 
-    const payload = (await ticket).getPayload();
-    if (!payload) throw new UnauthorizedException('Google login failed');
-
-    const { sub, email, name, picture } = payload;
+      const payload = ticket.getPayload();
+      if (!payload) throw new UnauthorizedException('Google login failed: No payload');
+      if (!payload.email) throw new UnauthorizedException('Google login failed: No email in token');
+      
+      const { sub, email, name, picture } = payload;
 
       // First, try to find user by Google ID
       let user = await this.usersService.findByGoogleId(sub);
 
-    if (!user) {
-      user = await this.usersService.create({
-        name,
-        email,
-        googleId: sub,
-        avatarUrl: picture,
-        role: 'normal', // DEFAULT ROLE HERE TOO
-        isEmailVerified: true,
-      });
-    }
+      if (!user) {
+        // If no user with this Google ID, check if user exists with this email
+        const existingUserByEmail = await this.usersService.findByEmail(email);
+        
+        if (existingUserByEmail) {
+          // Link Google account to existing user
+          user = await this.usersService.update(existingUserByEmail._id.toString(), {
+            googleId: sub,
+            avatarUrl: picture || existingUserByEmail.avatarUrl,
+            isEmailVerified: true, // Google emails are verified
+            lastLogin: new Date(),
+          });
+        } else {
+          // Create new user
+          user = await this.usersService.create({
+            name,
+            email,
+            googleId: sub,
+            avatarUrl: picture,
+            isEmailVerified: true, // Google emails are verified
+            lastLogin: new Date(),
+          });
+        }
+      } else {
+        // Update last login
+        user.lastLogin = new Date();
+        await user.save();
+      }
 
       return this.generateToken(user);
     } catch (error) {
@@ -118,22 +145,142 @@ export class AuthService {
   }
 
   // -----------------------------------
-  // JWT GENERATION (NOW WITH ROLE INCLUDED)
+  // APPLE LOGIN (WEB + MOBILE)
   // -----------------------------------
-  private generateToken(user: any) {
+  async loginWithApple(idToken: string, fullName?: string) {
+    try {
+      // Verify Apple ID token
+      const ticket = await this.appleClient.verifyIdToken({
+        idToken,
+        audience: process.env.APPLE_CLIENT_ID,
+      });
+
+      const payload = ticket.getPayload();
+      if (!payload) throw new UnauthorizedException('Apple login failed: No payload');
+      if (!payload.email) throw new UnauthorizedException('Apple login failed: No email in token');
+      
+      const { sub, email } = payload;
+      const name = fullName || email.split('@')[0]; // Fallback to email prefix
+
+      // First, try to find user by Apple ID
+      let user = await this.usersService.findByAppleId(sub);
+
+      if (!user) {
+        // If no user with this Apple ID, check if user exists with this email
+        const existingUserByEmail = await this.usersService.findByEmail(email);
+        
+        if (existingUserByEmail) {
+          // Link Apple account to existing user
+          user = await this.usersService.update(existingUserByEmail._id.toString(), {
+            appleId: sub,
+            isEmailVerified: true, // Apple emails are verified
+            lastLogin: new Date(),
+          });
+        } else {
+          // Create new user
+          user = await this.usersService.create({
+            name,
+            email,
+            appleId: sub,
+            isEmailVerified: true,
+            lastLogin: new Date(),
+          });
+        }
+      } else {
+        // Update last login
+        user.lastLogin = new Date();
+        await user.save();
+      }
+
+      return this.generateToken(user);
+    } catch (error) {
+      throw new UnauthorizedException('Apple login failed');
+    }
+  }
+
+  // -----------------------------------
+  // JWT GENERATION WITH REFRESH TOKEN
+  // -----------------------------------
+  private async generateToken(user: any, rememberMe: boolean = false) {
     const payload = { 
       sub: user._id, 
       email: user.email,
-      role: user.role, // 🔥 Include role inside JWT token
+      role: user.role,
     };
 
+    const accessToken = this.jwtService.sign(payload, { expiresIn: '1h' });
+
+    let refreshToken: string | null = null;
+    let refreshTokenExpires: Date | null = null;
+
+    // Generate refresh token if "remember me" is enabled
+    if (rememberMe) {
+      refreshToken = crypto.randomBytes(64).toString('hex');
+      refreshTokenExpires = new Date(Date.now() + 180 * 24 * 60 * 60 * 1000); // 180 days
+
+      // Store refresh token in database
+      user.refreshToken = refreshToken;
+      user.refreshTokenExpires = refreshTokenExpires;
+      await user.save();
+    }
+
     return {
-      user_access_token: this.jwtService.sign(payload),
+      user_access_token: accessToken,
+      refresh_token: refreshToken || undefined,
       id: user._id?.toString?.() ?? user._id,
       name: user.name,
       email: user.email,
-      role: user.role, // 🔥 Return role to frontend
+      role: user.role,
     };
+  }
+
+  // -----------------------------------
+  // REFRESH ACCESS TOKEN
+  // -----------------------------------
+  async refreshAccessToken(refreshToken: string) {
+    const user = await this.usersService.findOne({
+      refreshToken,
+      refreshTokenExpires: { $gt: new Date() },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+
+    // Generate new access token
+    const payload = { 
+      sub: user._id, 
+      email: user.email,
+      role: user.role,
+    };
+
+    const accessToken = this.jwtService.sign(payload, { expiresIn: '1h' });
+
+    // Optionally rotate refresh token for extra security
+    const newRefreshToken = crypto.randomBytes(64).toString('hex');
+    const newRefreshTokenExpires = new Date(Date.now() + 180 * 24 * 60 * 60 * 1000);
+
+    user.refreshToken = newRefreshToken;
+    user.refreshTokenExpires = newRefreshTokenExpires;
+    await user.save();
+
+    return {
+      user_access_token: accessToken,
+      refresh_token: newRefreshToken,
+    };
+  }
+
+  // -----------------------------------
+  // LOGOUT (REVOKE REFRESH TOKEN)
+  // -----------------------------------
+  async logout(userId: string) {
+    const user = await this.usersService.findById(userId);
+    if (user) {
+      user.refreshToken = null;
+      user.refreshTokenExpires = null;
+      await user.save();
+    }
+    return { message: 'Logged out successfully' };
   }
 
   // -----------------------------------
