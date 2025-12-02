@@ -5,8 +5,13 @@ import {
   StyleSheet,
   TouchableOpacity,
   Alert,
+  Platform,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, spacing, typography } from '../styles/theme';
 
 type Preview3DRouteParams = {
   images: any[];
@@ -20,36 +25,54 @@ export default function Preview3D() {
   const images = route.params?.images || [];
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>3D Model Preview</Text>
+    <LinearGradient
+      colors={[colors.background, colors.backgroundDark]}
+      style={styles.container}
+    >
+      <SafeAreaView style={styles.safeArea}>
+        {/* Header with Back Button */}
+        <View style={styles.header}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => navigation.goBack()}
+          >
+            <Ionicons name="arrow-back" size={24} color={colors.primary} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>3D Model Preview</Text>
+          <View style={{ width: 40 }} />
+        </View>
 
-      {/* Placeholder for future 3D Model */}
-      <View style={styles.placeholder}>
-        <Text style={{ color: "#777" }}>3D Model Processing…</Text>
-      </View>
+        <View style={styles.content}>
+          {/* Placeholder for future 3D Model */}
+          <View style={styles.placeholder}>
+            <Ionicons name="cube-outline" size={60} color={colors.primary} />
+            <Text style={styles.placeholderText}>3D Model Processing…</Text>
+          </View>
 
-      <Text style={styles.subtext}>
-        {images.length} photos captured. Your model will be generated soon.
-      </Text>
+          <Text style={styles.subtext}>
+            {images.length} photos captured. Your model will be generated soon.
+          </Text>
 
-      {/* Continue Button */}
-      <TouchableOpacity
-        style={styles.doneButton}
-        onPress={() =>
-          Alert.alert("3D Model Viewer", "Not implemented yet.")
-        }
-      >
-        <Text style={styles.doneText}>Continue</Text>
-      </TouchableOpacity>
+          {/* Continue Button */}
+          <TouchableOpacity
+            style={styles.doneButton}
+            onPress={() =>
+              Alert.alert("3D Model Viewer", "Not implemented yet.")
+            }
+          >
+            <Text style={styles.doneText}>Continue</Text>
+          </TouchableOpacity>
 
-      {/* Back Button */}
-      <TouchableOpacity
-        style={styles.backButton}
-        onPress={() => navigation.goBack()}
-      >
-        <Text style={styles.backText}>← Back</Text>
-      </TouchableOpacity>
-    </View>
+          {/* Go Home Button */}
+          <TouchableOpacity
+            style={styles.homeButton}
+            onPress={() => (navigation as any).navigate('Home')}
+          >
+            <Text style={styles.homeText}>Go to Home</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    </LinearGradient>
   );
 }
 
@@ -59,59 +82,85 @@ export default function Preview3D() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#0e1a2b",
-    padding: 20,
+  },
+  safeArea: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    paddingTop: Platform.OS === 'ios' ? spacing.md : spacing.lg,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerTitle: {
+    fontSize: typography.xl,
+    fontWeight: typography.bold,
+    color: colors.text,
+  },
+  content: {
+    flex: 1,
+    padding: spacing.xl,
     alignItems: "center",
+    justifyContent: "center",
   },
-
-  title: {
-    fontSize: 28,
-    color: "white",
-    fontWeight: "700",
-    marginTop: 40,
-    marginBottom: 20,
-  },
-
   placeholder: {
-    width: "90%",
+    width: "100%",
     height: 300,
-    backgroundColor: "#111a2d",
+    backgroundColor: colors.surface,
     borderRadius: 20,
     borderWidth: 2,
-    borderColor: "#4a7cff",
+    borderColor: colors.primary,
     justifyContent: "center",
     alignItems: "center",
+    marginBottom: spacing.lg,
   },
-
+  placeholderText: {
+    color: colors.textMuted,
+    marginTop: spacing.md,
+    fontSize: typography.md,
+  },
   subtext: {
-    color: "#adb9d1",
-    marginTop: 20,
-    marginBottom: 30,
-    fontSize: 16,
+    color: colors.textSecondary,
+    marginBottom: spacing.xl,
+    fontSize: typography.md,
+    textAlign: "center",
   },
-
   doneButton: {
-    backgroundColor: "#4a7cff",
+    backgroundColor: colors.primary,
     paddingVertical: 14,
     paddingHorizontal: 40,
     borderRadius: 50,
-    marginTop: 10,
+    marginBottom: spacing.md,
+    width: "100%",
+    alignItems: "center",
   },
-
   doneText: {
     color: "white",
-    fontSize: 18,
-    fontWeight: "700",
+    fontSize: typography.lg,
+    fontWeight: typography.bold,
   },
-
-  backButton: {
-    position: "absolute",
-    top: 50,
-    left: 20,
+  homeButton: {
+    paddingVertical: 14,
+    paddingHorizontal: 40,
+    borderRadius: 50,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    width: "100%",
+    alignItems: "center",
   },
-
-  backText: {
-    color: "#4a7cff",
-    fontSize: 18,
+  homeText: {
+    color: colors.primary,
+    fontSize: typography.md,
+    fontWeight: typography.semibold,
   },
 });

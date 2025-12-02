@@ -5,152 +5,238 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-import { GoogleSignin } from '@react-native-google-signin/google-signin';
-
-import SuitAnimation from '../components/SuitAnimation';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { StackNavigationProp } from '@react-navigation/stack';
+import { RootStackParamList } from '../navigation/RootNavigator';
+import Checkbox from 'expo-checkbox';
 import FormInput from '../components/FormInput';
 import GlowButton from '../components/GlowButton';
-import SocialButtons from '../components/SocialButtons';
+import GoogleAuthButton from '../components/GoogleAuthButton';
+import AppleAuthButton from '../components/AppleAuthButton';
 import Alert from '../components/Alert';
 import { useAuth } from '../context/AuthContext';
+import { colors, spacing, typography } from '../styles/theme';
+
+type SignInScreenNavigationProp = StackNavigationProp<RootStackParamList, 'SignIn'>;
+
+// Email validation regex
+const isValidEmail = (email: string): boolean => {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+};
 
 export default function SignInScreen() {
-  const navigation = useNavigation();
-  const { signIn, signInWithGoogle, isLoading } = useAuth();
+  const navigation = useNavigation<SignInScreenNavigationProp>();
+  const { signIn } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Validation states
+  const emailInvalid = email.length > 0 && !isValidEmail(email);
+  const emailValid = email.length > 0 && isValidEmail(email);
 
   const handleSignIn = async () => {
+    // Clear previous error
     setError(null);
 
+    // Client-side validation
     if (!email || !password) {
       setError('Please fill in all fields');
       return;
     }
 
-    try {
-      await signIn(email, password);
-      navigation.reset({
-        index: 0,
-        routes: [{ name: 'MainScreen' as never }],
-      });
-    } catch (err: any) {
-      setError(err.message || 'Sign in failed');
+    if (!isValidEmail(email)) {
+      setError('Please enter a valid email address');
+      return;
     }
+
+    setIsSubmitting(true);
+    
+    // Call signIn - it now returns { success, error } instead of throwing
+    const result = await signIn(email, password, rememberMe);
+    
+    setIsSubmitting(false);
+    
+    if (!result.success) {
+      setError(result.error || 'Sign in failed. Please try again.');
+    }
+    // If successful, the AuthContext will update isAuthenticated
+    // and RootNavigator will automatically navigate to AppStack
   };
 
-  const handleGoogleSignIn = async () => {
-    setError(null);
-    try {
-      await GoogleSignin.hasPlayServices();
-      const userInfo = await GoogleSignin.signIn();
-      const idToken = (userInfo as any).idToken;
-
-      if (!idToken) throw new Error('Google sign-in did not return an idToken');
-
-      await signInWithGoogle(idToken);
-      navigation.reset({
-        index: 0,
-        routes: [{ name: 'MainScreen' as never }],
-      });
-    } catch (err: any) {
-      setError(err.message || 'Google sign-in failed');
-    }
-  };
+  // Clear error when screen loses focus
+  useFocusEffect(
+    React.useCallback(() => {
+      return () => {
+        setError(null);
+      };
+    }, [])
+  );
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <SuitAnimation />
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScrollView 
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={true}
+      >
+        {/* Back button to navigate to SignUp */}
+        <TouchableOpacity onPress={() => navigation.navigate('SignUp' as never)}>
+          <Text style={styles.backButton}>← Back</Text>
+        </TouchableOpacity>
 
-      <Text style={styles.title}>Welcome Back</Text>
+        <Text style={styles.title}>Welcome Back</Text>
 
-      {error && <Alert type="error" message={error} />}
+        {error && <Alert type="error" message={error} />}
 
-      <FormInput
-        label="Email"
-        placeholder="you@example.com"
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-        autoCapitalize="none"
-      />
+        <FormInput
+          label="Email"
+          placeholder="you@example.com"
+          value={email}
+          onChangeText={(text) => {
+            setEmail(text);
+            if (error) setError(null); // Clear error when user starts typing
+          }}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          textContentType="emailAddress"
+          error={emailInvalid ? 'Please enter a valid email address' : undefined}
+          isValid={emailValid}
+        />
 
-      <FormInput
-        label="Password"
-        placeholder="••••••••"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-      />
+        <FormInput
+          label="Password"
+          placeholder="••••••••"
+          value={password}
+          onChangeText={(text) => {
+            setPassword(text);
+            if (error) setError(null); // Clear error when user starts typing
+          }}
+          secureTextEntry
+        />
 
-      <GlowButton
-        label="Sign In"
-        onPress={handleSignIn}
-        loading={isLoading}
-        disabled={isLoading}
-      />
+        <View style={styles.rememberMeContainer}>
+          <Checkbox
+            value={rememberMe}
+            onValueChange={setRememberMe}
+            color={rememberMe ? colors.primary : undefined}
+            style={styles.checkbox}
+          />
+          <Text style={styles.rememberMeText}>Remember Me</Text>
+        </View>
 
-      <TouchableOpacity onPress={() => navigation.navigate('ChangePassword' as never)}>
-        <Text style={styles.link}>Forgot Password?</Text>
-      </TouchableOpacity>
+        <GlowButton
+          label={isSubmitting ? 'Signing In...' : 'Sign In'}
+          onPress={handleSignIn}
+          loading={isSubmitting}
+          disabled={isSubmitting}
+        />
 
-      <View style={styles.divider}>
-        <View style={styles.line} />
-        <Text style={styles.dividerText}>or</Text>
-        <View style={styles.line} />
-      </View>
+        <TouchableOpacity 
+          onPress={() => navigation.navigate('ChangePassword' as never)}
+          disabled={isSubmitting}
+        >
+          <Text style={styles.link}>Forgot Password?</Text>
+        </TouchableOpacity>
 
-      <SocialButtons
-        onGooglePress={handleGoogleSignIn}
-        onApplePress={() => {}}
-        disabled={isLoading}
-      />
+        <View style={styles.divider}>
+          <View style={styles.line} />
+          <Text style={styles.dividerText}>or</Text>
+          <View style={styles.line} />
+        </View>
 
-      <TouchableOpacity onPress={() => navigation.navigate('SignUp' as never)}>
-        <Text style={styles.link}>Don't have an account? Sign Up</Text>
-      </TouchableOpacity>
-    </ScrollView>
+        <GoogleAuthButton 
+          onError={setError}
+          disabled={isSubmitting}
+        />
+
+        <AppleAuthButton
+          onError={setError}
+          disabled={isSubmitting}
+        />
+
+        <TouchableOpacity 
+          onPress={() => navigation.navigate('SignUp')}
+          disabled={isSubmitting}
+        >
+          <Text style={styles.link}>Don't have an account? Sign Up</Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
   container: {
     flexGrow: 1,
-    backgroundColor: '#0e1a2b',
-    padding: 20,
-    justifyContent: 'center',
+    backgroundColor: colors.background,
+    padding: spacing.xl,
+    justifyContent: 'flex-start',
+    paddingTop: spacing.xxl + 20,
+    paddingBottom: 40,
+  },
+  backButton: {
+    color: colors.textLink,
+    fontSize: typography.lg,
+    marginVertical: spacing.sm,
+    fontWeight: typography.semibold,
   },
   title: {
-    color: 'white',
-    fontSize: 28,
-    fontWeight: '700',
+    color: colors.text,
+    fontSize: typography.xxl,
+    fontWeight: typography.bold,
     textAlign: 'center',
-    marginBottom: 28,
+    marginBottom: spacing.xxl,
   },
   link: {
-    color: '#4aa8ff',
+    color: colors.textLink,
     textAlign: 'center',
-    marginTop: 12,
-    fontSize: 16,
-    fontWeight: '500',
+    marginTop: spacing.md,
+    fontSize: typography.md,
+    fontWeight: typography.medium,
   },
   divider: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 20,
+    marginVertical: spacing.xl,
   },
   line: {
     flex: 1,
     height: 1,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: colors.border,
   },
   dividerText: {
-    color: 'rgba(255,255,255,0.5)',
-    marginHorizontal: 12,
-    fontSize: 14,
+    color: colors.textMuted,
+    marginHorizontal: spacing.md,
+    fontSize: typography.sm,
+  },
+  rememberMeContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.lg,
+    marginTop: spacing.xs,
+  },
+  checkbox: {
+    marginRight: spacing.sm,
+    borderRadius: 4,
+    borderColor: colors.border,
+  },
+  rememberMeText: {
+    color: colors.text,
+    fontSize: typography.md,
   },
 });

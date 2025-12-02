@@ -82,21 +82,23 @@ export class AuthService {
   // GOOGLE LOGIN (WEB + MOBILE)
   // -----------------------------------
   async loginWithGoogle(idToken: string) {
-    const ticket = this.googleClient.verifyIdToken({
-      idToken,
-      audience: [
-        process.env.GOOGLE_CLIENT_ID,
-        process.env.GOOGLE_IOS_CLIENT_ID,
-        process.env.GOOGLE_ANDROID_CLIENT_ID
-      ].filter((id): id is string => !!id),
-    });
+    try {
+      const ticket = await this.googleClient.verifyIdToken({
+        idToken,
+        audience: [
+          process.env.GOOGLE_CLIENT_ID,
+          process.env.GOOGLE_IOS_CLIENT_ID,
+          process.env.GOOGLE_ANDROID_CLIENT_ID
+        ].filter((id): id is string => !!id),
+      });
 
     const payload = (await ticket).getPayload();
     if (!payload) throw new UnauthorizedException('Google login failed');
 
     const { sub, email, name, picture } = payload;
 
-    let user = await this.usersService.findByGoogleId(sub);
+      // First, try to find user by Google ID
+      let user = await this.usersService.findByGoogleId(sub);
 
     if (!user) {
       user = await this.usersService.create({
@@ -109,7 +111,10 @@ export class AuthService {
       });
     }
 
-    return this.generateToken(user);
+      return this.generateToken(user);
+    } catch (error) {
+      throw new UnauthorizedException('Google login failed');
+    }
   }
 
   // -----------------------------------

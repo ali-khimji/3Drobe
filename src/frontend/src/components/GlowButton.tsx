@@ -1,5 +1,6 @@
 import React from 'react';
 import { TouchableOpacity, Text, StyleSheet, ViewStyle, ActivityIndicator } from 'react-native';
+import { colors, spacing, borderRadius, typography, shadows } from '../styles/theme';
 
 interface GlowButtonProps {
   label: string;
@@ -32,12 +33,12 @@ export default function GlowButton({
 
   return (
     <TouchableOpacity
-      style={[variantStyles[variant], style, disabled && styles.disabled]}
+      style={[styles.base, variantStyles[variant], style, disabled && styles.disabled]}
       onPress={onPress}
       disabled={disabled || loading}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'outline' ? '#4aa8ff' : 'white'} />
+        <ActivityIndicator color={variant === 'outline' ? colors.primary : colors.text} />
       ) : (
         <Text style={variantTextStyles[variant]}>{label}</Text>
       )}
@@ -45,55 +46,40 @@ export default function GlowButton({
   );
 }
 
-const glow = {
-  shadowColor: '#4aa8ff',
-  shadowOffset: { width: 0, height: 0 },
-  shadowOpacity: 0.8,
-  shadowRadius: 18,
-  elevation: 15,
-};
-
 const styles = StyleSheet.create({
-  primaryButton: {
-    backgroundColor: '#000',
-    padding: 15,
-    borderRadius: 12,
+  base: {
+    padding: spacing.lg,
+    borderRadius: borderRadius.md,
     alignItems: 'center',
-    marginTop: 10,
-    ...glow,
+    marginVertical: spacing.sm,
+  },
+  primaryButton: {
+    backgroundColor: colors.backgroundDark,
+    ...shadows.glow,
   },
   primaryText: {
-    color: 'white',
-    fontSize: 18,
-    fontWeight: '700',
-    textAlign: 'center',
+    color: colors.text,
+    fontSize: typography.lg,
+    fontWeight: typography.bold,
   },
   secondaryButton: {
-    backgroundColor: '#4aa8ff',
-    padding: 14,
-    borderRadius: 50,
-    alignItems: 'center',
-    marginTop: 10,
-    ...glow,
+    backgroundColor: colors.primary,
+    ...shadows.glow,
   },
   secondaryText: {
-    color: 'white',
-    fontWeight: '700',
-    fontSize: 16,
+    color: colors.text,
+    fontWeight: typography.bold,
+    fontSize: typography.md,
   },
   outlineButton: {
     backgroundColor: 'transparent',
-    borderWidth: 2,
-    borderColor: '#4aa8ff',
-    padding: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginTop: 10,
+    borderWidth: 3,
+    borderColor: colors.primary,
   },
   outlineText: {
-    color: '#4aa8ff',
-    fontWeight: '600',
-    fontSize: 16,
+    color: colors.primary,
+    fontWeight: typography.semibold,
+    fontSize: typography.md,
   },
   disabled: {
     opacity: 0.5,

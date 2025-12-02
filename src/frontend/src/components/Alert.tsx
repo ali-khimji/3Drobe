@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { colors, spacing, borderRadius, typography } from '../styles/theme';
 
 interface AlertProps {
   type: 'error' | 'success' | 'info';
@@ -28,35 +29,35 @@ export default function Alert({ type, message }: AlertProps) {
 
 const styles = StyleSheet.create({
   container: {
-    padding: 12,
-    borderRadius: 8,
-    marginVertical: 8,
+    padding: spacing.md,
+    borderRadius: borderRadius.sm,
+    marginVertical: spacing.sm,
   },
   error: {
-    backgroundColor: 'rgba(255, 0, 0, 0.1)',
+    backgroundColor: colors.errorBg,
     borderLeftWidth: 4,
-    borderLeftColor: 'red',
+    borderLeftColor: colors.error,
   },
   errorText: {
-    color: '#cc0000',
-    fontSize: 14,
+    color: colors.error,
+    fontSize: typography.sm,
   },
   success: {
-    backgroundColor: 'rgba(0, 255, 0, 0.1)',
+    backgroundColor: colors.successBg,
     borderLeftWidth: 4,
-    borderLeftColor: 'green',
+    borderLeftColor: colors.success,
   },
   successText: {
-    color: '#00aa00',
-    fontSize: 14,
+    color: colors.success,
+    fontSize: typography.sm,
   },
   info: {
     backgroundColor: 'rgba(74, 168, 255, 0.1)',
     borderLeftWidth: 4,
-    borderLeftColor: '#4aa8ff',
+    borderLeftColor: colors.primary,
   },
   infoText: {
-    color: '#4aa8ff',
-    fontSize: 14,
+    color: colors.primary,
+    fontSize: typography.sm,
   },
 });
