@@ -1,8 +1,11 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class AuthResponseDto {
   @ApiProperty({ example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...' })
   user_access_token: string;
+
+  @ApiPropertyOptional({ example: 'a1b2c3d4e5f6...' })
+  refresh_token?: string;
 
   @ApiProperty({ example: '655f1c2e8b3e2a001f8e4a12' })
   id: string;
@@ -12,4 +15,7 @@ export class AuthResponseDto {
 
   @ApiProperty({ example: 'john@example.com' })
   email: string;
+
+  @ApiProperty({ example: 'customer', enum: ['admin', 'customer', 'tailor'] })
+  role: string;
 }

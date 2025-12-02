@@ -7,17 +7,19 @@ import {
   BadRequestException,
   UnauthorizedException,
   Res,
+  Req,
+  UseGuards,
 } from '@nestjs/common';
 import { AuthService } from '../services/auth.service';
 import { RegisterDto } from '../dto/register.dto';
-import { LoginDto } from '../dto/login.dto';
-import { GoogleLoginDto } from '../dto/google-login.dto';
+import { LoginDto, GoogleLoginDto, AppleLoginDto, RefreshTokenDto } from '../dto/login.dto';
+import { RequestPasswordResetDto, ResetPasswordDto } from '../dto/reset-password.dto';
 import { AuthResponseDto } from '../dto/auth-response.dto';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { RequestPasswordResetDto } from '../dto/request-password-reset.dto';
-import { ResetPasswordDto } from '../dto/reset-password.dto';
+import { RegisterResponseDto } from '../dto/register-response.dto';
+import { RefreshTokenResponseDto } from '../dto/refresh-token-response.dto';
+import { ApiOperation, ApiResponse, ApiTags, ApiBearerAuth } from '@nestjs/swagger';
+import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { join } from 'path';
-
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -29,17 +31,12 @@ export class AuthController {
   // -------------------------------------------------
   @Post('register')
   @ApiOperation({ summary: 'Register a new user' })
-  @ApiResponse({ status: 201, description: 'Verification email sent' })
+  @ApiResponse({ status: 201, description: 'User registered with access token', type: RegisterResponseDto })
   @ApiResponse({ status: 400, description: 'Invalid input' })
   @ApiResponse({ status: 401, description: 'Email already exists' })
-  async register(@Body() body: RegisterDto) {
-    try {
-      const { name, email, password } = body;
-      return await this.authService.register(name, email, password);
-    } catch (err) {
-      if (err instanceof UnauthorizedException) throw err;
-      throw new BadRequestException('Invalid input');
-    }
+  async register(@Body() body: RegisterDto): Promise<RegisterResponseDto> {
+    const { name, email, password } = body;
+    return await this.authService.register(name, email, password);
   }
 
   // -------------------------------------------------
@@ -76,29 +73,25 @@ export class AuthController {
   @ApiResponse({ status: 400, description: 'Invalid input' })
   @ApiResponse({ status: 401, description: 'Invalid credentials' })
   async login(@Body() body: LoginDto): Promise<AuthResponseDto> {
-    try {
-      const { email, password } = body;
-      return await this.authService.login(email, password);
-    } catch (err) {
-      if (err instanceof UnauthorizedException) throw err;
-      throw new BadRequestException('Invalid input');
-    }
+    const { email, password, rememberMe } = body;
+    return await this.authService.login(email, password, rememberMe || false);
   }
 
   @Post('request-password-reset')
   @ApiOperation({ summary: 'Request a password reset email' })
+  @ApiResponse({ status: 200, description: 'Password reset email sent if account exists', schema: { properties: { message: { type: 'string', example: 'Password reset email sent if the account exists.' } } } })
+  @ApiResponse({ status: 400, description: 'Invalid input' })
   async requestPasswordReset(@Body() body: RequestPasswordResetDto) {
-  return await this.authService.requestPasswordReset(body.email);
-}
+    return await this.authService.requestPasswordReset(body.email);
+  }
 
-
-@Post('reset-password')
-@ApiOperation({ summary: 'Reset password using token' })
-async resetPassword(@Body() body: ResetPasswordDto) {
-  return await this.authService.resetPassword(body.token, body.newPassword);
-}
-
-
+  @Post('reset-password')
+  @ApiOperation({ summary: 'Reset password using token' })
+  @ApiResponse({ status: 200, description: 'Password reset successfully', schema: { properties: { message: { type: 'string', example: 'Password has been reset successfully.' } } } })
+  @ApiResponse({ status: 400, description: 'Invalid or expired token' })
+  async resetPassword(@Body() body: ResetPasswordDto) {
+    return await this.authService.resetPassword(body.token, body.newPassword);
+  }
 
   // -------------------------------------------------
   // LOGIN WITH GOOGLE
@@ -111,14 +104,43 @@ async resetPassword(@Body() body: ResetPasswordDto) {
   async loginWithGoogle(
     @Body() body: GoogleLoginDto,
   ): Promise<AuthResponseDto> {
-    try {
-      return await this.authService.loginWithGoogle(body.idToken);
-    } catch (err) {
-      if (err instanceof UnauthorizedException) throw err;
-      throw new BadRequestException('Invalid input or Google token');
-    }
+    return await this.authService.loginWithGoogle(body.idToken);
   }
 
+  // -------------------------------------------------
+  // LOGIN WITH APPLE
+  // -------------------------------------------------
+  @Post('login/apple')
+  @ApiOperation({ summary: 'Login with Apple ID token' })
+  @ApiResponse({ status: 200, type: AuthResponseDto })
+  @ApiResponse({ status: 400, description: 'Invalid input' })
+  @ApiResponse({ status: 401, description: 'Invalid Apple token' })
+  async loginWithApple(
+    @Body() body: AppleLoginDto,
+  ): Promise<AuthResponseDto> {
+    return await this.authService.loginWithApple(body.idToken, body.fullName);
+  }
 
-  
+  // -------------------------------------------------
+  // REFRESH ACCESS TOKEN
+  // -------------------------------------------------
+  @Post('refresh')
+  @ApiOperation({ summary: 'Refresh access token using refresh token' })
+  @ApiResponse({ status: 200, description: 'New access token and refresh token', type: RefreshTokenResponseDto })
+  @ApiResponse({ status: 401, description: 'Invalid or expired refresh token' })
+  async refreshToken(@Body() body: RefreshTokenDto): Promise<RefreshTokenResponseDto> {
+    return await this.authService.refreshAccessToken(body.refreshToken);
+  }
+
+  // -------------------------------------------------
+  // LOGOUT (REVOKE REFRESH TOKEN)
+  // -------------------------------------------------
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Post('logout')
+  @ApiOperation({ summary: 'Logout and revoke refresh token' })
+  @ApiResponse({ status: 200, description: 'Logged out successfully' })
+  async logout(@Req() req: any) {
+    return await this.authService.logout(req.user._id);
+  }
 }
