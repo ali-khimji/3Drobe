@@ -200,6 +200,33 @@ export default function HomeScreen() {
             onPress={() => navigation.navigate('AccountSettings')}
             color="#e74c3c"
           />
+
+          {/* Admin Dashboard - Temporary Public Access */}
+          <MenuCard
+            icon="shield-checkmark-outline"
+            title="Admin Dashboard"
+            subtitle="Manage users and system"
+            onPress={() => navigation.navigate('AdminDashboard')}
+            color={colors.primary}
+          />
+
+          {/* Tailor Dashboard - Temporary Public Access */}
+          <MenuCard
+            icon="cut-outline"
+            title="Tailor Dashboard"
+            subtitle="Manage orders and catalog"
+            onPress={() => navigation.navigate('TailorDashboard')}
+            color="#f39c12"
+          />
+
+          {/* Custom Order Flow */}
+          <MenuCard
+            icon="cart-outline"
+            title="Start Custom Order"
+            subtitle="Design your perfect suit"
+            onPress={() => navigation.navigate('SuitCustomization')}
+            color="#2ecc71"
+          />
         </View>
 
         {/* Sign Out Button */}

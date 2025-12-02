@@ -182,6 +182,18 @@ export default function AccountSettingsScreen() {
           />
         </View>
 
+        {/* Admin Section - Only visible for demo/admin users */}
+        <Text style={styles.sectionTitle}>Administration</Text>
+        <View style={styles.settingsSection}>
+          <SettingsItem
+            icon="shield-checkmark-outline"
+            title="Admin Dashboard"
+            subtitle="Manage users and system"
+            onPress={() => navigation.navigate('AdminDashboard')}
+            color={colors.primary}
+          />
+        </View>
+
         {/* Danger Zone */}
         <Text style={styles.sectionTitle}>Danger Zone</Text>
         <View style={styles.settingsSection}>
