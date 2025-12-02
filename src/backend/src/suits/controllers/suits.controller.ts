@@ -22,7 +22,6 @@ import {
   ApiBody,
 } from '@nestjs/swagger';
 import { SuitsService } from '../services/suits.service';
-import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { TailorGuard } from '../../auth/guards/tailor.guard';
 import { CreateSuitDto } from '../dto/create-suit.dto';
 import { UpdateSuitDto } from '../dto/update-suit.dto';
@@ -49,7 +48,16 @@ export class SuitsController {
       tailor: suitObj.tailorId?.name ? {
         _id: suitObj.tailorId._id,
         name: suitObj.tailorId.name,
-        avatarUrl: suitObj.tailorId.avatarUrl || null,
+        email: suitObj.tailorId.email || undefined,
+        avatarUrl: suitObj.tailorId.avatarUrl || undefined,
+        phone: suitObj.tailorId.profile?.phone || undefined,
+        address: suitObj.tailorId.profile?.address ? {
+          street: suitObj.tailorId.profile.address.street || undefined,
+          city: suitObj.tailorId.profile.address.city || undefined,
+          state: suitObj.tailorId.profile.address.state || undefined,
+          postalCode: suitObj.tailorId.profile.address.postalCode || undefined,
+          country: suitObj.tailorId.profile.address.country || undefined,
+        } : undefined,
       } : undefined,
       name: suitObj.name,
       description: suitObj.description,

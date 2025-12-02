@@ -12,9 +12,11 @@ import {
   BadRequestException,
   Post,
   Query,
+  Logger,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse, ApiParam, ApiBody, ApiQuery } from '@nestjs/swagger';
 import { UsersService } from '../services/users.service';
+import { EmailService } from '../../config/email.service';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../../auth/guards/admin.guard';
 import { UpdateUserDto } from '../dto/update-user.dto';
@@ -24,12 +26,16 @@ import { AdminUpdateUserDto } from '../dto/admin-update-user.dto';
 import { UsersListResponseDto } from '../dto/users-list-response.dto';
 import { Types } from 'mongoose';
 import * as bcrypt from 'bcryptjs';
-import { sendTailorAccountEmail } from '../../auth/utils/email-tailor.util';
 
 @ApiTags('Users')
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  private readonly logger = new Logger(UsersController.name);
+
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly emailService: EmailService,
+  ) {}
 
   private validateObjectId(id: string): void {
     if (!Types.ObjectId.isValid(id)) {
@@ -143,21 +149,21 @@ export class UsersController {
       email: createTailorDto.email,
       password: hashedPassword,
       role: 'tailor',
-      isEmailVerified: true, // Admin-created accounts are pre-verified
+      isEmailVerified: true,
       accountStatus: 'active',
       profile: createTailorDto.phone ? { phone: createTailorDto.phone } : {},
     });
 
     // Send email notification to the new tailor with their credentials
     try {
-      await sendTailorAccountEmail(
+      await this.emailService.sendTailorAccountEmail(
         createTailorDto.email,
         createTailorDto.password, // Send plain password in email
         req.user.name, // Admin who created the account
       );
     } catch (error) {
       // Log error but don't fail the account creation
-      console.error('Failed to send tailor account email:', error);
+      this.logger.error('Failed to send tailor account email:', error);
     }
 
     return this.formatUserResponse(tailor);

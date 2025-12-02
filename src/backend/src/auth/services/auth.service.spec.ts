@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service';
 import { UsersService } from '../../users/services/users.service';
+import { EmailService } from '../../config/email.service';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { UnauthorizedException, BadRequestException } from '@nestjs/common';
@@ -9,15 +10,6 @@ import { UnauthorizedException, BadRequestException } from '@nestjs/common';
 jest.mock('bcryptjs', () => ({
   hash: jest.fn(),
   compare: jest.fn(),
-}));
-
-// Mock email utilities
-jest.mock('../utils/email.util', () => ({
-  sendVerificationEmail: jest.fn().mockResolvedValue(undefined),
-}));
-
-jest.mock('../utils/email-reset.util', () => ({
-  sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
 }));
 
 const mockUsersService = {
@@ -29,6 +21,12 @@ const mockUsersService = {
   findOne: jest.fn(),
   create: jest.fn(),
   update: jest.fn(),
+};
+
+const mockEmailService = {
+  sendVerificationEmail: jest.fn().mockResolvedValue(true),
+  sendPasswordResetEmail: jest.fn().mockResolvedValue(true),
+  sendTailorAccountEmail: jest.fn().mockResolvedValue(true),
 };
 
 const mockJwtService = {
@@ -49,6 +47,7 @@ jest.mock('google-auth-library', () => {
 describe('AuthService', () => {
   let service: AuthService;
   let usersService: typeof mockUsersService;
+  let emailService: typeof mockEmailService;
   let jwtService: typeof mockJwtService;
 
   beforeEach(async () => {
@@ -58,12 +57,14 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         { provide: UsersService, useValue: mockUsersService },
+        { provide: EmailService, useValue: mockEmailService },
         { provide: JwtService, useValue: mockJwtService },
       ],
     }).compile();
 
     service = module.get(AuthService);
     usersService = module.get(UsersService);
+    emailService = module.get(EmailService);
     jwtService = module.get(JwtService);
   });
 
