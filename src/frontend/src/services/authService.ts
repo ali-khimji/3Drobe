@@ -18,12 +18,15 @@ export const getBaseUrl = () => {
   return "http://localhost:3000";
 };
 
+export type UserRole = 'admin' | 'customer' | 'tailor';
+
 export interface AuthResponse {
   user_access_token: string;
   refresh_token?: string;
   id: string;
   name: string;
   email: string;
+  role: UserRole;
 }
 
 export interface RegistrationResponse {
@@ -43,6 +46,49 @@ export interface AuthResult<T> {
   error?: ApiError;
 }
 
+// Default timeout in milliseconds (12 seconds)
+const AUTH_TIMEOUT = 12000;
+
+// Helper to create a fetch with timeout
+const fetchWithTimeout = async (
+  url: string,
+  options: RequestInit,
+  timeout: number = AUTH_TIMEOUT
+): Promise<Response> => {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeout);
+
+  try {
+    const response = await fetch(url, {
+      ...options,
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+    return response;
+  } catch (error: any) {
+    clearTimeout(timeoutId);
+    if (error.name === 'AbortError') {
+      throw new Error('Request timed out. Please check if the server is running.');
+    }
+    throw error;
+  }
+};
+
+// Helper to get user-friendly error message
+const getErrorMessage = (error: any): string => {
+  const isTimeout = error?.message?.includes('timed out');
+  const isNetworkError = error?.message?.includes('Network request failed') || 
+                         error?.message?.includes('Failed to fetch') ||
+                         error?.name === 'TypeError';
+  
+  if (isTimeout) {
+    return 'Server is not responding. Please check if the backend is running.';
+  } else if (isNetworkError) {
+    return 'Unable to connect to server. Please check your connection and ensure the backend is running.';
+  }
+  return error?.message || 'An unexpected error occurred.';
+};
+
 const parseResponse = async (res: Response): Promise<any> => {
   const text = await res.text();
   try {
@@ -55,7 +101,7 @@ const parseResponse = async (res: Response): Promise<any> => {
 export const authService = {
   async register(name: string, email: string, password: string): Promise<AuthResult<RegistrationResponse>> {
     try {
-      const res = await fetch(`${getBaseUrl()}/auth/register`, {
+      const res = await fetchWithTimeout(`${getBaseUrl()}/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, email, password }),
@@ -80,19 +126,19 @@ export const authService = {
       return {
         success: false,
         error: {
-          message: error?.message || 'Network error. Please check your connection.',
+          message: getErrorMessage(error),
           statusCode: 0,
         },
       };
     }
   },
 
-  async login(email: string, password: string): Promise<AuthResult<AuthResponse>> {
+  async login(email: string, password: string, rememberMe: boolean = false): Promise<AuthResult<AuthResponse>> {
     try {
-      const res = await fetch(`${getBaseUrl()}/auth/login`, {
+      const res = await fetchWithTimeout(`${getBaseUrl()}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, rememberMe }),
       });
 
       const data = await parseResponse(res);
@@ -113,7 +159,7 @@ export const authService = {
       return {
         success: false,
         error: {
-          message: error?.message || 'Network error. Please check your connection.',
+          message: getErrorMessage(error),
           statusCode: 0,
         },
       };
@@ -122,7 +168,7 @@ export const authService = {
 
   async loginWithGoogle(idToken: string): Promise<AuthResult<AuthResponse>> {
     try {
-      const res = await fetch(`${getBaseUrl()}/auth/login/google`, {
+      const res = await fetchWithTimeout(`${getBaseUrl()}/auth/login/google`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ idToken }),
@@ -146,7 +192,7 @@ export const authService = {
       return {
         success: false,
         error: {
-          message: error?.message || 'Network error. Please check your connection.',
+          message: getErrorMessage(error),
           statusCode: 0,
         },
       };
@@ -155,7 +201,7 @@ export const authService = {
 
   async loginWithApple(identityToken: string, email?: string | null, fullName?: { givenName?: string | null, familyName?: string | null } | null): Promise<AuthResult<AuthResponse>> {
     try {
-      const res = await fetch(`${getBaseUrl()}/auth/login/apple`, {
+      const res = await fetchWithTimeout(`${getBaseUrl()}/auth/login/apple`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identityToken, email, fullName }),
@@ -179,7 +225,7 @@ export const authService = {
       return {
         success: false,
         error: {
-          message: error?.message || 'Network error. Please check your connection.',
+          message: getErrorMessage(error),
           statusCode: 0,
         },
       };
@@ -188,7 +234,7 @@ export const authService = {
 
   async refreshToken(refreshToken: string): Promise<AuthResult<AuthResponse>> {
     try {
-      const res = await fetch(`${getBaseUrl()}/auth/refresh-token`, {
+      const res = await fetchWithTimeout(`${getBaseUrl()}/auth/refresh-token`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken }),
@@ -212,7 +258,7 @@ export const authService = {
       return {
         success: false,
         error: {
-          message: error?.message || 'Network error. Please check your connection.',
+          message: getErrorMessage(error),
           statusCode: 0,
         },
       };
@@ -221,7 +267,7 @@ export const authService = {
 
   async requestPasswordReset(email: string): Promise<AuthResult<{message: string}>> {
     try {
-      const res = await fetch(`${getBaseUrl()}/auth/request-password-reset`, {
+      const res = await fetchWithTimeout(`${getBaseUrl()}/auth/request-password-reset`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email }),
@@ -245,7 +291,7 @@ export const authService = {
       return {
         success: false,
         error: {
-          message: error?.message || 'Network error. Please check your connection.',
+          message: getErrorMessage(error),
           statusCode: 0,
         },
       };
@@ -254,7 +300,7 @@ export const authService = {
 
   async resetPassword(token: string, newPassword: string): Promise<AuthResult<{message: string}>> {
     try {
-      const res = await fetch(`${getBaseUrl()}/auth/reset-password`, {
+      const res = await fetchWithTimeout(`${getBaseUrl()}/auth/reset-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, newPassword }),
@@ -278,7 +324,42 @@ export const authService = {
       return {
         success: false,
         error: {
-          message: error?.message || 'Network error. Please check your connection.',
+          message: getErrorMessage(error),
+          statusCode: 0,
+        },
+      };
+    }
+  },
+
+  async logout(token: string): Promise<AuthResult<{message: string}>> {
+    try {
+      const res = await fetchWithTimeout(`${getBaseUrl()}/auth/logout`, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      const data = await parseResponse(res);
+      
+      if (!res.ok) {
+        return {
+          success: false,
+          error: {
+            message: data?.message || 'Logout failed',
+            statusCode: res.status,
+            error: data?.error,
+          },
+        };
+      }
+      
+      return { success: true, data };
+    } catch (error: any) {
+      return {
+        success: false,
+        error: {
+          message: getErrorMessage(error),
           statusCode: 0,
         },
       };

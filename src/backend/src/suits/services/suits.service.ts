@@ -27,7 +27,7 @@ export class SuitsService {
   ): Promise<SuitDocument[]> {
     return this.suitModel
       .find(filter)
-      .populate('tailorId', 'name email avatarUrl')
+      .populate('tailorId', 'name email avatarUrl profile')
       .skip(skip)
       .limit(limit)
       .sort({ createdAt: -1 })
@@ -37,7 +37,7 @@ export class SuitsService {
   async findById(id: string): Promise<SuitDocument | null> {
     return this.suitModel
       .findById(id)
-      .populate('tailorId', 'name email avatarUrl')
+      .populate('tailorId', 'name email avatarUrl profile')
       .exec();
   }
 
@@ -59,8 +59,8 @@ export class SuitsService {
       throw new NotFoundException('Suit not found');
     }
 
-    // Verify ownership
-    if (suit.tailorId.toString() !== tailorId) {
+    // Verify ownership - ensure both are strings for comparison
+    if (suit.tailorId.toString() !== tailorId.toString()) {
       throw new ForbiddenException('You can only update your own suits');
     }
 
@@ -77,8 +77,8 @@ export class SuitsService {
       throw new NotFoundException('Suit not found');
     }
 
-    // Verify ownership
-    if (suit.tailorId.toString() !== tailorId) {
+    // Verify ownership - ensure both are strings for comparison
+    if (suit.tailorId.toString() !== tailorId.toString()) {
       throw new ForbiddenException('You can only modify your own suits');
     }
 
@@ -93,8 +93,8 @@ export class SuitsService {
       throw new NotFoundException('Suit not found');
     }
 
-    // Verify ownership
-    if (suit.tailorId.toString() !== tailorId) {
+    // Verify ownership - ensure both are strings for comparison
+    if (suit.tailorId.toString() !== tailorId.toString()) {
       throw new ForbiddenException('You can only delete your own suits');
     }
 

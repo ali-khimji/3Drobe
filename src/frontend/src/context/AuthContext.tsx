@@ -135,8 +135,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const signIn = useCallback(async (email: string, password: string, rememberMe: boolean = true): Promise<{ success: boolean; error?: string }> => {
-    const result = await authService.login(email, password);
+  const signIn = useCallback(async (email: string, password: string, rememberMe: boolean = false): Promise<{ success: boolean; error?: string }> => {
+    const result = await authService.login(email, password, rememberMe);
     
     if (!result.success || !result.data) {
       return { 
@@ -146,8 +146,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      if (rememberMe) {
-        await persistAuthData(result.data.user_access_token, result.data, result.data.refresh_token);
+      // Always save the access token for the current session
+      await AsyncStorage.setItem(STORAGE_KEYS.TOKEN, result.data.user_access_token);
+      await AsyncStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(result.data));
+      
+      // Only persist refresh token if rememberMe is enabled
+      if (rememberMe && result.data.refresh_token) {
+        await AsyncStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, result.data.refresh_token);
+      } else {
+        // Clear any existing refresh token if not remembering
+        await AsyncStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
       }
       
       setAuthState({
@@ -212,17 +220,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     try {
-      await clearAuthData();
+      // Call backend logout endpoint to revoke refresh token
+      if (authState.token) {
+        await authService.logout(authState.token);
+      }
     } catch (e) {
-      console.error('Failed to clear auth data:', e);
+      console.error('Failed to logout on backend:', e);
+      // Continue with local cleanup even if backend call fails
     } finally {
+      // Always clear local storage
+      try {
+        await clearAuthData();
+      } catch (e) {
+        console.error('Failed to clear auth data:', e);
+      }
+      // Always clear auth state
       setAuthState({
         token: null,
         user: null,
         isAuthenticated: false,
       });
     }
-  }, []);
+  }, [authState.token]);
 
   const contextValue: AuthContextType = {
     user: authState.user,

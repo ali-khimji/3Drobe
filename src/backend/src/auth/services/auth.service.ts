@@ -4,8 +4,7 @@ import * as bcrypt from 'bcryptjs';
 import { JwtService } from '@nestjs/jwt';
 import { OAuth2Client } from 'google-auth-library';
 import * as crypto from 'crypto';
-import { sendVerificationEmail } from '../utils/email.util';
-import { sendPasswordResetEmail } from '../utils/email-reset.util';
+import { EmailService } from '../../config/email.service';
 
 @Injectable()
 export class AuthService {
@@ -15,6 +14,7 @@ export class AuthService {
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
+    private readonly emailService: EmailService,
   ) {}
 
   // -----------------------------------
@@ -38,7 +38,7 @@ export class AuthService {
       emailVerificationTokenExpires: new Date(Date.now() + 1000 * 60 * 60 * 24),
     });
 
-    await sendVerificationEmail(user.email, verificationToken);
+    await this.emailService.sendVerificationEmail(user.email, verificationToken);
 
     // Generate JWT token with refresh token for mobile app
     const tokens = await this.generateToken(user, true);
@@ -284,6 +284,13 @@ export class AuthService {
   }
 
   // -----------------------------------
+  // SEND TAILOR ACCOUNT EMAIL
+  // -----------------------------------
+  async sendTailorAccountEmail(email: string, password: string, adminName: string): Promise<boolean> {
+    return this.emailService.sendTailorAccountEmail(email, password, adminName);
+  }
+
+  // -----------------------------------
   // REQUEST PASSWORD RESET
   // -----------------------------------
   async requestPasswordReset(email: string) {
@@ -299,7 +306,7 @@ export class AuthService {
     user.passwordResetExpires = new Date(Date.now() + 1000 * 60 * 15);
     await user.save();
 
-    await sendPasswordResetEmail(email, resetToken);
+    await this.emailService.sendPasswordResetEmail(email, resetToken);
 
     return { message: 'Password reset email sent if the account exists.' };
   }
