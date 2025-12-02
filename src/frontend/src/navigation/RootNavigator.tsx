@@ -2,24 +2,30 @@ import React from 'react';
 import { createStackNavigator } from '@react-navigation/stack';
 import { ActivityIndicator, View } from 'react-native';
 
+import WelcomeScreen from '../screens/WelcomeScreen';
 import SignUpScreen from '../screens/SignUpScreen';
 import SignInScreen from '../screens/SignInScreen';
 import ChangePasswordScreen from '../screens/ChangePasswordScreen';
-import MainScreen from '../screens/MainScreen';
+import ResetPasswordScreen from '../screens/ResetPasswordScreen';
+import HomeScreen from '../screens/HomeScreen';
 import Scanner from '../screens/Scanner';
 import Preview3D from '../screens/Preview3D';
-
+import AccountSettingsScreen from '../screens/AccountSettingsScreen';
+import MeasurementsScreen from '../screens/MeasurementsScreen';
+import TryOnSuitsScreen from '../screens/TryOnSuitsScreen';
+import AdminDashboard from '../screens/admin/AdminDashboard';
+import UserManagementScreen from '../screens/admin/UserManagementScreen';
+import TailorManagementScreen from '../screens/admin/TailorManagementScreen';
+import TailorDashboard from '../screens/tailor/TailorDashboard';
+import OrderManagementScreen from '../screens/tailor/OrderManagementScreen';
+import CatalogManagementScreen from '../screens/tailor/CatalogManagementScreen';
+import SuitCustomizationScreen from '../screens/order/SuitCustomizationScreen';
+import OrderSummaryScreen from '../screens/order/OrderSummaryScreen';
+import OrderConfirmationScreen from '../screens/order/OrderConfirmationScreen';
+import OrderHistoryScreen from '../screens/order/OrderHistoryScreen';
 import { useAuth } from '../context/AuthContext';
-
-export type RootStackParamList = {
-  SignUp: undefined;
-  SignIn: undefined;
-  SignOut: undefined;
-  ChangePassword: undefined;
-  MainScreen: undefined;
-  Scanner: undefined;
-  Preview3D: { images: any[] };
-};
+export type { RootStackParamList } from './types';
+import { RootStackParamList } from './types';
 
 const Stack = createStackNavigator<RootStackParamList>();
 
@@ -27,10 +33,13 @@ export function AuthStack() {
   return (
     <Stack.Navigator
       screenOptions={{ headerShown: false }}
+      initialRouteName="Welcome"
     >
+      <Stack.Screen name="Welcome" component={WelcomeScreen} />
       <Stack.Screen name="SignUp" component={SignUpScreen} />
       <Stack.Screen name="SignIn" component={SignInScreen} />
       <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
+      <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
     </Stack.Navigator>
   );
 }
@@ -39,18 +48,32 @@ export function AppStack() {
   return (
     <Stack.Navigator
       screenOptions={{ headerShown: false }}
+      initialRouteName="Home"
     >
-      <Stack.Screen name="MainScreen" component={MainScreen} />
+      <Stack.Screen name="Home" component={HomeScreen} />
       <Stack.Screen name="Scanner" component={Scanner} />
       <Stack.Screen name="Preview3D" component={Preview3D} />
+      <Stack.Screen name="AccountSettings" component={AccountSettingsScreen} />
+      <Stack.Screen name="Measurements" component={MeasurementsScreen} />
+      <Stack.Screen name="TryOnSuits" component={TryOnSuitsScreen} />
+      <Stack.Screen name="AdminDashboard" component={AdminDashboard} />
+      <Stack.Screen name="UserManagement" component={UserManagementScreen} />
+      <Stack.Screen name="TailorManagement" component={TailorManagementScreen} />
+      <Stack.Screen name="TailorDashboard" component={TailorDashboard} />
+      <Stack.Screen name="OrderManagement" component={OrderManagementScreen} />
+      <Stack.Screen name="CatalogManagement" component={CatalogManagementScreen} />
+      <Stack.Screen name="SuitCustomization" component={SuitCustomizationScreen} />
+      <Stack.Screen name="OrderSummary" component={OrderSummaryScreen} />
+      <Stack.Screen name="OrderConfirmation" component={OrderConfirmationScreen} />
+      <Stack.Screen name="OrderHistory" component={OrderHistoryScreen} />
     </Stack.Navigator>
   );
 }
 
 export function RootNavigator() {
-  const { token, isLoading } = useAuth();
+  const { isAuthenticated, isInitializing } = useAuth();
 
-  if (isLoading) {
+  if (isInitializing) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0e1a2b' }}>
         <ActivityIndicator size="large" color="#4aa8ff" />
@@ -58,5 +81,5 @@ export function RootNavigator() {
     );
   }
 
-  return token ? <AppStack /> : <AuthStack />;
+  return isAuthenticated ? <AppStack /> : <AuthStack />;
 }
