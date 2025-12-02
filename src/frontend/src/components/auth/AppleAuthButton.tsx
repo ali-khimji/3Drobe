@@ -1,8 +1,8 @@
 import React from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View, TouchableOpacity, Text, Alert } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { useAuth } from '../../context/AuthContext';
-import { spacing } from '../../styles/theme';
+import { spacing, colors, typography, borderRadius } from '../../styles/theme';
 
 interface AppleAuthButtonProps {
   onError: (message: string) => void;
@@ -14,8 +14,22 @@ export default function AppleAuthButton({ onError, disabled }: AppleAuthButtonPr
 
   if (Platform.OS !== 'ios') return null;
 
+  const handlePress = () => {
+    Alert.alert('Coming Soon', 'Apple Sign In will be available in a future update.');
+  };
+
   return (
     <View style={styles.container}>
+      <TouchableOpacity
+        style={[styles.button, disabled && styles.disabled]}
+        onPress={handlePress}
+        disabled={disabled}
+        activeOpacity={0.8}
+      >
+        <Text style={styles.text}>Continue with Apple</Text>
+      </TouchableOpacity>
+
+      {/* APPLE SIGN IN - COMMENTED OUT UNTIL IMPLEMENTATION
       <AppleAuthentication.AppleAuthenticationButton
         buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
         buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE_OUTLINE}
@@ -50,6 +64,7 @@ export default function AppleAuthButton({ onError, disabled }: AppleAuthButtonPr
           }
         }}
       />
+      */}
     </View>
   );
 }
@@ -60,7 +75,27 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   button: {
-    width: '100%',
+    backgroundColor: '#ffffff',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     height: 44,
+    paddingHorizontal: spacing.lg,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  text: {
+    color: '#333333',
+    fontWeight: typography.semibold,
+    fontSize: typography.md,
+  },
+  disabled: {
+    opacity: 0.5,
   },
 });
