@@ -5,6 +5,9 @@ import databaseConfig from './config/database.config';
 import awsConfig from './config/aws.config';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
+import { MeasurementsModule } from './measurements/measurements.module';
+import { SuitsModule } from './suits/suits.module';
+import { OrdersModule } from './orders/orders.module';
 
 @Module({
   imports: [
@@ -23,6 +26,9 @@ import { UsersModule } from './users/users.module';
     }),
     UsersModule,
     AuthModule,
+    MeasurementsModule,
+    SuitsModule,
+    OrdersModule,
   ],
 })
 export class AppModule {}
