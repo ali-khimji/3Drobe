@@ -48,6 +48,23 @@ class CustomizationOptionsResponseDto {
   liningOptions: string[];
 }
 
+class TailorAddressDto {
+  @ApiPropertyOptional({ example: '123 Tailor Street' })
+  street?: string;
+
+  @ApiPropertyOptional({ example: 'London' })
+  city?: string;
+
+  @ApiPropertyOptional({ example: 'Greater London' })
+  state?: string;
+
+  @ApiPropertyOptional({ example: 'SW1A 1AA' })
+  postalCode?: string;
+
+  @ApiPropertyOptional({ example: 'United Kingdom' })
+  country?: string;
+}
+
 class TailorBasicInfo {
   @ApiProperty({ example: '692cfddc5f483f3df76c0ceb' })
   _id: string;
@@ -55,8 +72,17 @@ class TailorBasicInfo {
   @ApiProperty({ example: 'John Smith Tailors' })
   name: string;
 
+  @ApiPropertyOptional({ example: 'tailor@example.com' })
+  email?: string;
+
   @ApiPropertyOptional({ example: 'https://example.com/avatar.png' })
   avatarUrl?: string;
+
+  @ApiPropertyOptional({ example: '+1-555-123-4567' })
+  phone?: string;
+
+  @ApiPropertyOptional({ type: TailorAddressDto })
+  address?: TailorAddressDto;
 }
 
 export class SuitResponseDto {

@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UsersController } from './users.controller';
 import { UsersService } from '../services/users.service';
+import { EmailService } from '../../config/email.service';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { AdminGuard } from '../../auth/guards/admin.guard';
 import { UpdateUserDto } from '../dto/update-user.dto';
@@ -8,14 +9,10 @@ import { CreateTailorDto } from '../dto/create-tailor.dto';
 import { AdminUpdateUserDto } from '../dto/admin-update-user.dto';
 import { NotFoundException, BadRequestException } from '@nestjs/common';
 
-// Mock email utility
-jest.mock('../../auth/utils/email-tailor.util', () => ({
-  sendTailorAccountEmail: jest.fn().mockResolvedValue(undefined),
-}));
-
 describe('UsersController', () => {
   let controller: UsersController;
   let usersService: any;
+  let emailService: any;
 
   beforeEach(async () => {
     usersService = {
@@ -28,10 +25,17 @@ describe('UsersController', () => {
       delete: jest.fn(),
     };
 
+    emailService = {
+      sendTailorAccountEmail: jest.fn().mockResolvedValue(true),
+      sendVerificationEmail: jest.fn().mockResolvedValue(true),
+      sendPasswordResetEmail: jest.fn().mockResolvedValue(true),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       controllers: [UsersController],
       providers: [
         { provide: UsersService, useValue: usersService },
+        { provide: EmailService, useValue: emailService },
       ],
     })
       .overrideGuard(JwtAuthGuard)
