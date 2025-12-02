@@ -12,9 +12,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
-import { RootStackParamList } from '../navigation/RootNavigator';
-import { useAuth } from '../context/AuthContext';
-import { colors, spacing, typography, shadows } from '../styles/theme';
+import { RootStackParamList } from '../../navigation/types';
+import { useAuth } from '../../context/AuthContext';
+import { colors, spacing, typography, shadows } from '../../styles/theme';
 
 type AccountSettingsNavigationProp = StackNavigationProp<RootStackParamList, 'AccountSettings'>;
 
@@ -124,7 +124,7 @@ export default function AccountSettingsScreen() {
             icon="person-outline"
             title="Edit Profile"
             subtitle="Change your name and photo"
-            onPress={() => Alert.alert('Coming Soon', 'Profile editing will be available soon.')}
+            onPress={() => navigation.navigate('EditProfile')}
           />
           <View style={styles.divider} />
           <SettingsItem
@@ -179,18 +179,6 @@ export default function AccountSettingsScreen() {
             icon="information-circle-outline"
             title="Terms of Service"
             onPress={() => Alert.alert('Coming Soon', 'Terms of service will be available soon.')}
-          />
-        </View>
-
-        {/* Admin Section - Only visible for demo/admin users */}
-        <Text style={styles.sectionTitle}>Administration</Text>
-        <View style={styles.settingsSection}>
-          <SettingsItem
-            icon="shield-checkmark-outline"
-            title="Admin Dashboard"
-            subtitle="Manage users and system"
-            onPress={() => navigation.navigate('AdminDashboard')}
-            color={colors.primary}
           />
         </View>
 

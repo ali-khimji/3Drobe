@@ -1,8 +1,8 @@
 import React from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { useAuth } from '../context/AuthContext';
-import { spacing } from '../styles/theme';
+import { useAuth } from '../../context/AuthContext';
+import { spacing } from '../../styles/theme';
 
 interface AppleAuthButtonProps {
   onError: (message: string) => void;
@@ -17,9 +17,9 @@ export default function AppleAuthButton({ onError, disabled }: AppleAuthButtonPr
   return (
     <View style={styles.container}>
       <AppleAuthentication.AppleAuthenticationButton
-        buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+        buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
         buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE_OUTLINE}
-        cornerRadius={5}
+        cornerRadius={12}
         style={styles.button}
         onPress={async () => {
           if (disabled) return;
@@ -57,10 +57,10 @@ export default function AppleAuthButton({ onError, disabled }: AppleAuthButtonPr
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
   },
   button: {
     width: '100%',
-    height: 50,
+    height: 44,
   },
 });

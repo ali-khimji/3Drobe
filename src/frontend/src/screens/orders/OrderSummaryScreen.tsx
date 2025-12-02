@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,8 @@ import {
   TouchableOpacity,
   ScrollView,
   StatusBar,
+  ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,6 +16,7 @@ import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../../navigation/types';
 import { colors, spacing, typography, borderRadius } from '../../styles/theme';
+import { ordersService, CreateOrderData } from '../../services/ordersService';
 
 type OrderSummaryRouteProp = RouteProp<RootStackParamList, 'OrderSummary'>;
 type OrderSummaryNavigationProp = StackNavigationProp<RootStackParamList, 'OrderSummary'>;
@@ -21,13 +24,59 @@ type OrderSummaryNavigationProp = StackNavigationProp<RootStackParamList, 'Order
 export default function OrderSummaryScreen() {
   const navigation = useNavigation<OrderSummaryNavigationProp>();
   const route = useRoute<OrderSummaryRouteProp>();
-  const { fabric, color, style } = route.params;
+  const { suit, fabric, color, style } = route.params;
+  const [loading, setLoading] = useState(false);
 
-  const handlePlaceOrder = () => {
-    // Mock API call
-    setTimeout(() => {
-      navigation.navigate('OrderConfirmation');
-    }, 1000);
+  const tailoringFee = 150;
+  const fabricPrice = fabric.priceModifier || 0;
+  const subtotal = suit.basePrice + fabricPrice;
+  const total = subtotal + tailoringFee;
+
+  const handlePlaceOrder = async () => {
+    setLoading(true);
+    try {
+      const orderData: CreateOrderData = {
+        suitTemplateId: suit._id,
+        measurementId: 'temp-measurement-id', // TODO: Get from user's saved measurements
+        selectedFabric: {
+          fabricId: fabric.id,
+          name: fabric.name,
+          priceModifier: fabric.priceModifier,
+        },
+        selectedStyle: {
+          styleId: style.id,
+          name: style.name,
+          priceModifier: 0,
+        },
+        selectedColor: {
+          colorId: color.id,
+          name: color.name,
+          hexCode: color.hex,
+        },
+        customizations: {
+          specialInstructions: '',
+        },
+        deliveryAddress: {
+          // TODO: Get from user's saved address or input
+          street: '',
+          city: '',
+          state: '',
+          postalCode: '',
+          country: '',
+        },
+      };
+
+      const result = await ordersService.createOrder(orderData);
+      if (result.success && result.data) {
+        navigation.navigate('OrderConfirmation', { orderId: result.data._id });
+      } else {
+        Alert.alert('Error', result.error?.message || 'Failed to place order. Please try again.');
+      }
+    } catch (error: any) {
+      Alert.alert('Error', error.message || 'Failed to place order. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const SummaryItem = ({ label, value, subtext }: { label: string, value: string, subtext?: string }) => (
@@ -63,8 +112,16 @@ export default function OrderSummaryScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Custom Suit Details</Text>
-            <SummaryItem label="Fabric" value={fabric.name} subtext={`$${fabric.price}`} />
+            <Text style={styles.cardTitle}>{suit.name}</Text>
+            <Text style={styles.tailorInfo}>
+              by {suit.tailor?.name || 'Expert Tailor'}
+            </Text>
+            <View style={styles.divider} />
+            <SummaryItem 
+              label="Fabric" 
+              value={fabric.name} 
+              subtext={fabricPrice > 0 ? `+$${fabricPrice}` : 'Included'} 
+            />
             <SummaryItem label="Color" value={color.name} />
             <SummaryItem label="Fit Style" value={style.name} subtext={style.description} />
           </View>
@@ -80,24 +137,40 @@ export default function OrderSummaryScreen() {
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Payment Summary</Text>
             <View style={styles.row}>
-              <Text style={styles.rowLabel}>Subtotal</Text>
-              <Text style={styles.rowValue}>${fabric.price}</Text>
+              <Text style={styles.rowLabel}>Base Price</Text>
+              <Text style={styles.rowValue}>${suit.basePrice}</Text>
             </View>
+            {fabricPrice > 0 && (
+              <View style={styles.row}>
+                <Text style={styles.rowLabel}>Fabric Upgrade</Text>
+                <Text style={styles.rowValue}>+${fabricPrice}</Text>
+              </View>
+            )}
             <View style={styles.row}>
               <Text style={styles.rowLabel}>Tailoring Fee</Text>
-              <Text style={styles.rowValue}>$150</Text>
+              <Text style={styles.rowValue}>${tailoringFee}</Text>
             </View>
             <View style={[styles.row, styles.totalRow]}>
               <Text style={styles.totalLabel}>Total</Text>
-              <Text style={styles.totalValue}>${fabric.price + 150}</Text>
+              <Text style={styles.totalValue}>${total}</Text>
             </View>
           </View>
         </ScrollView>
 
         <View style={styles.footer}>
-          <TouchableOpacity style={styles.placeOrderButton} onPress={handlePlaceOrder}>
-            <Text style={styles.placeOrderText}>Place Order</Text>
-            <Ionicons name="checkmark-circle" size={20} color="#fff" />
+          <TouchableOpacity 
+            style={[styles.placeOrderButton, loading && styles.buttonDisabled]} 
+            onPress={handlePlaceOrder}
+            disabled={loading}
+          >
+            {loading ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <>
+                <Text style={styles.placeOrderText}>Place Order</Text>
+                <Ionicons name="checkmark-circle" size={20} color="#fff" />
+              </>
+            )}
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -152,7 +225,17 @@ const styles = StyleSheet.create({
     fontSize: typography.md,
     fontWeight: typography.bold,
     color: colors.text,
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  tailorInfo: {
+    fontSize: typography.sm,
+    color: colors.textSecondary,
+    marginBottom: spacing.sm,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.borderLight,
+    marginVertical: spacing.md,
   },
   summaryItem: {
     marginBottom: spacing.md,
@@ -237,6 +320,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     borderRadius: borderRadius.xl,
     gap: spacing.sm,
+  },
+  buttonDisabled: {
+    opacity: 0.7,
   },
   placeOrderText: {
     color: '#fff',

@@ -10,15 +10,15 @@ import {
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
-import { RootStackParamList } from '../navigation/RootNavigator';
+import { RootStackParamList } from '../../navigation/RootNavigator';
 import Checkbox from 'expo-checkbox';
-import FormInput from '../components/FormInput';
-import GlowButton from '../components/GlowButton';
-import GoogleAuthButton from '../components/GoogleAuthButton';
-import AppleAuthButton from '../components/AppleAuthButton';
-import Alert from '../components/Alert';
-import { useAuth } from '../context/AuthContext';
-import { colors, spacing, typography } from '../styles/theme';
+import FormInput from '../../components/ui/FormInput';
+import GlowButton from '../../components/ui/GlowButton';
+import GoogleAuthButton from '../../components/auth/GoogleAuthButton';
+import AppleAuthButton from '../../components/auth/AppleAuthButton';
+import Alert from '../../components/ui/Alert';
+import { useAuth } from '../../context/AuthContext';
+import { colors, spacing, typography } from '../../styles/theme';
 
 type SignInScreenNavigationProp = StackNavigationProp<RootStackParamList, 'SignIn'>;
 
@@ -34,7 +34,7 @@ export default function SignInScreen() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true); // Default to true for better UX
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -90,8 +90,8 @@ export default function SignInScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={true}
       >
-        {/* Back button to navigate to SignUp */}
-        <TouchableOpacity onPress={() => navigation.navigate('SignUp' as never)}>
+        {/* Back button to go back to previous screen */}
+        <TouchableOpacity onPress={() => navigation.goBack()}>
           <Text style={styles.backButton}>← Back</Text>
         </TouchableOpacity>
 

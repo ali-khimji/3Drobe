@@ -12,8 +12,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
-import { RootStackParamList } from '../navigation/types';
-import { colors, spacing, typography, borderRadius } from '../styles/theme';
+import { RootStackParamList } from '../../navigation/types';
+import { colors, spacing, typography, borderRadius } from '../../styles/theme';
 
 type MeasurementsScreenNavigationProp = StackNavigationProp<RootStackParamList, 'Measurements'>;
 

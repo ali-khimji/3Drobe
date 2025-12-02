@@ -12,19 +12,19 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
-import { RootStackParamList } from '../navigation/RootNavigator';
-import SuitAnimation from '../components/SuitAnimation';
-import GlowButton from '../components/GlowButton';
-import GoogleAuthButton from '../components/GoogleAuthButton';
-import Alert from '../components/Alert';
-import { colors, spacing, typography } from '../styles/theme';
+import { RootStackParamList } from '../../navigation/types';
+import SuitAnimation from '../../components/animations/SuitAnimation';
+import GlowButton from '../../components/ui/GlowButton';
+import GoogleAuthButton from '../../components/auth/GoogleAuthButton';
+import AppleAuthButton from '../../components/auth/AppleAuthButton';
+import Alert from '../../components/ui/Alert';
+import { colors, spacing, typography } from '../../styles/theme';
 
 type WelcomeScreenNavigationProp = StackNavigationProp<RootStackParamList, 'Welcome'>;
 
 export default function WelcomeScreen() {
   const navigation = useNavigation<WelcomeScreenNavigationProp>();
   const [error, setError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Clear error when screen loses focus
   useFocusEffect(
@@ -56,7 +56,11 @@ export default function WelcomeScreen() {
           {/* Google Sign In */}
           <GoogleAuthButton 
             onError={setError}
-            disabled={isSubmitting}
+          />
+
+          {/* Apple Sign In (iOS only) */}
+          <AppleAuthButton
+            onError={setError}
           />
 
           {/* Sign Up with Email */}
@@ -64,7 +68,6 @@ export default function WelcomeScreen() {
             label="Sign Up with Email"
             onPress={() => navigation.navigate('SignUp')}
             variant="outline"
-            disabled={isSubmitting}
           />
 
           <View style={styles.divider}>
@@ -75,7 +78,6 @@ export default function WelcomeScreen() {
 
           <TouchableOpacity 
             onPress={() => navigation.navigate('SignIn')}
-            disabled={isSubmitting}
           >
             <Text style={styles.link}>Already have an account? Sign In</Text>
           </TouchableOpacity>
@@ -102,6 +104,7 @@ const styles = StyleSheet.create({
     fontSize: typography.xxl,
     fontWeight: typography.bold,
     textAlign: 'center',
+    marginTop: spacing.lg,
     marginBottom: spacing.xl,
   },
   link: {

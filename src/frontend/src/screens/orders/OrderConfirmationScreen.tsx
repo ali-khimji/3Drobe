@@ -9,15 +9,18 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../../navigation/types';
 import { colors, spacing, typography, borderRadius } from '../../styles/theme';
 
 type OrderConfirmationNavigationProp = StackNavigationProp<RootStackParamList, 'OrderConfirmation'>;
+type OrderConfirmationRouteProp = RouteProp<RootStackParamList, 'OrderConfirmation'>;
 
 export default function OrderConfirmationScreen() {
   const navigation = useNavigation<OrderConfirmationNavigationProp>();
+  const route = useRoute<OrderConfirmationRouteProp>();
+  const { orderId } = route.params;
 
   const handleGoHome = () => {
     navigation.reset({
@@ -48,6 +51,11 @@ export default function OrderConfirmationScreen() {
           <Text style={styles.subtitle}>
             Your custom suit order has been successfully placed. We'll notify you when a tailor accepts your order.
           </Text>
+          
+          <View style={styles.orderIdContainer}>
+            <Text style={styles.orderIdLabel}>Order ID</Text>
+            <Text style={styles.orderId}>#{orderId?.slice(-8) || orderId}</Text>
+          </View>
 
           <View style={styles.buttonContainer}>
             <TouchableOpacity style={styles.primaryButton} onPress={handleViewOrders}>
@@ -106,8 +114,26 @@ const styles = StyleSheet.create({
     fontSize: typography.md,
     color: colors.textSecondary,
     textAlign: 'center',
-    marginBottom: spacing.xxl,
+    marginBottom: spacing.lg,
     lineHeight: 24,
+  },
+  orderIdContainer: {
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderRadius: borderRadius.md,
+    marginBottom: spacing.xxl,
+    alignItems: 'center',
+  },
+  orderIdLabel: {
+    fontSize: typography.xs,
+    color: colors.textMuted,
+    marginBottom: 4,
+  },
+  orderId: {
+    fontSize: typography.lg,
+    fontWeight: typography.bold,
+    color: colors.primary,
   },
   buttonContainer: {
     width: '100%',

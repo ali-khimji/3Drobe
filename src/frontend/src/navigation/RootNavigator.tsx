@@ -1,29 +1,30 @@
 import React from 'react';
 import { createStackNavigator } from '@react-navigation/stack';
 import { ActivityIndicator, View } from 'react-native';
-
-import WelcomeScreen from '../screens/WelcomeScreen';
-import SignUpScreen from '../screens/SignUpScreen';
-import SignInScreen from '../screens/SignInScreen';
-import ChangePasswordScreen from '../screens/ChangePasswordScreen';
-import ResetPasswordScreen from '../screens/ResetPasswordScreen';
+import WelcomeScreen from '../screens/auth/WelcomeScreen';
+import SignUpScreen from '../screens/auth/SignUpScreen';
+import SignInScreen from '../screens/auth/SignInScreen';
+import ChangePasswordScreen from '../screens/profile/ChangePasswordScreen';
+import ResetPasswordScreen from '../screens/auth/ResetPasswordScreen';
 import HomeScreen from '../screens/HomeScreen';
-import Scanner from '../screens/Scanner';
-import Preview3D from '../screens/Preview3D';
-import AccountSettingsScreen from '../screens/AccountSettingsScreen';
-import MeasurementsScreen from '../screens/MeasurementsScreen';
-import TryOnSuitsScreen from '../screens/TryOnSuitsScreen';
+import ScannerScreen from '../screens/scanning/ScannerScreen';
+import Preview3DScreen from '../screens/scanning/Preview3DScreen';
+import AccountSettingsScreen from '../screens/profile/AccountSettingsScreen';
+import MeasurementsScreen from '../screens/scanning/MeasurementsScreen';
+import SuitCatalogScreen from '../screens/suits/SuitCatalogScreen';
 import AdminDashboard from '../screens/admin/AdminDashboard';
 import UserManagementScreen from '../screens/admin/UserManagementScreen';
 import TailorManagementScreen from '../screens/admin/TailorManagementScreen';
 import TailorDashboard from '../screens/tailor/TailorDashboard';
 import OrderManagementScreen from '../screens/tailor/OrderManagementScreen';
 import CatalogManagementScreen from '../screens/tailor/CatalogManagementScreen';
-import SuitCustomizationScreen from '../screens/order/SuitCustomizationScreen';
-import OrderSummaryScreen from '../screens/order/OrderSummaryScreen';
-import OrderConfirmationScreen from '../screens/order/OrderConfirmationScreen';
-import OrderHistoryScreen from '../screens/order/OrderHistoryScreen';
+import SuitCustomizationScreen from '../screens/suits/SuitCustomizationScreen';
+import OrderSummaryScreen from '../screens/orders/OrderSummaryScreen';
+import OrderConfirmationScreen from '../screens/orders/OrderConfirmationScreen';
+import OrderHistoryScreen from '../screens/orders/OrderHistoryScreen';
+import EditProfileScreen from '../screens/profile/EditProfileScreen';
 import { useAuth } from '../context/AuthContext';
+import { UserRole } from '../services/authService';
 export type { RootStackParamList } from './types';
 import { RootStackParamList } from './types';
 
@@ -44,18 +45,39 @@ export function AuthStack() {
   );
 }
 
-export function AppStack() {
+// Helper to get initial route based on user role
+function getInitialRouteForRole(role: UserRole | undefined): keyof RootStackParamList {
+  switch (role) {
+    case 'admin':
+      return 'AdminDashboard';
+    case 'tailor':
+      return 'TailorDashboard';
+    case 'customer':
+    default:
+      return 'Home';
+  }
+}
+
+interface AppStackProps {
+  userRole?: UserRole;
+}
+
+export function AppStack({ userRole }: AppStackProps) {
+  const initialRoute = getInitialRouteForRole(userRole);
+  
   return (
     <Stack.Navigator
       screenOptions={{ headerShown: false }}
-      initialRouteName="Home"
+      initialRouteName={initialRoute}
     >
       <Stack.Screen name="Home" component={HomeScreen} />
-      <Stack.Screen name="Scanner" component={Scanner} />
-      <Stack.Screen name="Preview3D" component={Preview3D} />
+      <Stack.Screen name="Scanner" component={ScannerScreen} />
+      <Stack.Screen name="Preview3D" component={Preview3DScreen} />
       <Stack.Screen name="AccountSettings" component={AccountSettingsScreen} />
+      <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+      <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
       <Stack.Screen name="Measurements" component={MeasurementsScreen} />
-      <Stack.Screen name="TryOnSuits" component={TryOnSuitsScreen} />
+      <Stack.Screen name="SuitCatalog" component={SuitCatalogScreen} />
       <Stack.Screen name="AdminDashboard" component={AdminDashboard} />
       <Stack.Screen name="UserManagement" component={UserManagementScreen} />
       <Stack.Screen name="TailorManagement" component={TailorManagementScreen} />
@@ -71,7 +93,7 @@ export function AppStack() {
 }
 
 export function RootNavigator() {
-  const { isAuthenticated, isInitializing } = useAuth();
+  const { isAuthenticated, isInitializing, user } = useAuth();
 
   if (isInitializing) {
     return (
@@ -81,5 +103,5 @@ export function RootNavigator() {
     );
   }
 
-  return isAuthenticated ? <AppStack /> : <AuthStack />;
+  return isAuthenticated ? <AppStack userRole={user?.role} /> : <AuthStack />;
 }

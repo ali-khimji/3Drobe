@@ -7,58 +7,78 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  Alert as RNAlert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import FormInput from '../components/FormInput';
-import GlowButton from '../components/GlowButton';
-import Alert from '../components/Alert';
-import { colors, spacing, typography } from '../styles/theme';
-import { authService } from '../services/authService';
+import FormInput from '../../components/ui/FormInput';
+import GlowButton from '../../components/ui/GlowButton';
+import Alert from '../../components/ui/Alert';
+import { colors, spacing, typography } from '../../styles/theme';
+import { authService } from '../../services/authService';
+import { RootStackParamList } from '../../navigation/types';
 
-// Email validation regex
-const isValidEmail = (email: string): boolean => {
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  return emailRegex.test(email);
-};
+type ResetPasswordScreenRouteProp = RouteProp<RootStackParamList, 'ResetPassword'>;
 
-export default function ChangePasswordScreen() {
+export default function ResetPasswordScreen() {
   const navigation = useNavigation();
+  const route = useRoute<ResetPasswordScreenRouteProp>();
+  
+  const token = route.params?.token || '';
 
-  const [email, setEmail] = useState('');
-  const [message, setMessage] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleReset = async () => {
-    setError(null);
-    setMessage(null);
+  // Validation states
+  const passwordsMatch = newPassword === confirmPassword && newPassword.length > 0;
+  const passwordMismatch = confirmPassword.length > 0 && !passwordsMatch;
 
-    if (!email) {
-      setError('Please enter your email');
+  const handleResetPassword = async () => {
+    setError(null);
+
+    if (!newPassword || !confirmPassword) {
+      setError('Please fill in all fields');
       return;
     }
 
-    if (!isValidEmail(email)) {
-      setError('Please enter a valid email address');
+    if (newPassword.length < 6) {
+      setError('Password must be at least 6 characters');
+      return;
+    }
+
+    if (!passwordsMatch) {
+      setError('Passwords do not match');
+      return;
+    }
+
+    if (!token) {
+      setError('Invalid reset token. Please request a new password reset link.');
       return;
     }
 
     setIsSubmitting(true);
     
-    const result = await authService.requestPasswordReset(email);
+    const result = await authService.resetPassword(token, newPassword);
     
     setIsSubmitting(false);
     
     if (!result.success) {
-      setError(result.error?.message || 'Failed to send reset link');
+      setError(result.error?.message || 'Failed to reset password');
     } else {
-      setMessage(result.data?.message || 'Password reset link sent to your email!');
-      setTimeout(() => {
-        navigation.navigate('SignIn' as never);
-      }, 3000);
+      RNAlert.alert(
+        'Password Reset Successful',
+        'Your password has been reset. You can now sign in with your new password.',
+        [
+          {
+            text: 'OK',
+            onPress: () => navigation.navigate('SignIn' as never),
+          },
+        ]
+      );
     }
   };
 
@@ -67,7 +87,6 @@ export default function ChangePasswordScreen() {
     React.useCallback(() => {
       return () => {
         setError(null);
-        setMessage(null);
       };
     }, [])
   );
@@ -86,7 +105,7 @@ export default function ChangePasswordScreen() {
           <View style={styles.header}>
             <TouchableOpacity
               style={styles.backButton}
-              onPress={() => navigation.goBack()}
+              onPress={() => navigation.navigate('SignIn' as never)}
             >
               <Ionicons name="arrow-back" size={24} color={colors.primary} />
             </TouchableOpacity>
@@ -100,31 +119,42 @@ export default function ChangePasswordScreen() {
             showsVerticalScrollIndicator={false}
           >
             <View style={styles.iconContainer}>
-              <Ionicons name="lock-closed-outline" size={48} color={colors.primary} />
+              <Ionicons name="key-outline" size={48} color={colors.primary} />
             </View>
 
             <Text style={styles.description}>
-              Enter your email address and we'll send you a link to reset your password.
+              Enter your new password below.
             </Text>
 
             {error && <Alert type="error" message={error} />}
-            {message && <Alert type="success" message={message} />}
 
             <FormInput
-              label="Email Address"
-              placeholder="you@example.com"
-              value={email}
+              label="New Password"
+              placeholder="••••••••"
+              value={newPassword}
               onChangeText={(text) => {
-                setEmail(text);
+                setNewPassword(text);
                 if (error) setError(null);
               }}
-              keyboardType="email-address"
-              autoCapitalize="none"
+              secureTextEntry
+            />
+
+            <FormInput
+              label="Confirm New Password"
+              placeholder="••••••••"
+              value={confirmPassword}
+              onChangeText={(text) => {
+                setConfirmPassword(text);
+                if (error) setError(null);
+              }}
+              secureTextEntry
+              error={passwordMismatch ? 'Passwords do not match' : undefined}
+              isValid={passwordsMatch}
             />
 
             <GlowButton
-              label={isSubmitting ? 'Sending...' : 'Send Reset Link'}
-              onPress={handleReset}
+              label={isSubmitting ? 'Resetting...' : 'Reset Password'}
+              onPress={handleResetPassword}
               loading={isSubmitting}
               disabled={isSubmitting}
             />
