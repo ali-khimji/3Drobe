@@ -16,19 +16,20 @@ export class User {
 
   @Prop({ 
   type: String, 
-  enum: ['admin', 'normal', 'tailor'], 
-  default: 'normal' 
+  enum: ['admin', 'customer', 'tailor'], 
+  default: 'customer' 
   })
-  role: 'admin' | 'normal' | 'tailor';
-
+  role: 'admin' | 'customer' | 'tailor';
 
   @Prop()
   googleId: string;
 
   @Prop()
+  appleId: string;
+
+  @Prop()
   avatarUrl: string;
 
-  /** NEW FIELDS **/
   @Prop({ default: false })
   isEmailVerified: boolean;
 
@@ -44,7 +45,37 @@ export class User {
   @Prop({ type: Date, default: null })
   passwordResetExpires: Date | null;
 
+  // Refresh token for "Remember Me" functionality
+  @Prop({ type: String, default: null })
+  refreshToken: string | null;
 
+  @Prop({ type: Date, default: null })
+  refreshTokenExpires: Date | null;
+
+  // User profile data (optional, not required for registration)
+  // Note: Measurements are stored in a separate Measurement collection
+  @Prop({ type: Object, default: {} })
+  profile: {
+    phone?: string;
+    address?: {
+      street?: string;
+      city?: string;
+      state?: string;
+      postalCode?: string;
+      country?: string;
+    };
+    stylePreferences?: {
+      preferredColors?: string[];
+      preferredStyles?: string[];
+      formalVsCasual?: 'formal' | 'casual' | 'mixed';
+    };
+  };
+
+  @Prop({ type: Date, default: Date.now })
+  lastLogin: Date;
+
+  @Prop({ type: String, enum: ['active', 'suspended', 'deleted'], default: 'active' })
+  accountStatus: string;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);
