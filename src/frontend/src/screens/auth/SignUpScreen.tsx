@@ -64,7 +64,7 @@ const PasswordRequirements = ({ password }: { password: string }) => {
 
 export default function SignUpScreen() {
   const navigation = useNavigation<SignUpScreenNavigationProp>();
-  const { signUp } = useAuth();
+  const { signUp, signIn } = useAuth();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -111,11 +111,14 @@ export default function SignUpScreen() {
     // Call signUp - it now returns { success, error, requiresVerification }
     const result = await signUp(name, email, password);
     
-    setIsSubmitting(false);
-    
     if (!result.success) {
+      setIsSubmitting(false);
       setError(result.error || 'Registration failed. Please try again.');
-    } else if (result.requiresVerification) {
+      return;
+    }
+
+    if (result.requiresVerification) {
+      setIsSubmitting(false);
       // Show success message and redirect to sign in
       RNAlert.alert(
         'Registration Successful!',
@@ -127,7 +130,28 @@ export default function SignUpScreen() {
           },
         ]
       );
+      return;
     }
+
+    // If registration succeeded without requiring verification, sign in automatically
+    const signInResult = await signIn(email, password, true);
+    
+    setIsSubmitting(false);
+    
+    if (!signInResult.success) {
+      // Registration succeeded but auto sign-in failed, redirect to sign in page
+      RNAlert.alert(
+        'Registration Successful!',
+        'Please sign in with your new account.',
+        [
+          {
+            text: 'OK',
+            onPress: () => navigation.navigate('SignIn'),
+          },
+        ]
+      );
+    }
+    // If sign-in succeeded, AuthContext will automatically navigate to HomeScreen
   };
 
   // Clear error when user starts typing
