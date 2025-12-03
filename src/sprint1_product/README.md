@@ -191,8 +191,12 @@ docker-compose up --build
 ### Order Placement Not Working
 - The "Place Order" button is currently non-functional
 - This is a known issue with the backend order creation endpoint
-- All other features (browsing, customization, catalog management, user management) work correctly
-- You can still test: suit browsing, customization workflow, tailor catalog management, admin functions
+- All other features work correctly including:
+  - ✅ Suit browsing and customization
+  - ✅ Tailor catalog management
+  - ✅ Admin user management
+  - ✅ Account deletion (fully functional)
+  - ✅ Profile management
 ## Architecture
 
 - **Frontend:** React Native with Expo (web build)
