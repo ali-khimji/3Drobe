@@ -104,10 +104,10 @@ const SuitCatalogScreen: React.FC = () => {
         const activeSuits = result.data.suits.filter((suit: Suit) => suit.isActive);
         setSuits(activeSuits);
       } else {
-        Alert.alert('Error', result.error?.message || 'Failed to load suits');
+        showAlert('Error', result.error?.message || 'Failed to load suits');
       }
     } catch (error: any) {
-      Alert.alert('Error', error.message || 'Failed to load suits');
+      showAlert('Error', error.message || 'Failed to load suits');
     } finally {
       setLoading(false);
       setRefreshing(false);

@@ -57,7 +57,7 @@ export default function Preview3D() {
           <TouchableOpacity
             style={styles.doneButton}
             onPress={() =>
-              Alert.alert("3D Model Viewer", "Not implemented yet.")
+              showAlert("3D Model Viewer", "Not implemented yet.")
             }
           >
             <Text style={styles.doneText}>Continue</Text>

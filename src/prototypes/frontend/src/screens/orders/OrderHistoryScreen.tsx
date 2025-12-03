@@ -29,10 +29,10 @@ export default function OrderHistoryScreen() {
       if (result.success && result.data) {
         setOrders(result.data);
       } else {
-        Alert.alert('Error', result.error?.message || 'Failed to load orders');
+        showAlert('Error', result.error?.message || 'Failed to load orders');
       }
     } catch (error: any) {
-      Alert.alert('Error', error.message || 'Failed to load orders');
+      showAlert('Error', error.message || 'Failed to load orders');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -51,7 +51,7 @@ export default function OrderHistoryScreen() {
   };
 
   const handleCancelOrder = (orderId: string) => {
-    Alert.alert(
+    showAlert(
       'Cancel Order',
       'Are you sure you want to cancel this order?',
       [
@@ -63,13 +63,13 @@ export default function OrderHistoryScreen() {
             try {
               const result = await ordersService.cancelOrder(orderId, 'Cancelled by customer');
               if (result.success) {
-                Alert.alert('Success', 'Order has been cancelled');
+                showAlert('Success', 'Order has been cancelled');
                 fetchOrders();
               } else {
-                Alert.alert('Error', result.error?.message || 'Failed to cancel order');
+                showAlert('Error', result.error?.message || 'Failed to cancel order');
               }
             } catch (error: any) {
-              Alert.alert('Error', error.message || 'Failed to cancel order');
+              showAlert('Error', error.message || 'Failed to cancel order');
             }
           },
         },

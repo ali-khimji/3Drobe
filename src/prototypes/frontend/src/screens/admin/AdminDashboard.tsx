@@ -132,14 +132,14 @@ export default function AdminDashboard() {
               icon="analytics-outline"
               title="System Analytics"
               subtitle="View detailed system reports"
-              onPress={() => Alert.alert('Coming Soon', 'System analytics and reporting will be available in a future update.')}
+              onPress={() => showAlert('Coming Soon', 'System analytics and reporting will be available in a future update.')}
               color="#9b59b6"
             />
             <MenuCard
               icon="settings-outline"
               title="System Settings"
               subtitle="Configure global application settings"
-              onPress={() => Alert.alert('Coming Soon', 'System settings will be available in a future update.')}
+              onPress={() => showAlert('Coming Soon', 'System settings will be available in a future update.')}
               color="#e74c3c"
             />
           </View>

@@ -85,10 +85,10 @@ export default function CatalogManagementScreen() {
       if (result.success && result.data) {
         setSuits(result.data);
       } else {
-        Alert.alert('Error', result.error?.message || 'Failed to load catalog');
+        showAlert('Error', result.error?.message || 'Failed to load catalog');
       }
     } catch (error) {
-      Alert.alert('Error', 'Failed to load catalog');
+      showAlert('Error', 'Failed to load catalog');
     }
   }, []);
 
@@ -149,7 +149,7 @@ export default function CatalogManagementScreen() {
   // Fabric management
   const handleAddFabric = () => {
     if (!newFabricName.trim()) {
-      Alert.alert('Error', 'Please enter a fabric name');
+      showAlert('Error', 'Please enter a fabric name');
       return;
     }
     const priceModifier = parseFloat(newFabricPrice) || 0;
@@ -165,7 +165,7 @@ export default function CatalogManagementScreen() {
 
   const handleRemoveFabric = (fabricId: string) => {
     if (formFabrics.length <= 1) {
-      Alert.alert('Error', 'At least one fabric is required');
+      showAlert('Error', 'At least one fabric is required');
       return;
     }
     setFormFabrics(formFabrics.filter(f => f.fabricId !== fabricId));
@@ -174,7 +174,7 @@ export default function CatalogManagementScreen() {
   // Style management
   const handleAddStyle = () => {
     if (!newStyleName.trim()) {
-      Alert.alert('Error', 'Please enter a style name');
+      showAlert('Error', 'Please enter a style name');
       return;
     }
     const priceModifier = parseFloat(newStylePrice) || 0;
@@ -190,7 +190,7 @@ export default function CatalogManagementScreen() {
 
   const handleRemoveStyle = (styleId: string) => {
     if (formStyles.length <= 1) {
-      Alert.alert('Error', 'At least one style is required');
+      showAlert('Error', 'At least one style is required');
       return;
     }
     setFormStyles(formStyles.filter(s => s.styleId !== styleId));
@@ -199,11 +199,11 @@ export default function CatalogManagementScreen() {
   // Color management
   const handleAddColor = () => {
     if (!newColor.trim()) {
-      Alert.alert('Error', 'Please enter a color name');
+      showAlert('Error', 'Please enter a color name');
       return;
     }
     if (formColors.includes(newColor.trim())) {
-      Alert.alert('Error', 'This color already exists');
+      showAlert('Error', 'This color already exists');
       return;
     }
     setFormColors([...formColors, newColor.trim()]);
@@ -212,7 +212,7 @@ export default function CatalogManagementScreen() {
 
   const handleRemoveColor = (color: string) => {
     if (formColors.length <= 1) {
-      Alert.alert('Error', 'At least one color is required');
+      showAlert('Error', 'At least one color is required');
       return;
     }
     setFormColors(formColors.filter(c => c !== color));
@@ -221,7 +221,7 @@ export default function CatalogManagementScreen() {
   const handleToggleDefaultColor = (color: string) => {
     if (formColors.includes(color)) {
       if (formColors.length <= 1) {
-        Alert.alert('Error', 'At least one color is required');
+        showAlert('Error', 'At least one color is required');
         return;
       }
       setFormColors(formColors.filter(c => c !== color));
@@ -233,11 +233,11 @@ export default function CatalogManagementScreen() {
   // Tag management
   const handleAddTag = () => {
     if (!newTag.trim()) {
-      Alert.alert('Error', 'Please enter a tag');
+      showAlert('Error', 'Please enter a tag');
       return;
     }
     if (formTags.includes(newTag.trim().toLowerCase())) {
-      Alert.alert('Error', 'This tag already exists');
+      showAlert('Error', 'This tag already exists');
       return;
     }
     setFormTags([...formTags, newTag.trim().toLowerCase()]);
@@ -250,28 +250,28 @@ export default function CatalogManagementScreen() {
 
   const handleSaveSuit = async () => {
     if (!formName.trim() || !formDescription.trim() || !formBasePrice) {
-      Alert.alert('Error', 'Please fill in all required fields');
+      showAlert('Error', 'Please fill in all required fields');
       return;
     }
 
     const price = parseFloat(formBasePrice);
     if (isNaN(price) || price <= 0) {
-      Alert.alert('Error', 'Please enter a valid price');
+      showAlert('Error', 'Please enter a valid price');
       return;
     }
 
     if (formFabrics.length === 0) {
-      Alert.alert('Error', 'Please add at least one fabric');
+      showAlert('Error', 'Please add at least one fabric');
       return;
     }
 
     if (formStyles.length === 0) {
-      Alert.alert('Error', 'Please add at least one style');
+      showAlert('Error', 'Please add at least one style');
       return;
     }
 
     if (formColors.length === 0) {
-      Alert.alert('Error', 'Please select at least one color');
+      showAlert('Error', 'Please select at least one color');
       return;
     }
 
@@ -297,9 +297,9 @@ export default function CatalogManagementScreen() {
           setSuits(suits.map(s => s._id === editingSuit._id ? result.data! : s));
           setIsModalVisible(false);
           resetForm();
-          Alert.alert('Success', 'Suit updated successfully');
+          showAlert('Success', 'Suit updated successfully');
         } else {
-          Alert.alert('Error', result.error?.message || 'Failed to update suit');
+          showAlert('Error', result.error?.message || 'Failed to update suit');
         }
       } else {
         // Create new suit
@@ -309,13 +309,13 @@ export default function CatalogManagementScreen() {
           setSuits([result.data, ...suits]);
           setIsModalVisible(false);
           resetForm();
-          Alert.alert('Success', 'Suit created successfully');
+          showAlert('Success', 'Suit created successfully');
         } else {
-          Alert.alert('Error', result.error?.message || 'Failed to create suit');
+          showAlert('Error', result.error?.message || 'Failed to create suit');
         }
       }
     } catch (error) {
-      Alert.alert('Error', 'An unexpected error occurred');
+      showAlert('Error', 'An unexpected error occurred');
     } finally {
       setIsSubmitting(false);
     }
@@ -327,15 +327,15 @@ export default function CatalogManagementScreen() {
       if (result.success && result.data) {
         setSuits(suits.map(s => s._id === suit._id ? result.data! : s));
       } else {
-        Alert.alert('Error', result.error?.message || 'Failed to toggle suit status');
+        showAlert('Error', result.error?.message || 'Failed to toggle suit status');
       }
     } catch (error) {
-      Alert.alert('Error', 'Failed to toggle suit status');
+      showAlert('Error', 'Failed to toggle suit status');
     }
   };
 
   const handleDeleteSuit = (suit: Suit) => {
-    Alert.alert(
+    showAlert(
       'Delete Suit',
       `Are you sure you want to delete "${suit.name}"? This action cannot be undone.`,
       [
@@ -348,12 +348,12 @@ export default function CatalogManagementScreen() {
               const result = await suitsService.deleteSuit(suit._id);
               if (result.success) {
                 setSuits(suits.filter(s => s._id !== suit._id));
-                Alert.alert('Success', 'Suit deleted successfully');
+                showAlert('Success', 'Suit deleted successfully');
               } else {
-                Alert.alert('Error', result.error?.message || 'Failed to delete suit');
+                showAlert('Error', result.error?.message || 'Failed to delete suit');
               }
             } catch (error) {
-              Alert.alert('Error', 'Failed to delete suit');
+              showAlert('Error', 'Failed to delete suit');
             }
           },
         },

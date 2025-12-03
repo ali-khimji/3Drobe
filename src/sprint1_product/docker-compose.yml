@@ -10,12 +10,8 @@ services:
       - "3000:3000"
     environment:
       - NODE_ENV=development
-      - MONGO_URI=mongodb://mongo:27017/3drobe
     env_file:
       - ../prototypes/backend/.env
-    depends_on:
-      mongo:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:3000 || exit 1"]
       interval: 20s
@@ -35,21 +31,3 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
-
-  mongo:
-    image: mongo:6.0
-    container_name: 3drobe-mongo
-    ports:
-      - "27017:27017"
-    volumes:
-      - mongo-data:/data/db
-    healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 20s
-    restart: unless-stopped
-
-volumes:
-  mongo-data:

@@ -48,7 +48,7 @@ export default function Scanner() {
 
   const handleBackPress = () => {
     if (isScanning) {
-      Alert.alert(
+      showAlert(
         "Stop Scanning?",
         "The scan is in progress. Are you sure you want to stop and go back? Your progress will be lost.",
         [
@@ -67,7 +67,7 @@ export default function Scanner() {
         ]
       );
     } else if (countdown !== null && countdown > 0) {
-      Alert.alert(
+      showAlert(
         "Cancel Scan?",
         "Are you sure you want to cancel the scan?",
         [

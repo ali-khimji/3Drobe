@@ -50,6 +50,8 @@ docker-compose up --build
 
 **First build takes 5-10 minutes** (installs dependencies). Subsequent starts are faster.
 
+**Wait 15-20 seconds** after the build completes for the backend to connect to MongoDB Atlas and seed the database with test accounts.
+
 ### 3. Access the Application
 
 Once all services are running:
@@ -58,7 +60,11 @@ Once all services are running:
 - 🔌 **Backend API:** http://localhost:3000
 - 📚 **API Documentation:** http://localhost:3000/swagger
 
-**Note:** The frontend is fully integrated with the backend. You can test all features (login, create & browse suits, etc.) directly from the web application.
+**Note:** The application uses **MongoDB Atlas** (cloud database) with pre-seeded test accounts. The frontend is optimized for mobile apps but works on web browsers for easy testing. All features (login, browse suits, place orders, etc.) are fully functional on web.
+
+**Recommended Browsers:** Chrome, Firefox, Safari, or Edge (latest versions)
+
+**Web Browser Tip:** Some pages may require you to **zoom out** (Cmd/Ctrl + `-` or Cmd/Ctrl + Mouse wheel down) to see all content, as the UI is designed for mobile screens. Use browser zoom at 75-90% for optimal viewing on desktop.
 
 ---
 
@@ -120,12 +126,13 @@ password: Password$123
 ## Stopping the Application
 
 ```bash
-# Stop services (data persists)
 docker-compose down
 
-# Stop and remove all data
+# Stop and remove all containers and data
 docker-compose down -v
 ```
+
+**Note:** Data is stored in MongoDB Atlas (cloud), so it persists even after stopping the containers.
 
 ---
 
@@ -145,28 +152,32 @@ lsof -ti:19006 | xargs kill -9
 # Check logs
 docker-compose logs backend
 docker-compose logs frontend
-docker-compose logs mongo
 
 # Rebuild from scratch
-docker-compose down -v
+docker-compose down
 docker-compose up --build
 ```
+
+### Backend Can't Connect to MongoDB Atlas
+- Check that `.env` file has the correct `MONGO_URI` for MongoDB Atlas
+- Ensure your IP address is whitelisted in MongoDB Atlas (or use 0.0.0.0/0 for all IPs)
+- Verify your MongoDB Atlas cluster is running
 
 ### Frontend Can't Connect to Backend
 - Ensure all three containers are running: `docker-compose ps`
 - Check backend health: http://localhost:3000/swagger
 - Verify `.env` files are in correct locations
 
-### Web Scrolling Issues
-- Use browser zoom (Cmd/Ctrl + Mouse wheel) if needed
-- Try different browser (Chrome recommended)
-- Use browser DevTools mobile view: F12 → Toggle device toolbar
-
----
-
+### Web Display Issues
+- **Zoom out** if content appears cut off (Cmd/Ctrl + `-` or 75% zoom recommended)
+- Use browser zoom (Cmd/Ctrl + Mouse wheel) to adjust view
 ## Architecture
 
 - **Frontend:** React Native with Expo (web build)
+- **Backend:** NestJS REST API
+- **Database:** MongoDB Atlas (cloud)
+- **Authentication:** JWT with refresh tokens
+- **API Documentation:** Swagger/OpenAPIweb build)
 - **Backend:** NestJS REST API
 - **Database:** MongoDB 6.0
 - **Authentication:** JWT with refresh tokens

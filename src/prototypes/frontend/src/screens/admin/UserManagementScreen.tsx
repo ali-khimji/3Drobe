@@ -36,10 +36,10 @@ export default function UserManagementScreen() {
       if (result.success && result.data) {
         setUsers(result.data.users);
       } else {
-        Alert.alert('Error', result.error?.message || 'Failed to load users');
+        showAlert('Error', result.error?.message || 'Failed to load users');
       }
     } catch (error) {
-      Alert.alert('Error', 'Failed to load users');
+      showAlert('Error', 'Failed to load users');
     }
   }, []);
 
@@ -72,7 +72,7 @@ export default function UserManagementScreen() {
     const isActive = user.accountStatus === 'active';
     const newStatus = isActive ? 'suspended' : 'active';
     
-    Alert.alert(
+    showAlert(
       `Confirm ${isActive ? 'Suspend' : 'Activate'}`,
       `Are you sure you want to ${isActive ? 'suspend' : 'activate'} this user?`,
       [
@@ -88,10 +88,10 @@ export default function UserManagementScreen() {
               if (result.success && result.data) {
                 setUsers(users.map(u => u._id === user._id ? result.data! : u));
               } else {
-                Alert.alert('Error', result.error?.message || 'Failed to update user status');
+                showAlert('Error', result.error?.message || 'Failed to update user status');
               }
             } catch (error) {
-              Alert.alert('Error', 'Failed to update user status');
+              showAlert('Error', 'Failed to update user status');
             }
           }
         }
@@ -100,7 +100,7 @@ export default function UserManagementScreen() {
   };
 
   const handleDeleteUser = (user: User) => {
-    Alert.alert(
+    showAlert(
       'Delete User',
       'Are you sure you want to delete this user? This action cannot be undone.',
       [
@@ -113,12 +113,12 @@ export default function UserManagementScreen() {
               const result = await usersService.deleteUser(user._id);
               if (result.success) {
                 setUsers(users.filter(u => u._id !== user._id));
-                Alert.alert('Success', 'User deleted successfully');
+                showAlert('Success', 'User deleted successfully');
               } else {
-                Alert.alert('Error', result.error?.message || 'Failed to delete user');
+                showAlert('Error', result.error?.message || 'Failed to delete user');
               }
             } catch (error) {
-              Alert.alert('Error', 'Failed to delete user');
+              showAlert('Error', 'Failed to delete user');
             }
           }
         }

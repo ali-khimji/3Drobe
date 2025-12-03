@@ -79,7 +79,9 @@ npx expo start --web
 ```
 Access at: http://localhost:19006
 
-**Note:** Frontend requires backend to be running first.
+**Note:** Frontend requires backend to be running.
+
+**Web Browser Tip:** The UI is optimized for mobile screens. On desktop browsers, you may need to **zoom out** (Cmd/Ctrl + `-` or set zoom to 75-90%) to see all content properly on certain pages.
 
 ## Test Credentials
 

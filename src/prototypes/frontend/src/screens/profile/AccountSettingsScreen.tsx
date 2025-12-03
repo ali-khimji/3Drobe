@@ -23,7 +23,7 @@ export default function AccountSettingsScreen() {
   const { user, signOut } = useAuth();
 
   const handleDeleteAccount = () => {
-    Alert.alert(
+    showAlert(
       'Delete Account',
       'Are you sure you want to delete your account? This action cannot be undone.',
       [
@@ -32,7 +32,7 @@ export default function AccountSettingsScreen() {
           text: 'Delete', 
           style: 'destructive',
           onPress: () => {
-            Alert.alert('Not Implemented', 'Account deletion will be available soon.');
+            showAlert('Not Implemented', 'Account deletion will be available soon.');
           }
         },
       ]
@@ -40,7 +40,7 @@ export default function AccountSettingsScreen() {
   };
 
   const handleSignOut = () => {
-    Alert.alert(
+    showAlert(
       'Sign Out',
       'Are you sure you want to sign out?',
       [
@@ -131,7 +131,7 @@ export default function AccountSettingsScreen() {
             icon="mail-outline"
             title="Email"
             subtitle={user?.email}
-            onPress={() => Alert.alert('Coming Soon', 'Email change will be available soon.')}
+            onPress={() => showAlert('Coming Soon', 'Email change will be available soon.')}
           />
           <View style={styles.divider} />
           <SettingsItem
@@ -149,14 +149,14 @@ export default function AccountSettingsScreen() {
             icon="notifications-outline"
             title="Notifications"
             subtitle="Manage notification settings"
-            onPress={() => Alert.alert('Coming Soon', 'Notifications settings will be available soon.')}
+            onPress={() => showAlert('Coming Soon', 'Notifications settings will be available soon.')}
           />
           <View style={styles.divider} />
           <SettingsItem
             icon="color-palette-outline"
             title="Appearance"
             subtitle="Theme and display options"
-            onPress={() => Alert.alert('Coming Soon', 'Appearance settings will be available soon.')}
+            onPress={() => showAlert('Coming Soon', 'Appearance settings will be available soon.')}
           />
         </View>
 
@@ -166,19 +166,19 @@ export default function AccountSettingsScreen() {
           <SettingsItem
             icon="help-circle-outline"
             title="Help & FAQ"
-            onPress={() => Alert.alert('Coming Soon', 'Help center will be available soon.')}
+            onPress={() => showAlert('Coming Soon', 'Help center will be available soon.')}
           />
           <View style={styles.divider} />
           <SettingsItem
             icon="document-text-outline"
             title="Privacy Policy"
-            onPress={() => Alert.alert('Coming Soon', 'Privacy policy will be available soon.')}
+            onPress={() => showAlert('Coming Soon', 'Privacy policy will be available soon.')}
           />
           <View style={styles.divider} />
           <SettingsItem
             icon="information-circle-outline"
             title="Terms of Service"
-            onPress={() => Alert.alert('Coming Soon', 'Terms of service will be available soon.')}
+            onPress={() => showAlert('Coming Soon', 'Terms of service will be available soon.')}
           />
         </View>
 

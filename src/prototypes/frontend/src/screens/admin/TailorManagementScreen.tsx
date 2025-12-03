@@ -48,10 +48,10 @@ export default function TailorManagementScreen() {
       if (result.success && result.data) {
         setTailors(result.data.users);
       } else {
-        Alert.alert('Error', result.error?.message || 'Failed to load tailors');
+        showAlert('Error', result.error?.message || 'Failed to load tailors');
       }
     } catch (error) {
-      Alert.alert('Error', 'Failed to load tailors');
+      showAlert('Error', 'Failed to load tailors');
     }
   }, []);
 
@@ -124,15 +124,15 @@ export default function TailorManagementScreen() {
         setTailors([result.data, ...tailors]);
         setIsModalVisible(false);
         resetForm();
-        Alert.alert(
+        showAlert(
           'Success', 
           `Tailor account created successfully! An email with login credentials has been sent to ${tailorData.email}`
         );
       } else {
-        Alert.alert('Error', result.error?.message || 'Failed to create tailor account');
+        showAlert('Error', result.error?.message || 'Failed to create tailor account');
       }
     } catch (error) {
-      Alert.alert('Error', 'Failed to create tailor account');
+      showAlert('Error', 'Failed to create tailor account');
     } finally {
       setIsSubmitting(false);
     }
@@ -142,7 +142,7 @@ export default function TailorManagementScreen() {
     const isActive = tailor.accountStatus === 'active';
     const newStatus = isActive ? 'suspended' : 'active';
     
-    Alert.alert(
+    showAlert(
       `Confirm ${isActive ? 'Suspend' : 'Activate'}`,
       `Are you sure you want to ${isActive ? 'suspend' : 'activate'} this tailor account?`,
       [
@@ -158,10 +158,10 @@ export default function TailorManagementScreen() {
               if (result.success && result.data) {
                 setTailors(tailors.map(t => t._id === tailor._id ? result.data! : t));
               } else {
-                Alert.alert('Error', result.error?.message || 'Failed to update tailor status');
+                showAlert('Error', result.error?.message || 'Failed to update tailor status');
               }
             } catch (error) {
-              Alert.alert('Error', 'Failed to update tailor status');
+              showAlert('Error', 'Failed to update tailor status');
             }
           }
         }
@@ -170,7 +170,7 @@ export default function TailorManagementScreen() {
   };
 
   const handleDeleteTailor = (tailor: User) => {
-    Alert.alert(
+    showAlert(
       'Delete Tailor',
       'Are you sure you want to delete this tailor account? This action cannot be undone.',
       [
@@ -183,12 +183,12 @@ export default function TailorManagementScreen() {
               const result = await usersService.deleteUser(tailor._id);
               if (result.success) {
                 setTailors(tailors.filter(t => t._id !== tailor._id));
-                Alert.alert('Success', 'Tailor account deleted');
+                showAlert('Success', 'Tailor account deleted');
               } else {
-                Alert.alert('Error', result.error?.message || 'Failed to delete tailor');
+                showAlert('Error', result.error?.message || 'Failed to delete tailor');
               }
             } catch (error) {
-              Alert.alert('Error', 'Failed to delete tailor');
+              showAlert('Error', 'Failed to delete tailor');
             }
           }
         }

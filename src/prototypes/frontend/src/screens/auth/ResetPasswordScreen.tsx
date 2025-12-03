@@ -69,7 +69,7 @@ export default function ResetPasswordScreen() {
     if (!result.success) {
       setError(result.error?.message || 'Failed to reset password');
     } else {
-      RNAlert.alert(
+      RNshowAlert(
         'Password Reset Successful',
         'Your password has been reset. You can now sign in with your new password.',
         [
