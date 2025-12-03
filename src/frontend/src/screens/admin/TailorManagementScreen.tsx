@@ -293,7 +293,7 @@ export default function TailorManagementScreen() {
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Tailor Management</Text>
           <TouchableOpacity onPress={() => setIsModalVisible(true)} style={styles.addButton}>
-            <Ionicons name="add" size={24} color={colors.primary} />
+            <Ionicons name="add" size={24} color="#fff" />
           </TouchableOpacity>
         </View>
 
@@ -568,7 +568,9 @@ const styles = StyleSheet.create({
     padding: spacing.xs,
   },
   addButton: {
-    padding: spacing.xs,
+    padding: spacing.sm,
+    backgroundColor: colors.primary,
+    borderRadius: borderRadius.sm,
   },
   headerTitle: {
     fontSize: typography.lg,

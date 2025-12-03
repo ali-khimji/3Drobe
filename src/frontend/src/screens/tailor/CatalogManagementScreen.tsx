@@ -892,7 +892,7 @@ const styles = StyleSheet.create({
     padding: spacing.xs,
   },
   addButton: {
-    padding: spacing.xs,
+    padding: spacing.sm,
     backgroundColor: colors.primary,
     borderRadius: borderRadius.sm,
   },
@@ -992,7 +992,7 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    backgroundColor: 'rgba(0, 0, 0, 0.92)',
     justifyContent: 'center',
     padding: spacing.lg,
   },
@@ -1003,6 +1003,11 @@ const styles = StyleSheet.create({
     height: '85%',
     borderWidth: 1,
     borderColor: colors.borderLight,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 10,
   },
   modalTitle: {
     fontSize: typography.xl,
