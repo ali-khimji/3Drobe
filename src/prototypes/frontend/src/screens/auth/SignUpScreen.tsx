@@ -120,7 +120,7 @@ export default function SignUpScreen() {
     if (result.requiresVerification) {
       setIsSubmitting(false);
       // Show success message and redirect to sign in
-      RNAlert.alert(
+      RNshowAlert(
         'Registration Successful!',
         'Please check your email to verify your account before signing in.',
         [
@@ -140,7 +140,7 @@ export default function SignUpScreen() {
     
     if (!signInResult.success) {
       // Registration succeeded but auto sign-in failed, redirect to sign in page
-      RNAlert.alert(
+      RNshowAlert(
         'Registration Successful!',
         'Please sign in with your new account.',
         [

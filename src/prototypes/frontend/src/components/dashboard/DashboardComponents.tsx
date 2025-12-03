@@ -10,8 +10,8 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography, borderRadius } from '../../styles/theme';
+import { showAlert } from '../../utils/platform';
 
-// ============ Menu Card Component ============
 interface MenuCardProps {
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
@@ -82,7 +82,6 @@ export function StatCard({ title, value, icon, color, isLoading }: StatCardProps
   );
 }
 
-// ============ Dashboard Header Component ============
 interface DashboardHeaderProps {
   title: string;
   userName?: string;
@@ -120,14 +119,13 @@ export function DashboardHeader({
   );
 }
 
-// ============ Sign Out Button Component ============
 interface SignOutButtonProps {
   onPress: () => void;
 }
 
 export function SignOutButton({ onPress }: SignOutButtonProps) {
   const handleSignOut = () => {
-    Alert.alert(
+    showAlert(
       'Sign Out',
       'Are you sure you want to sign out?',
       [

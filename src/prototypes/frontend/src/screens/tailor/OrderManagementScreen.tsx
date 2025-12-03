@@ -47,10 +47,10 @@ export default function OrderManagementScreen() {
       if (result.success && result.data) {
         setOrders(result.data);
       } else {
-        Alert.alert('Error', result.error?.message || 'Failed to load orders');
+        showAlert('Error', result.error?.message || 'Failed to load orders');
       }
     } catch (error) {
-      Alert.alert('Error', 'Failed to load orders');
+      showAlert('Error', 'Failed to load orders');
     }
   }, []);
 
@@ -113,12 +113,12 @@ export default function OrderManagementScreen() {
         setOrders(orders.map(o => o._id === selectedOrder._id ? result.data! : o));
         setIsModalVisible(false);
         setSelectedOrder(null);
-        Alert.alert('Success', 'Order status updated successfully');
+        showAlert('Success', 'Order status updated successfully');
       } else {
-        Alert.alert('Error', result.error?.message || 'Failed to update order status');
+        showAlert('Error', result.error?.message || 'Failed to update order status');
       }
     } catch (error) {
-      Alert.alert('Error', 'Failed to update order status');
+      showAlert('Error', 'Failed to update order status');
     } finally {
       setIsSubmitting(false);
     }

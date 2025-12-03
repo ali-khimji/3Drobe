@@ -7,8 +7,8 @@ import {
   ScrollView,
   StatusBar,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
+import { showAlert } from '../../utils/platform';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -66,10 +66,10 @@ export default function OrderSummaryScreen() {
       if (result.success && result.data) {
         navigation.navigate('OrderConfirmation', { orderId: result.data._id });
       } else {
-        Alert.alert('Error', result.error?.message || 'Failed to place order. Please try again.');
+        showAlert('Error', result.error?.message || 'Failed to place order. Please try again.');
       }
     } catch (error: any) {
-      Alert.alert('Error', error.message || 'Failed to place order. Please try again.');
+      showAlert('Error', error.message || 'Failed to place order. Please try again.');
     } finally {
       setLoading(false);
     }

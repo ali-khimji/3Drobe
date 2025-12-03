@@ -95,7 +95,7 @@ export default function EditProfileScreen() {
 
   const handleSave = async () => {
     if (!profileData.name.trim()) {
-      Alert.alert('Error', 'Name is required');
+      showAlert('Error', 'Name is required');
       return;
     }
 
@@ -134,14 +134,14 @@ export default function EditProfileScreen() {
       const result = await usersService.updateMe(updatePayload);
       
       if (result.success) {
-        Alert.alert('Success', 'Profile updated successfully', [
+        showAlert('Success', 'Profile updated successfully', [
           { text: 'OK', onPress: () => navigation.goBack() }
         ]);
       } else {
-        Alert.alert('Error', result.error?.message || 'Failed to update profile');
+        showAlert('Error', result.error?.message || 'Failed to update profile');
       }
     } catch (error) {
-      Alert.alert('Error', 'An unexpected error occurred');
+      showAlert('Error', 'An unexpected error occurred');
     } finally {
       setIsSaving(false);
     }
@@ -199,7 +199,7 @@ export default function EditProfileScreen() {
             </View>
             <TouchableOpacity 
               style={styles.changePhotoButton}
-              onPress={() => Alert.alert('Coming Soon', 'Photo upload will be available soon.')}
+              onPress={() => showAlert('Coming Soon', 'Photo upload will be available soon.')}
             >
               <Ionicons name="camera-outline" size={16} color={colors.primary} />
               <Text style={styles.changePhotoText}>Change Photo</Text>

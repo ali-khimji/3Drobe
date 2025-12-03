@@ -1,5 +1,6 @@
 import React from 'react';
 import { Platform, StyleSheet, View, TouchableOpacity, Text, Alert } from 'react-native';
+import { showAlert } from '../../utils/platform';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { useAuth } from '../../context/AuthContext';
 import { spacing, colors, typography, borderRadius } from '../../styles/theme';
@@ -15,7 +16,7 @@ export default function AppleAuthButton({ onError, disabled }: AppleAuthButtonPr
   if (Platform.OS !== 'ios') return null;
 
   const handlePress = () => {
-    Alert.alert('Coming Soon', 'Apple Sign In will be available in a future update.');
+    showAlert('Coming Soon', 'Apple Sign In will be available in a future update.');
   };
 
   return (
