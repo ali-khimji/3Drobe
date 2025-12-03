@@ -187,6 +187,11 @@ docker-compose up --build
 ### Web Display Issues
 - **Zoom out** if content appears cut off (Cmd/Ctrl + `-` or 75% zoom recommended)
 - Use browser zoom (Cmd/Ctrl + Mouse wheel) to adjust view
+- **Enable browser popups**: Some browsers block `window.confirm()` and `window.alert()` by default
+  - Chrome/Edge: Allow popups for localhost in browser settings
+  - Firefox: Popups should work by default
+  - Safari: Allow popups in Preferences → Websites → Pop-up Windows
+  - If dialogs don't appear, check browser console for blocked popup warnings
 
 ### Order Placement Not Working
 - The "Place Order" button is currently non-functional
