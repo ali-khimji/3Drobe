@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
-import { authService, AuthResponse, ApiError } from '../services/authService';
+import { authService, AuthResponse } from '../services/authService';
 
 interface AuthState {
   user: AuthResponse | null;

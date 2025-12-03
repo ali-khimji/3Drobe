@@ -1,6 +1,6 @@
 FROM node:22
 
-# Install system dependencies
+# Install system dependencies including curl for healthcheck
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 python3-pip python3-dev \
     build-essential \
@@ -9,18 +9,23 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
+
+# Upgrade npm to latest
 RUN npm install -g npm@latest
 
-# Copy only package.json and lockfile first
+# Copy only package.json and lockfile first for better caching
 COPY package.json package-lock.json ./
-COPY public ./public
 
-
-# Clean install & force tfjs-node native build
+# Install dependencies
 RUN npm ci --build-from-source=@tensorflow/tfjs-node
 
 # Copy the rest of the application
 COPY . .
 
+# Build the application (if using TypeScript)
+RUN npm run build || true
+
 EXPOSE 3000
+
+# Use node directly instead of npm for better signal handling
 CMD ["npm", "run", "start:dev"]

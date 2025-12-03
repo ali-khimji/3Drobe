@@ -57,5 +57,4 @@ This prototype includes **mock user and scan data** to simulate realistic intera
 
 ## 6. GitHub Location
 📂 `src/prototypes/prototype.md`
-
 ---
