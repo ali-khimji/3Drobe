@@ -19,6 +19,9 @@ export interface SelectedColor {
   hexCode: string;
 }
 
+// For backend compatibility - selectedColor is sent as string
+export type SelectedColorValue = string;
+
 export interface OrderCustomizations {
   lapelType?: string;
   buttonStyle?: string;
@@ -74,7 +77,7 @@ export interface Order {
   suit?: SuitInfo;
   selectedFabric: SelectedFabric;
   selectedStyle: SelectedStyle;
-  selectedColor: SelectedColor;
+  selectedColor: string; // Backend stores this as string (color name)
   customizations: OrderCustomizations;
   measurementId: string;
   basePrice: number;
@@ -101,7 +104,7 @@ export interface CreateOrderData {
   measurementId: string;
   selectedFabric: SelectedFabric;
   selectedStyle: SelectedStyle;
-  selectedColor: SelectedColor;
+  selectedColor: string; // Backend expects just the color name as string
   customizations?: OrderCustomizations;
   deliveryAddress: DeliveryAddress;
   customerNotes?: string;

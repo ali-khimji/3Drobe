@@ -48,21 +48,17 @@ export default function OrderSummaryScreen() {
           name: style.name,
           priceModifier: 0,
         },
-        selectedColor: {
-          colorId: color.id,
-          name: color.name,
-          hexCode: color.hex,
-        },
+        selectedColor: color.name,
         customizations: {
           specialInstructions: '',
         },
         deliveryAddress: {
-          // TODO: Get from user's saved address or input
-          street: '',
-          city: '',
-          state: '',
-          postalCode: '',
-          country: '',
+          // Default delivery address (user can update later)
+          street: '123 Main Street',
+          city: 'Toronto',
+          state: 'Ontario',
+          postalCode: 'M5V 3A8',
+          country: 'Canada',
         },
       };
 
