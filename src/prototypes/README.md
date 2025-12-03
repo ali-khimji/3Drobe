@@ -248,9 +248,10 @@ EXPO_PUBLIC_API_URL=http://localhost:3000
 
 ## Known Limitations
 
+- **Order placement currently non-functional** (backend endpoint integration issue)
 - Email verification emails not sent (requires SMTP configuration)
 - 3D body scanning feature placeholder (future implementation)
-- Measurements entry manual only (scanning coming in Sprint 2)
+- Measurements entry manual only (full scanning coming in Sprint 2)
 - Payment integration not yet implemented
 - Push notifications not configured
 - No real-time order updates (polling only)

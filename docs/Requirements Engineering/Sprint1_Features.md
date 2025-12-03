@@ -73,15 +73,15 @@ Sprint 1 focused on delivering the core foundation of the 3Drobe platform: user 
   1. Browse and select suit
   2. Customize fabric, color, style
   3. Review order summary with total price
-  4. Place order
+  4. ⚠️ Place order (currently non-functional - backend integration issue)
   5. Receive order confirmation with order ID
 - **Features:**
-  - Order history view
+  - Order history view (UI ready, pending backend fix)
   - Order status tracking
   - Cancel pending orders
-- **User Stories Completed:**
-  - As a customer, I can place an order for a custom suit
-  - As a customer, I can view my order history
+- **User Stories Partially Completed:**
+  - ⚠️ As a customer, I can place an order for a custom suit (UI complete, backend issue)
+  - As a customer, I can view my order history (once orders can be placed)
   - As a customer, I can cancel orders before they're confirmed
 
 #### Tailor Order Management

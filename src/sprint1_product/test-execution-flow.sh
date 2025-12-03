@@ -1,11 +1,29 @@
 #!/bin/bash
 
 # 3Drobe Sprint 1 - Execution Flow Test Script
-# This script outlines the complete testing workflow for Sprint 1 deliverable
+# 
+# PURPOSE: This interactive script guides TAs and professors through testing
+#          all Sprint 1 features in a systematic way. It provides step-by-step
+#          instructions, expected outcomes, and verification points.
+#
+# USAGE: ./test-execution-flow.sh
+#
+# This script will walk you through:
+#   - Customer workflow (browse, customize, view suits)
+#   - Tailor workflow (order management, catalog management)
+#   - Admin workflow (user management, tailor creation)
+#   - API documentation verification
+#
+# NOTE: Order placement is currently non-functional (backend issue).
+#       The script will guide you through working features only.
 
 echo "======================================"
 echo "  3Drobe Sprint 1 - Execution Flow"
+echo "  Interactive Testing Guide for TAs"
 echo "======================================"
+echo ""
+echo "This script will guide you through testing all Sprint 1 features."
+echo "Follow the prompts and verify each step works as expected."
 echo ""
 
 echo "Prerequisites:"
@@ -81,27 +99,28 @@ echo ""
 read -p "Press Enter when at order summary..."
 
 echo ""
-echo "Step 6: Place Order"
-echo "-------------------"
-echo "1. Review order details"
-echo "2. Click 'Place Order' button"
-echo "3. View order confirmation screen with Order ID"
-echo "4. Note the Order ID for later"
-echo "5. Click 'View My Orders'"
+echo "Step 6: Review Order Summary (Place Order Currently Non-Functional)"
+echo "---------------------------------------------------------------------"
+echo "1. Review order details on summary screen"
+echo "2. Note the total price calculation"
+echo "3. ⚠️ 'Place Order' button exists but is currently non-functional"
+echo "4. This is a known backend integration issue"
+echo "5. Navigate back to continue testing other features"
 echo ""
-echo "Expected: Order appears in order history with 'Pending' status"
+echo "Expected: Order summary displays correctly with price breakdown"
+echo "Note: Actual order placement will be fixed in upcoming update"
 echo ""
-read -p "Press Enter when order is placed..."
+read -p "Press Enter to continue testing other features..."
 
 echo ""
-echo "Step 7: View Order History"
-echo "--------------------------"
-echo "1. Observe your placed order"
-echo "2. Note order status is 'Pending'"
-echo "3. Click home/back to return to dashboard"
+echo "Step 7: Navigate Dashboard Features"
+echo "------------------------------------"
+echo "1. Return to home dashboard"
+echo "2. Explore other menu options (Profile, Settings)"
+echo "3. View your profile information"
 echo "4. Click profile icon → Logout"
 echo ""
-echo "Expected: Order visible in history, logout successful"
+echo "Expected: Dashboard features accessible, logout successful"
 echo ""
 read -p "Press Enter after logout..."
 
@@ -124,29 +143,29 @@ echo ""
 read -p "Press Enter when logged in as tailor..."
 
 echo ""
-echo "Step 9: View Orders"
-echo "-------------------"
+echo "Step 9: View Orders (Limited - No New Orders Can Be Placed)"
+echo "------------------------------------------------------------"
 echo "1. Observe dashboard statistics (Active Orders, Completed)"
 echo "2. Click 'Order Management' card"
-echo "3. View list of pending orders"
-echo "4. Find the order you placed as customer"
+echo "3. View the order management interface"
+echo "4. Note: Since order placement is non-functional, you may not see orders"
 echo ""
-echo "Expected: See pending orders including customer's order"
+echo "Expected: Order management UI loads correctly"
 echo ""
-read -p "Press Enter when viewing orders..."
+read -p "Press Enter to continue..."
 
 echo ""
-echo "Step 10: Accept Order"
-echo "---------------------"
-echo "1. Tap on an order to view details"
-echo "2. Click 'Accept Order' or status update button"
-echo "3. Change status to 'Confirmed'"
-echo "4. Observe status update"
-echo "5. Go back to Order Management"
+echo "Step 10: View Order Management Interface"
+echo "-----------------------------------------"
+echo "1. Explore the order management UI"
+echo "2. Note the status update options available"
+echo "3. Observe the order workflow (Pending → Confirmed → In-Progress → Ready)"
+echo "4. Go back to Tailor Dashboard"
 echo ""
-echo "Expected: Order status changes from Pending to Confirmed"
+echo "Expected: Order management interface displays correctly"
+echo "Note: Actual order testing requires working order placement"
 echo ""
-read -p "Press Enter after accepting order..."
+read -p "Press Enter to continue..."
 
 echo ""
 echo "Step 11: Manage Catalog"
@@ -271,11 +290,15 @@ echo "======================================"
 echo "EXECUTION FLOW COMPLETE!"
 echo "======================================"
 echo ""
-echo "All workflows tested successfully:"
-echo "✓ Customer journey (browse, customize, order)"
-echo "✓ Tailor workflow (orders, catalog management)"
+echo "All working features tested successfully:"
+echo "✓ Customer journey (browse, customize suit, view summary)"
+echo "✓ Tailor workflow (catalog management, order UI)"
 echo "✓ Admin functions (user management, tailor creation)"
 echo "✓ API documentation accessible"
+echo ""
+echo "Known Issues:"
+echo "⚠️ Order placement non-functional (backend integration issue)"
+echo "⚠️ Order history empty (requires working order placement)"
 echo ""
 echo "To stop the application:"
 echo "  docker-compose down"

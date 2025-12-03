@@ -90,7 +90,24 @@ password: Password$123
 
 ---
 
-## Execution Flow (Test Script)
+## Automated Testing Script
+
+**For TAs/Professors:** We've provided a guided testing script that walks you through every feature step-by-step:
+
+```bash
+cd src/sprint1_product
+./test-execution-flow.sh
+```
+
+This interactive script will:
+- Guide you through Customer, Tailor, and Admin workflows
+- Provide exact steps and expected outcomes
+- Help verify all features are working correctly
+- Explain what to look for at each step
+
+Alternatively, test manually by following the workflows below.
+
+## Manual Testing Workflows
 
 ### Customer Journey
 1. Open http://localhost:19006
@@ -100,9 +117,8 @@ password: Password$123
 5. Select any suit from the catalog
 6. Choose fabric, color, and style
 7. Click **"Continue"** to see order summary
-8. Click **"Place Order"**
-9. View confirmation screen 
-10. Navigate to **"My Orders"** to see order status
+8. ⚠️ **Note:** "Place Order" button is currently non-functional (backend integration issue)
+9. Navigate back to browse other features
 
 ### Tailor Journey
 1. Logout from customer account
@@ -171,6 +187,12 @@ docker-compose up --build
 ### Web Display Issues
 - **Zoom out** if content appears cut off (Cmd/Ctrl + `-` or 75% zoom recommended)
 - Use browser zoom (Cmd/Ctrl + Mouse wheel) to adjust view
+
+### Order Placement Not Working
+- The "Place Order" button is currently non-functional
+- This is a known issue with the backend order creation endpoint
+- All other features (browsing, customization, catalog management, user management) work correctly
+- You can still test: suit browsing, customization workflow, tailor catalog management, admin functions
 ## Architecture
 
 - **Frontend:** React Native with Expo (web build)

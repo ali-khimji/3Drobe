@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   ScrollView,
   Platform,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,12 +16,15 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../../navigation/types';
 import { useAuth } from '../../context/AuthContext';
 import { colors, spacing, typography, shadows } from '../../styles/theme';
+import { showAlert } from '../../utils/platform';
+import { usersService } from '../../services/usersService';
 
 type AccountSettingsNavigationProp = StackNavigationProp<RootStackParamList, 'AccountSettings'>;
 
 export default function AccountSettingsScreen() {
   const navigation = useNavigation<AccountSettingsNavigationProp>();
   const { user, signOut } = useAuth();
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const handleDeleteAccount = () => {
     showAlert(
@@ -31,8 +35,27 @@ export default function AccountSettingsScreen() {
         { 
           text: 'Delete', 
           style: 'destructive',
-          onPress: () => {
-            showAlert('Not Implemented', 'Account deletion will be available soon.');
+          onPress: async () => {
+            setIsDeleting(true);
+            try {
+              const result = await usersService.deleteMe();
+              if (result.success) {
+                showAlert('Account Deleted', 'Your account has been permanently deleted.', [
+                  { 
+                    text: 'OK', 
+                    onPress: () => {
+                      signOut();
+                    }
+                  }
+                ]);
+              } else {
+                showAlert('Error', result.error?.message || 'Failed to delete account');
+              }
+            } catch (error: any) {
+              showAlert('Error', error.message || 'Failed to delete account');
+            } finally {
+              setIsDeleting(false);
+            }
           }
         },
       ]
@@ -204,6 +227,16 @@ export default function AccountSettingsScreen() {
         {/* Version */}
         <Text style={styles.version}>3Drobe v1.0.0</Text>
       </ScrollView>
+
+      {/* Loading Overlay */}
+      {isDeleting && (
+        <View style={styles.loadingOverlay}>
+          <View style={styles.loadingCard}>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={styles.loadingText}>Deleting account...</Text>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -341,5 +374,24 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: typography.xs,
     marginTop: spacing.xl,
+  },
+  loadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000,
+  },
+  loadingCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    padding: spacing.xl,
+    alignItems: 'center',
+    minWidth: 200,
+  },
+  loadingText: {
+    color: colors.text,
+    fontSize: typography.md,
+    marginTop: spacing.md,
   },
 });
