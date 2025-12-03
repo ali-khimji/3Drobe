@@ -19,6 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { colors, spacing, typography, borderRadius } from '../../styles/theme';
 import { ordersService, Order, OrderStatus, UpdateOrderStatusData } from '../../services/ordersService';
+import { showAlert } from '../../utils/platform';
 
 const STATUS_OPTIONS: { value: OrderStatus; label: string; color: string }[] = [
   { value: 'pending', label: 'Pending', color: '#f39c12' },
@@ -131,7 +132,7 @@ export default function OrderManagementScreen() {
       <TouchableOpacity 
         style={styles.orderCard} 
         activeOpacity={0.7}
-        onPress={() => handleOpenStatusModal(item)}
+        onPress={handleOpenStatusModal.bind(null, item)}
       >
         <View style={styles.orderHeader}>
           <Text style={styles.orderId}>Order #{item._id.slice(-8).toUpperCase()}</Text>

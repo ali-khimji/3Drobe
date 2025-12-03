@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   FlatList,
   TextInput,
-  Alert,
   StatusBar,
   Modal,
   ActivityIndicator,
@@ -19,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { colors, spacing, typography, borderRadius } from '../../styles/theme';
 import { usersService, User } from '../../services/usersService';
+import { showAlert } from '../../utils/platform';
 
 export default function UserManagementScreen() {
   const navigation = useNavigation();
@@ -165,7 +165,7 @@ export default function UserManagementScreen() {
       <View style={styles.actions}>
         <TouchableOpacity 
           style={[styles.actionButton, styles.actionButtonSecondary]}
-          onPress={() => handleToggleStatus(item)}
+          onPress={handleToggleStatus.bind(null, item)}
         >
           <Ionicons 
             name={item.accountStatus === 'active' ? "ban-outline" : "checkmark-circle-outline"} 
@@ -175,7 +175,7 @@ export default function UserManagementScreen() {
         </TouchableOpacity>
         <TouchableOpacity 
           style={[styles.actionButton, styles.actionButtonDanger]}
-          onPress={() => handleDeleteUser(item)}
+          onPress={handleDeleteUser.bind(null, item)}
         >
           <Ionicons name="trash-outline" size={20} color={colors.error} />
         </TouchableOpacity>

@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   FlatList,
   TextInput,
-  Alert,
   StatusBar,
   Modal,
   ActivityIndicator,
@@ -20,6 +19,7 @@ import { useNavigation } from '@react-navigation/native';
 import { colors, spacing, typography, borderRadius } from '../../styles/theme';
 import { usersService, User, CreateTailorData } from '../../services/usersService';
 import FormInput from '../../components/ui/FormInput';
+import { showAlert } from '../../utils/platform';
 
 // Password validation regex
 const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
@@ -245,7 +245,7 @@ export default function TailorManagementScreen() {
       <View style={styles.actions}>
         <TouchableOpacity 
           style={[styles.actionButton, styles.actionButtonSecondary]}
-          onPress={() => handleToggleStatus(item)}
+          onPress={handleToggleStatus.bind(null, item)}
         >
           <Ionicons 
             name={item.accountStatus === 'active' ? "ban-outline" : "checkmark-circle-outline"} 
@@ -255,7 +255,7 @@ export default function TailorManagementScreen() {
         </TouchableOpacity>
         <TouchableOpacity 
           style={[styles.actionButton, styles.actionButtonDanger]}
-          onPress={() => handleDeleteTailor(item)}
+          onPress={handleDeleteTailor.bind(null, item)}
         >
           <Ionicons name="trash-outline" size={20} color={colors.error} />
         </TouchableOpacity>

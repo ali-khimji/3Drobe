@@ -21,6 +21,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { colors, spacing, typography, borderRadius } from '../../styles/theme';
 import { suitsService, Suit, CreateSuitData, Fabric, Style, CustomizationOptions } from '../../services/suitsService';
+import { showAlert } from '../../utils/platform';
 
 type SuitCategory = 'two-piece' | 'three-piece' | 'tuxedo' | 'blazer' | 'custom';
 
@@ -373,7 +374,7 @@ export default function CatalogManagementScreen() {
     <TouchableOpacity 
       style={styles.itemCard} 
       activeOpacity={0.7}
-      onPress={() => handleOpenModal(item)}
+      onPress={handleOpenModal.bind(null, item)}
     >
       <View style={styles.itemIcon}>
         <Ionicons name="shirt" size={24} color={colors.text} />
@@ -400,7 +401,7 @@ export default function CatalogManagementScreen() {
         <View style={styles.actionButtons}>
           <TouchableOpacity 
             style={styles.actionButton}
-            onPress={() => handleToggleActive(item)}
+            onPress={handleToggleActive.bind(null, item)}
           >
             <Ionicons 
               name={item.isActive ? "eye-off-outline" : "eye-outline"} 
@@ -410,7 +411,7 @@ export default function CatalogManagementScreen() {
           </TouchableOpacity>
           <TouchableOpacity 
             style={styles.actionButton}
-            onPress={() => handleDeleteSuit(item)}
+            onPress={handleDeleteSuit.bind(null, item)}
           >
             <Ionicons name="trash-outline" size={18} color={colors.error} />
           </TouchableOpacity>

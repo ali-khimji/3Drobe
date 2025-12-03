@@ -4,7 +4,6 @@ import {
   StyleSheet,
   ScrollView,
   StatusBar,
-  Alert,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -24,6 +23,7 @@ import {
   AppVersion 
 } from '../../components/dashboard/DashboardComponents';
 import { colors, spacing } from '../../styles/theme';
+import { showAlert } from '../../utils/platform';
 
 type AdminDashboardNavigationProp = StackNavigationProp<RootStackParamList, 'AdminDashboard'>;
 
