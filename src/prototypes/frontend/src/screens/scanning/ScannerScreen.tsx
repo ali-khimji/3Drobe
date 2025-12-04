@@ -15,6 +15,7 @@ import { StackNavigationProp } from "@react-navigation/stack";
 import { Ionicons } from "@expo/vector-icons";
 import { RootStackParamList } from "../../navigation/types";
 import { colors, spacing, typography, borderRadius } from "../../styles/theme";
+import { showAlert } from "../../utils/platform";
 
 type ScannerNavigationProp = StackNavigationProp<RootStackParamList, 'Scanner'>;
 
