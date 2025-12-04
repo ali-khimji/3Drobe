@@ -1,0 +1,282 @@
+# Sprint 1 Prototype - 3Drobe Source Code
+
+This document contains the complete source code for the Sprint 1 deliverable.
+
+## Structure
+
+```
+prototypes/
+├── backend/        # NestJS REST API
+├── frontend/       # React Native with Expo
+└── README.md       # This file
+```
+
+## Sprint 1 Features Implemented
+
+### Authentication & User Management
+- Email/password registration with validation
+- Login/logout with JWT access and refresh tokens
+- Email verification flow
+- Role-based access control (Customer, Tailor, Admin)
+- Password reset functionality
+- Account management (edit profile, change password)
+
+### Customer Features
+- Browse suit catalog
+- View suit details with tailor information
+- Customize suits (fabric, color, style selection)
+- Place orders with order summary review
+- View order history
+- Cancel pending orders
+- Track order status
+
+### Tailor Features
+- Tailor dashboard with order statistics
+- Order management (view, accept, update status)
+- Catalog management (create, edit, delete suits)
+- Manage fabrics, colors, styles, and customization options
+- View assigned orders queue
+
+### Admin Features
+- Admin dashboard with system statistics
+- User management (view, suspend, activate, delete users)
+- Tailor account creation and management
+- System-wide user statistics
+
+### Technical Features
+- RESTful API with Swagger documentation
+- MongoDB database with Mongoose ODM
+- JWT authentication with refresh token rotation
+- Role-based guards and decorators
+- Input validation and error handling
+- CORS configuration
+- Docker containerization
+- Health checks and monitoring
+
+## Running the Application
+
+### Option 1: Using Docker (Recommended)
+
+See instructions in `/src/sprint1_product/README.md` for the complete Docker setup that runs both backend and frontend together.
+
+### Option 2: Running Services Individually (NOT EASY TO DO)
+
+#### Backend
+```bash
+cd backend
+cp .env.example .env  # Configure environment variables
+npm install
+npm run start:dev
+```
+Access at: http://localhost:3000
+API Docs: http://localhost:3000/swagger
+
+#### Frontend
+```bash
+cd frontend
+npm install
+npx expo start --web
+```
+Access at: http://localhost:19006
+
+**Note:** Frontend requires backend to be running.
+
+**Web Browser Tip:** The UI is optimized for mobile screens. On desktop browsers, you may need to **zoom out** (Cmd/Ctrl + `-` or set zoom to 75-90%) to see all content properly on certain pages.
+
+## Test Credentials
+
+Pre-seeded accounts for testing:
+
+### Customer Account
+```
+Email: emahdi8000@gmail.com
+Password: Password$123
+```
+
+### Tailor Account
+```
+Email: emahdi9000@gmail.com
+Password: Password$123
+```
+
+### Admin Account
+```
+Email: emahdi12000@gmail.com
+password: Password$123
+```
+
+## Test Data
+
+The application includes:
+- Sample suits in the catalog
+- Pre-configured fabrics, colors, and styles
+- Test user accounts with different roles
+
+## Sample Execution Flow
+
+### Complete Customer Journey
+1. Register new account or login with customer credentials
+2. Navigate to "Browse Suits" from home screen
+3. Select a suit (e.g., "Classic Navy Business Suit")
+4. Customize:
+   - Fabric: Italian Wool (+$100)
+   - Color: Navy Blue
+   - Style: Slim Fit
+5. Review order summary showing total price
+6. Place order
+7. View order confirmation with order ID
+8. Check "My Orders" to see order status (pending)
+
+### Complete Tailor Journey
+1. Login with tailor credentials
+2. View tailor dashboard showing active/completed orders
+3. Navigate to "Order Management"
+4. View pending orders
+5. Accept an order (status changes to confirmed)
+6. Update order status through workflow (confirmed → in-progress → ready → completed)
+7. Navigate to "Catalog Management"
+8. Create new suit:
+   - Enter name, description, base price
+   - Add fabrics with price modifiers
+   - Define available colors
+   - Add style options
+   - Set customization options
+9. Edit existing suit details
+10. Delete suits from catalog
+
+### Complete Admin Journey
+1. Login with admin credentials
+2. View admin dashboard showing total users and tailors
+3. Navigate to "User Management"
+4. View all users with filtering
+5. Suspend/activate user accounts
+6. Delete user accounts
+7. Navigate to "Tailor Management"
+8. Create new tailor account:
+   - Enter name, email, password
+   - Optionally add phone number
+9. View tailor details
+10. Manage tailor account status
+
+## Architecture Overview
+
+### Backend Architecture
+- **Framework:** NestJS (Node.js framework)
+- **Database:** MongoDB with Mongoose ODM
+- **Authentication:** JWT with refresh token strategy
+- **API Documentation:** Swagger/OpenAPI
+- **Validation:** class-validator and class-transformer
+- **Security:** Helmet, CORS, bcrypt password hashing
+
+### Frontend Architecture
+- **Framework:** React Native with Expo
+- **Navigation:** React Navigation (Stack Navigator)
+- **State Management:** Context API (AuthContext)
+- **UI:** Custom components with responsive design
+- **Styling:** StyleSheet with theme system
+- **Platform:** Web, iOS, Android support
+
+### Database Schema
+- **Users:** name, email, password, role, accountStatus, profile
+- **Suits:** name, description, basePrice, category, availableFabrics, availableColors, availableStyles, customizationOptions, tags, tailor reference
+- **Orders:** customer, suit, tailor, selectedFabric, selectedColor, selectedStyle, totalPrice, status, timestamps
+
+## API Endpoints
+
+### Authentication
+- `POST /auth/register` - Register new user
+- `POST /auth/login` - Login user
+- `POST /auth/logout` - Logout user
+- `POST /auth/refresh` - Refresh access token
+- `POST /auth/google` - Google OAuth login
+- `POST /auth/apple` - Apple Sign In
+
+### Users
+- `GET /users` - Get all users (admin only)
+- `GET /users/:id` - Get user by ID
+- `PATCH /users/:id` - Update user
+- `DELETE /users/:id` - Delete user
+- `POST /users/tailor` - Create tailor account (admin only)
+- `PATCH /users/:id/suspend` - Suspend user
+- `PATCH /users/:id/activate` - Activate user
+
+### Suits
+- `GET /suits` - Get all suits
+- `GET /suits/:id` - Get suit by ID
+- `GET /suits/tailor/my-suits` - Get tailor's suits
+- `POST /suits` - Create suit (tailor only)
+- `PATCH /suits/:id` - Update suit (tailor only)
+- `DELETE /suits/:id` - Delete suit (tailor only)
+
+### Orders
+- `GET /orders/my-orders` - Get customer's orders
+- `GET /orders/tailor` - Get tailor's orders
+- `GET /orders/:id` - Get order by ID
+- `POST /orders` - Create order
+- `PATCH /orders/:id/status` - Update order status
+- `PATCH /orders/:id/cancel` - Cancel order
+
+## Development Setup
+
+### Backend Requirements
+- Node.js 22+
+- MongoDB 6.0+
+- npm or yarn
+
+### Frontend Requirements
+- Node.js 20+
+- Expo CLI
+- npm or yarn
+
+### Environment Variables
+
+**Backend (.env):**
+```
+MONGO_URI=mongodb://localhost:27017/3drobe
+JWT_SECRET=your-secret-key
+JWT_EXPIRES_IN=7d
+JWT_REFRESH_SECRET=your-refresh-secret
+JWT_REFRESH_EXPIRES_IN=30d
+PORT=3000
+NODE_ENV=development
+```
+
+**Frontend (.env):**
+```
+EXPO_PUBLIC_API_URL=http://localhost:3000
+```
+
+## Known Limitations
+
+- **Order placement currently non-functional** (backend endpoint integration issue)
+- Email verification emails not sent (requires SMTP configuration)
+- 3D body scanning feature placeholder (future implementation)
+- Measurements entry manual only (full scanning coming in Sprint 2)
+- Payment integration not yet implemented
+- Push notifications not configured
+- No real-time order updates (polling only)
+
+## Technologies Used
+
+### Backend
+- NestJS 10.x
+- MongoDB 6.x with Mongoose
+- Passport JWT
+- bcrypt
+- class-validator
+- Swagger/OpenAPI
+- Docker
+
+### Frontend
+- React Native
+- Expo SDK 52
+- React Navigation 6
+- AsyncStorage
+- Expo Linear Gradient
+- Ionicons
+
+## For Detailed Setup
+
+- **Backend Development:** See `backend/README.md`
+- **Frontend Development:** See `frontend/README.md`
+- **Quick Demo Setup:** See `/src/sprint1_product/README.md`
