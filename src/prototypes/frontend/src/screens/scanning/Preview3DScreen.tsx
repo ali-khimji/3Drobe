@@ -12,6 +12,7 @@ import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../../styles/theme';
+import { showAlert } from "../../utils/platform";
 
 type Preview3DRouteParams = {
   images: any[];
