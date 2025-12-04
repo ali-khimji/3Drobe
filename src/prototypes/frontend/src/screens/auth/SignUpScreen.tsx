@@ -21,6 +21,7 @@ import AppleAuthButton from '../../components/auth/AppleAuthButton';
 import Alert from '../../components/ui/Alert';
 import { useAuth } from '../../context/AuthContext';
 import { colors, spacing, typography } from '../../styles/theme';
+import { showAlert } from '../../utils/platform';
 
 type SignUpScreenNavigationProp = StackNavigationProp<RootStackParamList, 'SignUp'>;
 
@@ -120,13 +121,18 @@ export default function SignUpScreen() {
     if (result.requiresVerification) {
       setIsSubmitting(false);
       // Show success message and redirect to sign in
-      RNshowAlert(
+      showAlert(
         'Registration Successful!',
         'Please check your email to verify your account before signing in.',
         [
           {
             text: 'OK',
-            onPress: () => navigation.navigate('SignIn'),
+            onPress: () => {
+              // Use setTimeout to ensure navigation happens after alert dismisses
+              setTimeout(() => {
+                navigation.navigate('SignIn');
+              }, 100);
+            },
           },
         ]
       );
@@ -140,13 +146,18 @@ export default function SignUpScreen() {
     
     if (!signInResult.success) {
       // Registration succeeded but auto sign-in failed, redirect to sign in page
-      RNshowAlert(
+      showAlert(
         'Registration Successful!',
         'Please sign in with your new account.',
         [
           {
             text: 'OK',
-            onPress: () => navigation.navigate('SignIn'),
+            onPress: () => {
+              // Use setTimeout to ensure navigation happens after alert dismisses
+              setTimeout(() => {
+                navigation.navigate('SignIn');
+              }, 100);
+            },
           },
         ]
       );
@@ -352,3 +363,4 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
 });
+

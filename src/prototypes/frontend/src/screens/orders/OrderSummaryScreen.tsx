@@ -33,46 +33,12 @@ export default function OrderSummaryScreen() {
   const total = subtotal + tailoringFee;
 
   const handlePlaceOrder = async () => {
-    setLoading(true);
-    try {
-      const orderData: CreateOrderData = {
-        suitTemplateId: suit._id,
-        measurementId: 'temp-measurement-id', // TODO: Get from user's saved measurements
-        selectedFabric: {
-          fabricId: fabric.id,
-          name: fabric.name,
-          priceModifier: fabric.priceModifier,
-        },
-        selectedStyle: {
-          styleId: style.id,
-          name: style.name,
-          priceModifier: 0,
-        },
-        selectedColor: color.name,
-        customizations: {
-          specialInstructions: '',
-        },
-        deliveryAddress: {
-          // Default delivery address (user can update later)
-          street: '123 Main Street',
-          city: 'Toronto',
-          state: 'Ontario',
-          postalCode: 'M5V 3A8',
-          country: 'Canada',
-        },
-      };
-
-      const result = await ordersService.createOrder(orderData);
-      if (result.success && result.data) {
-        navigation.navigate('OrderConfirmation', { orderId: result.data._id });
-      } else {
-        showAlert('Error', result.error?.message || 'Failed to place order. Please try again.');
-      }
-    } catch (error: any) {
-      showAlert('Error', error.message || 'Failed to place order. Please try again.');
-    } finally {
-      setLoading(false);
-    }
+    // Disable order placement for now - feature not implemented
+    showAlert(
+      'Coming Soon',
+      'Order placement will be available in a future update. This feature is currently under development.',
+      [{ text: 'OK' }]
+    );
   };
 
   const SummaryItem = ({ label, value, subtext }: { label: string, value: string, subtext?: string }) => (
