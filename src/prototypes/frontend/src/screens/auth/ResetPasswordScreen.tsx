@@ -18,6 +18,7 @@ import GlowButton from '../../components/ui/GlowButton';
 import Alert from '../../components/ui/Alert';
 import { colors, spacing, typography } from '../../styles/theme';
 import { authService } from '../../services/authService';
+import { showAlert } from '../../utils/platform';
 import { RootStackParamList } from '../../navigation/types';
 
 type ResetPasswordScreenRouteProp = RouteProp<RootStackParamList, 'ResetPassword'>;
@@ -69,13 +70,18 @@ export default function ResetPasswordScreen() {
     if (!result.success) {
       setError(result.error?.message || 'Failed to reset password');
     } else {
-      RNshowAlert(
+      showAlert(
         'Password Reset Successful',
         'Your password has been reset. You can now sign in with your new password.',
         [
           {
             text: 'OK',
-            onPress: () => navigation.navigate('SignIn' as never),
+            onPress: () => {
+              // Use setTimeout to ensure navigation happens after alert dismisses
+              setTimeout(() => {
+                navigation.navigate('SignIn' as never);
+              }, 100);
+            },
           },
         ]
       );

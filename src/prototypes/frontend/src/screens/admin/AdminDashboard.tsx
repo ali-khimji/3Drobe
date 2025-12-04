@@ -17,7 +17,6 @@ import {
   MenuCard, 
   StatCard, 
   DashboardHeader, 
-  SignOutButton, 
   RoleBadge,
   SectionTitle,
   AppVersion 
@@ -35,7 +34,7 @@ interface DashboardStats {
 
 export default function AdminDashboard() {
   const navigation = useNavigation<AdminDashboardNavigationProp>();
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const [stats, setStats] = useState<DashboardStats>({
     totalUsers: 0,
     activeTailors: 0,
@@ -143,21 +142,6 @@ export default function AdminDashboard() {
               color="#e74c3c"
             />
           </View>
-
-          {/* Account Section */}
-          <SectionTitle title="Account" style={styles.sectionTitle} />
-          <View style={styles.menuGrid}>
-            <MenuCard
-              icon="person-outline"
-              title="Account Settings"
-              subtitle="Manage your profile"
-              onPress={() => navigation.navigate('AccountSettings')}
-              color="#3498db"
-            />
-          </View>
-
-          {/* Sign Out Button */}
-          <SignOutButton onPress={signOut} />
 
           {/* App Version */}
           <AppVersion />
