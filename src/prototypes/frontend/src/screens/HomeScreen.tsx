@@ -17,7 +17,6 @@ import SuitAnimation from '../components/animations/SuitAnimation';
 import { 
   MenuCard, 
   DashboardHeader, 
-  SignOutButton, 
   SectionTitle,
   AppVersion 
 } from '../components/dashboard/DashboardComponents';
@@ -27,7 +26,7 @@ type HomeScreenNavigationProp = StackNavigationProp<RootStackParamList, 'Home'>;
 
 export default function HomeScreen() {
   const navigation = useNavigation<HomeScreenNavigationProp>();
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const { width } = useWindowDimensions();
   const isWideScreen = width > 500;
   
@@ -141,19 +140,7 @@ export default function HomeScreen() {
             onPress={() => navigation.navigate('OrderHistory')}
             color="#3498db"
           />
-
-          {/* Account Settings */}
-          <MenuCard
-            icon="person-outline"
-            title="Account Settings"
-            subtitle="Manage your profile"
-            onPress={() => navigation.navigate('AccountSettings')}
-            color="#e74c3c"
-          />
         </View>
-
-        {/* Sign Out Button */}
-        <SignOutButton onPress={signOut} />
 
         {/* App Version */}
         <AppVersion />

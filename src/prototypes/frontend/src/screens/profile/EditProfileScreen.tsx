@@ -21,6 +21,7 @@ import { usersService } from '../../services/usersService';
 import FormInput from '../../components/ui/FormInput';
 import GlowButton from '../../components/ui/GlowButton';
 import { colors, spacing, typography, shadows } from '../../styles/theme';
+import { showAlert } from '../../utils/platform';
 
 type EditProfileNavigationProp = StackNavigationProp<RootStackParamList, 'EditProfile'>;
 
@@ -135,7 +136,15 @@ export default function EditProfileScreen() {
       
       if (result.success) {
         showAlert('Success', 'Profile updated successfully', [
-          { text: 'OK', onPress: () => navigation.goBack() }
+          { 
+            text: 'OK', 
+            onPress: () => {
+              // Use setTimeout to ensure navigation happens after alert dismisses
+              setTimeout(() => {
+                navigation.goBack();
+              }, 100);
+            }
+          }
         ]);
       } else {
         showAlert('Error', result.error?.message || 'Failed to update profile');
