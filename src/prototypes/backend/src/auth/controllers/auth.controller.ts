@@ -9,6 +9,7 @@ import {
   Res,
   Req,
   UseGuards,
+  Logger,
 } from '@nestjs/common';
 import { AuthService } from '../services/auth.service';
 import { RegisterDto } from '../dto/register.dto';
@@ -24,6 +25,8 @@ import { join } from 'path';
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
   constructor(private readonly authService: AuthService) {}
 
   // -------------------------------------------------
@@ -90,9 +93,33 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Password reset successfully', schema: { properties: { message: { type: 'string', example: 'Password has been reset successfully.' } } } })
   @ApiResponse({ status: 400, description: 'Invalid or expired token' })
   async resetPassword(@Body() body: ResetPasswordDto) {
-    return await this.authService.resetPassword(body.token, body.newPassword);
+    // Log minimal info to help debug incoming requests (never log raw passwords in production)
+    this.logger.log(
+      `Reset password request received — token present: ${!!body?.token}, newPassword length: ${body?.newPassword?.length ?? 0}`,
+    );
+
+    try {
+      const result = await this.authService.resetPassword(body.token, body.newPassword);
+      this.logger.log('Password reset successful');
+      return result;
+    } catch (err) {
+      this.logger.error('Password reset failed', err?.stack ?? err);
+      // Re-throw the error so Nest's exception filters return the correct HTTP response
+      throw err;
+    }
   }
 
+  // -------------------------------------------------
+  // SERVE RESET PASSWORD PAGE
+  // -------------------------------------------------
+  @Get('reset-password')
+  @ApiOperation({ summary: 'Serve reset password page' })
+  @ApiResponse({ status: 200, description: 'Reset password page' })
+  async serveResetPassword(@Query('token') token: string, @Res() res: any) {
+    return res.sendFile(join(process.cwd(), 'public', 'reset-password.html'));
+  }
+
+  
   // -------------------------------------------------
   // LOGIN WITH GOOGLE
   // -------------------------------------------------
