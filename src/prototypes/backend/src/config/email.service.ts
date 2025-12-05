@@ -56,7 +56,8 @@ export class EmailService {
   }
 
   async sendPasswordResetEmail(to: string, token: string): Promise<boolean> {
-    const resetUrl = `${process.env.BACKEND_URL}/reset-password?token=${token}`;
+    // Controller serves the reset page at /auth/reset-password — include the /auth prefix
+    const resetUrl = `${process.env.BACKEND_URL}/auth/reset-password?token=${token}`;
 
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
