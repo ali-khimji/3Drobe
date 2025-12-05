@@ -31,6 +31,7 @@ async function bootstrap() {
     .addBearerAuth()
     .build();
 
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('swagger', app, document);
 
