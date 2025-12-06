@@ -337,4 +337,34 @@ export class AuthService {
 
     return { message: 'Password has been reset successfully.' };
   }
+
+  // -----------------------------------
+  // CHANGE PASSWORD (AUTHENTICATED USER)
+  // -----------------------------------
+  async changePassword(userId: string, oldPassword: string, newPassword: string) {
+    const user = await this.usersService.findById(userId);
+
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    // Check if user has a password (OAuth users might not have one)
+    if (!user.password) {
+      throw new BadRequestException('Cannot change password for OAuth-authenticated accounts');
+    }
+
+    // Verify old password
+    const isPasswordValid = await bcrypt.compare(oldPassword, user.password);
+    if (!isPasswordValid) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+
+    // Hash and save new password
+    const hashed = await bcrypt.hash(newPassword, 10);
+    user.password = hashed;
+    await user.save();
+
+    return { message: 'Password has been changed successfully.' };
+  }
 }
+

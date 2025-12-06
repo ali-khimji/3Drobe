@@ -10,25 +10,25 @@ import {
   Alert as RNAlert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { StackNavigationProp } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import FormInput from '../../components/ui/FormInput';
 import GlowButton from '../../components/ui/GlowButton';
 import Alert from '../../components/ui/Alert';
+import PasswordRequirementsComponent, { isPasswordValid } from '../../components/ui/PasswordRequirements';
 import { colors, spacing, typography } from '../../styles/theme';
 import { authService } from '../../services/authService';
 import { showAlert } from '../../utils/platform';
 import { RootStackParamList } from '../../navigation/types';
 
-type ResetPasswordScreenRouteProp = RouteProp<RootStackParamList, 'ResetPassword'>;
+type ResetPasswordScreenNavigationProp = StackNavigationProp<RootStackParamList, 'ResetPassword'>;
 
 export default function ResetPasswordScreen() {
-  const navigation = useNavigation();
-  const route = useRoute<ResetPasswordScreenRouteProp>();
-  
-  const token = route.params?.token || '';
+  const navigation = useNavigation<ResetPasswordScreenNavigationProp>();
 
+  const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -41,13 +41,13 @@ export default function ResetPasswordScreen() {
   const handleResetPassword = async () => {
     setError(null);
 
-    if (!newPassword || !confirmPassword) {
+    if (!oldPassword || !newPassword || !confirmPassword) {
       setError('Please fill in all fields');
       return;
     }
 
-    if (newPassword.length < 6) {
-      setError('Password must be at least 6 characters');
+    if (!isPasswordValid(newPassword)) {
+      setError('New password does not meet requirements');
       return;
     }
 
@@ -56,31 +56,23 @@ export default function ResetPasswordScreen() {
       return;
     }
 
-    if (!token) {
-      setError('Invalid reset token. Please request a new password reset link.');
-      return;
-    }
-
     setIsSubmitting(true);
     
-    const result = await authService.resetPassword(token, newPassword);
+    const result = await authService.changePassword(oldPassword, newPassword);
     
     setIsSubmitting(false);
     
     if (!result.success) {
-      setError(result.error?.message || 'Failed to reset password');
+      setError(result.error?.message || 'Failed to change password');
     } else {
       showAlert(
-        'Password Reset Successful',
-        'Your password has been reset. You can now sign in with your new password.',
+        'Password Changed Successfully',
+        'Your password has been updated.',
         [
           {
             text: 'OK',
             onPress: () => {
-              // Use setTimeout to ensure navigation happens after alert dismisses
-              setTimeout(() => {
-                navigation.navigate('SignIn' as never);
-              }, 100);
+              navigation.goBack();
             },
           },
         ]
@@ -111,11 +103,17 @@ export default function ResetPasswordScreen() {
           <View style={styles.header}>
             <TouchableOpacity
               style={styles.backButton}
-              onPress={() => navigation.navigate('SignIn' as never)}
+              onPress={() => navigation.goBack()}
+              disabled={isSubmitting}
+              activeOpacity={isSubmitting ? 1 : 0.7}
             >
-              <Ionicons name="arrow-back" size={24} color={colors.primary} />
+              <Ionicons 
+                name="arrow-back" 
+                size={24} 
+                color={isSubmitting ? colors.textSecondary : colors.primary} 
+              />
             </TouchableOpacity>
-            <Text style={styles.headerTitle}>Reset Password</Text>
+            <Text style={styles.headerTitle}>Change Password</Text>
             <View style={{ width: 40 }} />
           </View>
 
@@ -129,10 +127,21 @@ export default function ResetPasswordScreen() {
             </View>
 
             <Text style={styles.description}>
-              Enter your new password below.
+              Enter your current password and choose a new one.
             </Text>
 
             {error && <Alert type="error" message={error} />}
+
+            <FormInput
+              label="Current Password"
+              placeholder="••••••••"
+              value={oldPassword}
+              onChangeText={(text) => {
+                setOldPassword(text);
+                if (error) setError(null);
+              }}
+              secureTextEntry
+            />
 
             <FormInput
               label="New Password"
@@ -143,7 +152,10 @@ export default function ResetPasswordScreen() {
                 if (error) setError(null);
               }}
               secureTextEntry
+              error={newPassword.length > 0 && !isPasswordValid(newPassword) ? 'Password does not meet requirements' : undefined}
             />
+
+            <PasswordRequirementsComponent password={newPassword} />
 
             <FormInput
               label="Confirm New Password"
@@ -159,18 +171,11 @@ export default function ResetPasswordScreen() {
             />
 
             <GlowButton
-              label={isSubmitting ? 'Resetting...' : 'Reset Password'}
+              label={isSubmitting ? 'Changing...' : 'Change Password'}
               onPress={handleResetPassword}
               loading={isSubmitting}
               disabled={isSubmitting}
             />
-
-            <TouchableOpacity 
-              style={styles.linkContainer}
-              onPress={() => navigation.navigate('SignIn' as never)}
-            >
-              <Text style={styles.link}>Back to Sign In</Text>
-            </TouchableOpacity>
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -230,14 +235,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: spacing.xl,
     lineHeight: 24,
-  },
-  linkContainer: {
-    marginTop: spacing.lg,
-    alignItems: 'center',
-  },
-  link: {
-    color: colors.textLink,
-    fontSize: typography.md,
-    fontWeight: typography.medium,
   },
 });
