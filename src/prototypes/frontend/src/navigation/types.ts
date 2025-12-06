@@ -31,7 +31,7 @@ export type RootStackParamList = {
   SignIn: undefined;
   SignOut: undefined;
   ChangePassword: undefined;
-  ResetPassword: { token: string };
+  ResetPassword: undefined;
   // App screens
   Home: undefined;
   Scanner: undefined;

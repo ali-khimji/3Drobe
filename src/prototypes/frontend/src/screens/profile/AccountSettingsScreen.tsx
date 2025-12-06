@@ -160,7 +160,7 @@ export default function AccountSettingsScreen() {
             icon="lock-closed-outline"
             title="Change Password"
             subtitle="Update your password"
-            onPress={() => navigation.navigate('ChangePassword')}
+            onPress={() => navigation.navigate('ResetPassword')}
           />
         </View>
 

@@ -4,8 +4,8 @@ import { ActivityIndicator, View } from 'react-native';
 import WelcomeScreen from '../screens/auth/WelcomeScreen';
 import SignUpScreen from '../screens/auth/SignUpScreen';
 import SignInScreen from '../screens/auth/SignInScreen';
-import ChangePasswordScreen from '../screens/profile/ChangePasswordScreen';
-import ResetPasswordScreen from '../screens/auth/ResetPasswordScreen';
+import ChangePasswordScreen from '../screens/auth/ChangePasswordScreen';
+import ResetPasswordScreen from '../screens/profile/ResetPasswordScreen';
 import HomeScreen from '../screens/HomeScreen';
 import ScannerScreen from '../screens/scanning/ScannerScreen';
 import Preview3DScreen from '../screens/scanning/Preview3DScreen';
@@ -75,7 +75,7 @@ export function AppStack({ userRole }: AppStackProps) {
       <Stack.Screen name="Preview3D" component={Preview3DScreen} />
       <Stack.Screen name="AccountSettings" component={AccountSettingsScreen} />
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
-      <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
+      <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
       <Stack.Screen name="Measurements" component={MeasurementsScreen} />
       <Stack.Screen name="SuitCatalog" component={SuitCatalogScreen} />
       <Stack.Screen name="AdminDashboard" component={AdminDashboard} />

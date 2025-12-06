@@ -19,6 +19,7 @@ import GlowButton from '../../components/ui/GlowButton';
 import GoogleAuthButton from '../../components/auth/GoogleAuthButton';
 import AppleAuthButton from '../../components/auth/AppleAuthButton';
 import Alert from '../../components/ui/Alert';
+import PasswordRequirementsComponent, { PASSWORD_REQUIREMENTS, isPasswordValid } from '../../components/ui/PasswordRequirements';
 import { useAuth } from '../../context/AuthContext';
 import { colors, spacing, typography } from '../../styles/theme';
 import { showAlert } from '../../utils/platform';
@@ -29,38 +30,6 @@ type SignUpScreenNavigationProp = StackNavigationProp<RootStackParamList, 'SignU
 const isValidEmail = (email: string): boolean => {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   return emailRegex.test(email);
-};
-
-// Password validation requirements
-const PASSWORD_REQUIREMENTS = [
-  { label: 'At least 8 characters', test: (p: string) => p.length >= 8 },
-  { label: 'One uppercase letter', test: (p: string) => /[A-Z]/.test(p) },
-  { label: 'One lowercase letter', test: (p: string) => /[a-z]/.test(p) },
-  { label: 'One number', test: (p: string) => /\d/.test(p) },
-  { label: 'One special character', test: (p: string) => /[!@#$%^&*(),.?":{}|<>]/.test(p) },
-];
-
-const PasswordRequirements = ({ password }: { password: string }) => {
-  if (!password) return null;
-  
-  return (
-    <View style={styles.requirementsContainer}>
-      <Text style={styles.requirementsTitle}>Password Requirements:</Text>
-      {PASSWORD_REQUIREMENTS.map((req, index) => {
-        const isMet = req.test(password);
-        return (
-          <View key={index} style={styles.requirementRow}>
-            <Text style={[styles.requirementIcon, isMet ? styles.requirementMet : styles.requirementUnmet]}>
-              {isMet ? '✓' : '○'}
-            </Text>
-            <Text style={[styles.requirementText, isMet ? styles.requirementMetText : styles.requirementUnmetText]}>
-              {req.label}
-            </Text>
-          </View>
-        );
-      })}
-    </View>
-  );
 };
 
 export default function SignUpScreen() {
@@ -95,15 +64,13 @@ export default function SignUpScreen() {
       return;
     }
 
-    if (!passwordsMatch) {
-      setError('Passwords do not match');
+    if (!isPasswordValid(password)) {
+      setError('Please meet all password requirements');
       return;
     }
 
-    // Check all password requirements
-    const unmetRequirements = PASSWORD_REQUIREMENTS.filter(req => !req.test(password));
-    if (unmetRequirements.length > 0) {
-      setError('Please meet all password requirements');
+    if (!passwordsMatch) {
+      setError('Passwords do not match');
       return;
     }
 
@@ -227,9 +194,10 @@ export default function SignUpScreen() {
             value={password}
             onChangeText={clearErrorOnChange(setPassword)}
             secureTextEntry
+            error={password.length > 0 && !isPasswordValid(password) ? 'Password does not meet requirements' : undefined}
           />
 
-          <PasswordRequirements password={password} />
+          <PasswordRequirementsComponent password={password} />
 
           <FormInput
             label="Confirm Password"
@@ -324,43 +292,6 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     marginHorizontal: spacing.md,
     fontSize: typography.sm,
-  },
-  requirementsContainer: {
-    marginBottom: spacing.md,
-    padding: spacing.sm,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderRadius: 8,
-  },
-  requirementsTitle: {
-    color: colors.textMuted,
-    fontSize: typography.xs,
-    marginBottom: spacing.xs,
-    fontWeight: typography.bold,
-  },
-  requirementRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 2,
-  },
-  requirementIcon: {
-    fontSize: typography.sm,
-    marginRight: spacing.xs,
-    width: 16,
-  },
-  requirementText: {
-    fontSize: typography.xs,
-  },
-  requirementMet: {
-    color: colors.success,
-  },
-  requirementUnmet: {
-    color: colors.textMuted,
-  },
-  requirementMetText: {
-    color: colors.text,
-  },
-  requirementUnmetText: {
-    color: colors.textMuted,
   },
 });
 
