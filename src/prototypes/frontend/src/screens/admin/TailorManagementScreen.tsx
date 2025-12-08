@@ -11,6 +11,8 @@ import {
   ActivityIndicator,
   RefreshControl,
   ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,9 +22,7 @@ import { colors, spacing, typography, borderRadius } from '../../styles/theme';
 import { usersService, User, CreateTailorData } from '../../services/usersService';
 import FormInput from '../../components/ui/FormInput';
 import { showAlert } from '../../utils/platform';
-
-// Password validation regex
-const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+import { isPasswordValid } from '../../components/ui/PasswordRequirements';
 
 export default function TailorManagementScreen() {
   const navigation = useNavigation();
@@ -39,6 +39,7 @@ export default function TailorManagementScreen() {
   const [newTailorName, setNewTailorName] = useState('');
   const [newTailorEmail, setNewTailorEmail] = useState('');
   const [newTailorPassword, setNewTailorPassword] = useState('');
+  const [newTailorConfirmPassword, setNewTailorConfirmPassword] = useState('');
   const [newTailorPhone, setNewTailorPhone] = useState('');
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({});
 
@@ -79,6 +80,7 @@ export default function TailorManagementScreen() {
     setNewTailorName('');
     setNewTailorEmail('');
     setNewTailorPassword('');
+    setNewTailorConfirmPassword('');
     setNewTailorPhone('');
     setFormErrors({});
   };
@@ -98,8 +100,14 @@ export default function TailorManagementScreen() {
 
     if (!newTailorPassword) {
       errors.password = 'Password is required';
-    } else if (!PASSWORD_REGEX.test(newTailorPassword)) {
-      errors.password = 'Password must be 8+ chars with uppercase, lowercase, number, and special char';
+    } else if (!isPasswordValid(newTailorPassword)) {
+      errors.password = 'Password does not meet requirements';
+    }
+
+    if (!newTailorConfirmPassword) {
+      errors.confirmPassword = 'Please confirm password';
+    } else if (newTailorPassword !== newTailorConfirmPassword) {
+      errors.confirmPassword = 'Passwords do not match';
     }
 
     setFormErrors(errors);
@@ -339,15 +347,22 @@ export default function TailorManagementScreen() {
         <Modal
           visible={isModalVisible}
           animationType="slide"
-          transparent={true}
+          transparent={false}
           onRequestClose={() => {
             setIsModalVisible(false);
             resetForm();
           }}
         >
-          <View style={styles.modalOverlay}>
+          <KeyboardAvoidingView 
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.modalOverlay}
+          >
             <View style={styles.modalContent}>
-              <ScrollView showsVerticalScrollIndicator={false}>
+              <ScrollView 
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={styles.modalScrollContent}
+              >
                 <Text style={styles.modalTitle}>Add New Tailor</Text>
                 <Text style={styles.modalSubtitle}>
                   Create a tailor account. Login credentials will be emailed to them.
@@ -378,6 +393,15 @@ export default function TailorManagementScreen() {
                   onChangeText={setNewTailorPassword}
                   secureTextEntry
                   error={formErrors.password}
+                />
+
+                <FormInput
+                  label="Confirm Password *"
+                  placeholder="Re-enter password"
+                  value={newTailorConfirmPassword}
+                  onChangeText={setNewTailorConfirmPassword}
+                  secureTextEntry
+                  error={formErrors.confirmPassword}
                 />
 
                 <FormInput
@@ -414,13 +438,13 @@ export default function TailorManagementScreen() {
                 </View>
               </ScrollView>
             </View>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
 
         {/* View Tailor Details Modal */}
         <Modal
           animationType="fade"
-          transparent={true}
+          transparent={false}
           visible={viewModalVisible}
           onRequestClose={() => setViewModalVisible(false)}
         >
@@ -692,7 +716,7 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    backgroundColor: 'rgba(0, 0, 0, 0.85)',
     justifyContent: 'center',
     padding: spacing.lg,
   },
@@ -700,9 +724,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: borderRadius.lg,
     padding: spacing.xl,
-    maxHeight: '80%',
+    maxHeight: '85%',
     borderWidth: 1,
     borderColor: colors.borderLight,
+  },
+  modalScrollContent: {
+    paddingBottom: spacing.md,
   },
   modalTitle: {
     fontSize: typography.xl,
@@ -756,7 +783,7 @@ const styles = StyleSheet.create({
   // View Tailor Modal Styles
   viewModalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    backgroundColor: 'rgba(0, 0, 0, 0.85)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: spacing.lg,

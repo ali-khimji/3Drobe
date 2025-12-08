@@ -1,7 +1,35 @@
 # Sprint 1 Feature Documentation
 
 ## Overview
-Sprint 1 focused on delivering the core foundation of the 3Drobe platform: user authentication, role-based access control, suit catalog management, and order workflow.
+Sprint 1 delivered the core foundation of the 3Drobe platform: complete user authentication system, role-based access control (Customer, Tailor, Admin), suit catalog browsing and customization, full order workflow, tailor catalog management, and admin dashboards. Also included basic 3D scanning UI (captures images but doesn't process them).
+
+**What Was Planned vs. Delivered:**
+- ✅ **Fully Delivered:** Authentication, profiles, suit catalog, orders, admin features
+- ⚠️ **Partially Delivered:** 3D scanning (UI captures 150 images but no backend processing)
+- 🔬 **In Development:** Python scanning backend (significant progress but not integrated)
+- ❌ **Not Delivered:** 3D model generation, measurement extraction, payment processing
+
+### Sprint 1 Scope Reality
+
+Sprint 1 was initially planned with ambitious goals including full 3D body scanning, model generation, and automated measurements. During development, we discovered that implementing production-quality 3D reconstruction was significantly more complex than anticipated and would require more time than available in a single sprint.
+
+**What We Accomplished:**
+- ✅ Complete end-to-end suit ordering platform (authentication, catalog, orders, admin features)
+- ✅ Basic 3D scanning UI in the mobile app (camera capture with voice guidance)
+- ✅ Substantial progress on Python-based scanning backend (image loading, ArUco scale detection, person segmentation, scan quality evaluation)
+- ⚠️ Scanning backend modules are functional but incomplete and not yet integrated with the NestJS API
+
+**Why We Didn't Complete Full 3D Scanning:**
+1. **Technical Complexity:** 3D body reconstruction requires advanced computer vision (SMPL body models, multi-view fitting, depth estimation) that takes weeks to implement correctly
+2. **Dependency Challenges:** Python libraries (OpenCV, SAM2, PyTorch) have complex version compatibility requirements
+3. **Integration Hurdles:** Connecting Python pipeline to Node.js backend requires careful architecture (message queues, file storage, async processing)
+4. **Sprint Prioritization:** We chose to deliver a fully functional ordering platform rather than a half-working scanning system
+
+**Current State of Scanning Backend:**
+- Located in: `/src/prototypes/scanner/`
+- Implemented modules: Image loader, ArUco marker detection, GrabCut/SAM2 segmentation, scan quality metrics, view selection
+- Missing integration: No REST endpoint in NestJS, no database storage, no connection to frontend
+- Status: Proof-of-concept stage, requires Sprint 2+ for production readiness
 
 ## Features Delivered
 
@@ -65,7 +93,112 @@ Sprint 1 focused on delivering the core foundation of the 3Drobe platform: user 
   - As a customer, I can customize my suit selection
   - As a customer, I can see how customization affects price
 
-### 3. Order Management System
+### 3. Profile Management
+
+#### User Profile
+- **Functionality:** Customers can manage their profile information
+- **Features:**
+  - Edit name and contact information
+  - Update delivery address (street, city, state, postal code, country)
+  - Manage style preferences (preferred colors, styles, formal vs casual)
+  - View account information (email, role, account status)
+- **User Stories Completed:**
+  - ✅ As a customer, I can update my profile
+  - ✅ As a customer, I can save delivery addresses
+  - ✅ As a customer, I can set style preferences
+
+#### Account Settings
+- **Functionality:** Manage account security and preferences
+- **Features:**
+  - Change password with validation
+  - View account status
+  - Delete account option
+  - Sign out functionality
+- **User Stories Completed:**
+  - ✅ As a user, I can change my password
+  - ✅ As a user, I can delete my account
+  - ✅ As a user, I can manage account settings
+
+### 4. 3D Scanning System (Partial Implementation)
+
+#### Scanner Interface (Frontend)
+- **Functionality:** Guided camera capture for body scanning
+- **Features:**
+  - Camera permission handling
+  - 10-second countdown with voice instructions
+  - Captures 150 images during 360° rotation
+  - Real-time progress indicator
+  - Voice guidance ("Stand in A-pose", "Begin rotating slowly", etc.)
+  - Cancel/stop functionality
+- **Limitations:**
+  - ⚠️ Images are captured but NOT sent to backend
+  - ⚠️ No 3D model generation
+  - ⚠️ No measurement extraction
+  - ⚠️ No storage or processing pipeline
+- **User Stories Partially Completed:**
+  - ⚠️ As a customer, I can use my camera to scan my body (UI only)
+  - ❌ As a system, I can generate a 3D model from photos (not implemented)
+  - ❌ As a system, I can extract measurements from scans (not implemented)
+
+#### Scanning Backend (Python - Not Integrated)
+- **Location:** `/src/prototypes/scanner/`
+- **Functionality:** Processing pipeline for body scans (proof-of-concept stage)
+- **Implemented Modules:**
+  - **Image Loader:** Loads and resizes images from directory, preserves aspect ratio
+  - **Scale Detection:** Multi-frame ArUco marker detection, computes pixels-per-mm with user height calibration
+  - **Person Segmentation:** GrabCut-based and SAM2-based segmentation options, mask cleaning with morphological operations
+  - **Scan Quality Evaluation:** Computes coverage, bbox statistics, edge touching detection, assigns quality grades (good/warn/bad)
+  - **View Selection:** Chooses best frames for multi-view fitting based on quality scores
+  - **Measurement Engine:** Basic height/shoulder/hip measurements from 2D masks (placeholder)
+- **Pipeline Architecture:**
+  - Modular design with separate pipeline stages
+  - Configuration-based execution (scan ID, scale type, output directory)
+  - Debug visualization support (saves intermediate results as images)
+  - JSON output with diagnostics and quality metrics
+- **Dependencies:**
+  - Python 3.10, OpenCV 4.8.1, NumPy, SAM2 (optional for advanced segmentation)
+  - Virtual environment setup with requirements.txt
+- **Current State:**
+  - ✅ Front-end modules working (loading, scale detection, segmentation, quality evaluation)
+  - ⚠️ Back-end modules incomplete (no SMPL body model fitting, no 3D reconstruction)
+  - ❌ Not integrated with NestJS API (no REST endpoints)
+  - ❌ Not connected to MongoDB (no database storage)
+  - ❌ Not accessible from React Native frontend
+- **Testing:**
+  - Command-line interface works: `python -m src.main <scan_id> <images_dir> aruco <height_cm> --output-dir <output>`
+  - Sample test data in `/src/prototypes/scanner/data/scans/`
+  - Produces placeholder mesh OBJ and diagnostics JSON
+- **Why Not Integrated:**
+  - Requires additional Sprint time to complete 3D reconstruction modules
+  - Integration requires async processing architecture (message queue, background workers)
+  - Need to design file storage strategy (S3, local filesystem)
+  - Must create NestJS endpoints to trigger Python pipeline and retrieve results
+- **User Stories Not Completed:**
+  - ❌ As a system, I can process scan images to generate a 3D body model
+  - ❌ As a system, I can extract accurate body measurements from scans
+  - ❌ As a customer, I can save my measurements for future orders
+
+**Future Work (Sprint 2+):**
+1. Complete SMPL body model fitting module
+2. Implement multi-view 3D reconstruction
+3. Extract tailor-grade measurements (chest, waist, inseam, sleeve length, etc.)
+4. Design async processing architecture (Celery, Bull queue, or similar)
+5. Create NestJS endpoints for scan submission and result retrieval
+6. Connect frontend to scanning API
+7. Add database models for scans and measurements
+8. Implement file storage for images and meshes
+
+#### 3D Preview Screen
+- **Functionality:** Placeholder screen after scanning
+- **Features:**
+  - Shows "3D Model Processing" message
+  - Displays count of captured images
+  - Navigation back to home
+- **Limitations:**
+  - ⚠️ No actual 3D model display
+  - ⚠️ No model generation backend
+
+### 5. Order Management System
 
 #### Customer Order Placement
 - **Functionality:** Complete order workflow from selection to confirmation
@@ -73,16 +206,18 @@ Sprint 1 focused on delivering the core foundation of the 3Drobe platform: user 
   1. Browse and select suit
   2. Customize fabric, color, style
   3. Review order summary with total price
-  4. ⚠️ Place order (currently non-functional - backend integration issue)
+  4. Place order with delivery address
   5. Receive order confirmation with order ID
 - **Features:**
-  - Order history view (UI ready, pending backend fix)
-  - Order status tracking
+  - Order history view with status tracking
+  - Order status tracking (Pending → Confirmed → In-Progress → Ready → Completed)
   - Cancel pending orders
-- **User Stories Partially Completed:**
-  - ⚠️ As a customer, I can place an order for a custom suit (UI complete, backend issue)
-  - As a customer, I can view my order history (once orders can be placed)
-  - As a customer, I can cancel orders before they're confirmed
+  - Delivery address management
+- **User Stories Completed:**
+  - ✅ As a customer, I can place an order for a custom suit
+  - ✅ As a customer, I can view my order history
+  - ✅ As a customer, I can cancel pending orders
+  - ✅ As a customer, I can track order status
 
 #### Tailor Order Management
 - **Functionality:** Tailors can manage incoming orders
@@ -230,17 +365,22 @@ Sprint 1 focused on delivering the core foundation of the 3Drobe platform: user 
 
 ## Known Limitations & Future Work
 
+### Partially Implemented
+- **3D Body Scanning:** UI captures 150 images but no backend processing/storage
+- **Apple OAuth:** UI exists but backend integration incomplete
+
 ### Not Implemented in Sprint 1
-- 3D body scanning (placeholder UI only)
-- Measurement capture and storage (manual entry only)
+- 3D model generation and reconstruction
+- Automated measurement extraction from scans
+- Measurement storage and management (manual entry placeholder exists)
 - Payment processing integration
-- Real-time notifications
-- Email service integration (SMTP not configured)
+- Real-time notifications (push/email)
+- Email service integration for notifications (SMTP not configured)
 - Order messaging between customer and tailor
-- Suit preview/try-on functionality
-- Advanced search and filtering
-- Analytics and reporting
-- Mobile app deployment (iOS/Android stores)
+- 3D suit preview/try-on functionality
+- Advanced search and filtering for suits
+- Analytics and reporting dashboards
+- Mobile app deployment to iOS/Android stores
 
 ### Planned for Sprint 2
 - 3D body scanning integration

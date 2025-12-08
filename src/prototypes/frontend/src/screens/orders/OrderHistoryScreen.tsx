@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { colors, spacing, typography, borderRadius } from '../../styles/theme';
 import { ordersService, Order } from '../../services/ordersService';
+import { showAlert } from '../../utils/platform';
 
 export default function OrderHistoryScreen() {
   const navigation = useNavigation();

@@ -485,7 +485,7 @@ export default function CatalogManagementScreen() {
         <Modal
           visible={isModalVisible}
           animationType="slide"
-          transparent={true}
+          transparent={false}
           onRequestClose={() => {
             setIsModalVisible(false);
             resetForm();
@@ -506,6 +506,7 @@ export default function CatalogManagementScreen() {
                 showsHorizontalScrollIndicator={false}
                 style={styles.sectionTabs}
                 contentContainerStyle={styles.sectionTabsContent}
+                keyboardShouldPersistTaps="handled"
               >
                 {[
                   { key: 'basic', label: 'Basic', icon: 'document-text-outline' },
@@ -544,6 +545,7 @@ export default function CatalogManagementScreen() {
                 showsVerticalScrollIndicator={false}
                 style={styles.modalScrollContent}
                 contentContainerStyle={styles.modalScrollContentContainer}
+                keyboardShouldPersistTaps="handled"
               >
                 {/* Basic Info Section */}
                 {activeSection === 'basic' && (
@@ -993,7 +995,7 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.92)',
+    backgroundColor: 'rgba(0, 0, 0, 0.85)',
     justifyContent: 'center',
     padding: spacing.lg,
   },

@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { StackNavigationProp } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import FormInput from '../../components/ui/FormInput';
@@ -17,6 +18,7 @@ import GlowButton from '../../components/ui/GlowButton';
 import Alert from '../../components/ui/Alert';
 import { colors, spacing, typography } from '../../styles/theme';
 import { authService } from '../../services/authService';
+import { RootStackParamList } from '../../navigation/types';
 
 // Email validation regex
 const isValidEmail = (email: string): boolean => {
@@ -24,8 +26,10 @@ const isValidEmail = (email: string): boolean => {
   return emailRegex.test(email);
 };
 
+type ChangePasswordScreenNavigationProp = StackNavigationProp<RootStackParamList, 'ChangePassword'>;
+
 export default function ChangePasswordScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<ChangePasswordScreenNavigationProp>();
 
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -57,7 +61,7 @@ export default function ChangePasswordScreen() {
     } else {
       setMessage(result.data?.message || 'Password reset link sent to your email!');
       setTimeout(() => {
-        navigation.navigate('SignIn' as never);
+        navigation.navigate('SignIn');
       }, 3000);
     }
   };
@@ -90,7 +94,7 @@ export default function ChangePasswordScreen() {
             >
               <Ionicons name="arrow-back" size={24} color={colors.primary} />
             </TouchableOpacity>
-            <Text style={styles.headerTitle}>Reset Password</Text>
+            <Text style={styles.headerTitle}>Forgot Password</Text>
             <View style={{ width: 40 }} />
           </View>
 
@@ -131,9 +135,11 @@ export default function ChangePasswordScreen() {
 
             <TouchableOpacity 
               style={styles.linkContainer}
-              onPress={() => navigation.navigate('SignIn' as never)}
+              onPress={() => navigation.navigate('SignIn')}
+              disabled={isSubmitting}
+              activeOpacity={isSubmitting ? 1 : 0.7}
             >
-              <Text style={styles.link}>Back to Sign In</Text>
+              <Text style={[styles.link, isSubmitting && styles.linkDisabled]}>Back to Sign In</Text>
             </TouchableOpacity>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -203,5 +209,9 @@ const styles = StyleSheet.create({
     color: colors.textLink,
     fontSize: typography.md,
     fontWeight: typography.medium,
+  },
+  linkDisabled: {
+    color: colors.textSecondary,
+    opacity: 0.5,
   },
 });
