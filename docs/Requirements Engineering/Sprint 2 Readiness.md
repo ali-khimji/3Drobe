@@ -87,9 +87,8 @@ This document captures the **Sprint 2** scope, refined acceptance criteria, esti
 
 ## 3) Cross-Story Dependencies (Sprint 2)
 
-- **IN-01** (AWS Infrastructure) is prerequisite for all backend services and **SC-01** (Scan Backend), **TA-02** (Tailor Catalog)
 - **IN-02** (API Integration) depends on backend APIs being available and enables frontend features
-- **IN-03** (Deployment) depends on **IN-01** and enables production rollout
+- **IN-03** (Deployment) depends on **IN-01** (AWS Infrastructure) and enables production rollout
 - **SC-01** (Scan Backend Integration) is prerequisite for **SC-02** (3D Model Generation) and **SC-04** (Re-Scan)
 - **SC-02** enables **SC-03** (Secure Storage), **SC-04** (Re-Scan), **SC-05** (3D Suit Fitting), **RE-01** (Body-Based Recommendations), and **CU-01** (Style Toggle on Avatar)
 - **SC-05** (3D Suit Fitting) is prerequisite for **CU-01** (Style Toggle) → **CU-02** (Fabric Selection) → **CU-03** (Color & Pattern)
@@ -120,12 +119,13 @@ This document captures the **Sprint 2** scope, refined acceptance criteria, esti
 ### SC-02 — 3D Model Generation (Carryover, 5 SP)
 **Assigned:** Ali Alibhai
 
-- **Given** Python scanner triggered, **When** processing completes, **Then** mesh OBJ file and measurements JSON generated within 45s P95
+- **Given** Python scanner triggered, **When** processing completes, **Then** mesh OBJ file and measurements JSON generated within 3-5 minutes P95
 - **Given** measurements extracted, **When** saved to DB, **Then** include chest, waist, hip, shoulder, inseam with ±2.5cm accuracy
 - **Given** generation fails, **When** retries exhausted, **Then** user notified and can re-scan
+- **Given** 150+ rotation frames uploaded, **When** pipeline runs, **Then** SAM2 segmentation, view selection, scale estimation (ArUco + user height), and ROMP mesh generation complete successfully
 
-**Dependencies:** SC-01, GPU workers (AWS EC2/Lambda)  
-**Risk:** Complex computer vision → **Mitigation:** Pre-trained SMPL model, buffer time
+**Dependencies:** SC-01, GPU workers (AWS EC2/Lambda), SAM2 segmentation model, ROMP body model  
+**Risk:** Complex computer vision pipeline with multiple stages → **Mitigation:** Pre-trained SAM2 and ROMP models, GPU acceleration, buffer time for processing
 
 ---
 
@@ -336,7 +336,7 @@ This document captures the **Sprint 2** scope, refined acceptance criteria, esti
 ## 6) Mapping to Business Value & Initial OKRs
 
 **Objective O1 — Integrate 3D scanning for accurate measurements**  
-- **KR1:** P95 scan capture to model preview ≤ **45s** (SC-01, SC-02)  
+- **KR1:** P95 scan capture to model preview ≤ **5 minutes** (SC-01, SC-02) - full pipeline with 150+ frames  
 - **KR2:** Measurement accuracy within **±2.5 cm** for ≥ **95%** of scans (SC-02)  
 - **KR3:** Scan upload success rate ≥ **98%** (SC-01, SC-03)
 
@@ -359,7 +359,7 @@ This document captures the **Sprint 2** scope, refined acceptance criteria, esti
 - **Availability:** Scanning pipeline **≥ 99.5%**; recommendation API **≥ 99.9%**
 - **Performance SLAs:**  
   - Scan upload **≤ 5s** for 150 images (SC-01)  
-  - Model generation **≤ 45s P95** (SC-02)  
+  - Model generation **≤ 5 minutes P95** (SC-02) - includes SAM2 segmentation, view selection, scale estimation, ROMP mesh generation  
   - Style toggle render **≤ 300ms P95** (CU-01, CU-02, CU-03)  
   - Recommendations load **≤ 800ms P95** (RE-01)  
   - Order status update visible to customer **≤ 2s** (TA-04)
@@ -412,7 +412,7 @@ This document captures the **Sprint 2** scope, refined acceptance criteria, esti
 | Backlog ID | Epic/Story Title | Priority | Story Points | Acceptance Criteria Example | Sprint Target | Assigned To | Dependencies | Risks & Mitigation + Contingencies |
 |---|---|---:|---:|---|---:|---|---|---|
 | **SC-01** | Scan Backend Integration (carryover) | 1 | **5** | **Given** user completes scan capture (150 images), **When** frontend sends images to `/api/scans/upload`, **Then** images validated and stored in S3 within 5s. | 2 | Ali Alibhai | AWS S3, Bull queue, Python scanner CLI | **Risk:** Large uploads timeout → **Mitigation:** Chunked upload, resumable uploads, progress tracking. |
-| **SC-02** | 3D Model Generation (carryover) | 1 | **5** | **Given** Python scanner triggered, **When** processing completes, **Then** mesh OBJ file and measurements JSON generated within 45s P95. | 2 | Ali Alibhai | SC-01, GPU workers (AWS EC2/Lambda) | **Risk:** Complex CV → **Mitigation:** Pre-trained SMPL model, buffer time. **Contingency:** Approximate rules; notify + queue. |
+| **SC-02** | 3D Model Generation (carryover) | 1 | **5** | **Given** Python scanner triggered with 150+ frames, **When** processing completes, **Then** mesh OBJ file and measurements JSON generated within 3-5 minutes P95 using SAM2 segmentation, view selection, scale estimation, and ROMP mesh generation. | 2 | Ali Alibhai | SC-01, GPU workers (AWS EC2/Lambda), SAM2 model, ROMP model | **Risk:** Complex multi-stage CV pipeline → **Mitigation:** Pre-trained SAM2 and ROMP models, GPU acceleration, buffer time. **Contingency:** Queue-based processing; notify user of delays. |
 | **SC-03** | Secure Scan Storage & Deletion | 1 | **3** | **Given** scan data uploaded, **When** stored, **Then** uses TLS 1.2+ in transit and AES-256 encryption at rest. | 2 | Ali Alibhai | AWS S3, KMS, IAM policies | **Risk:** GDPR compliance → **Mitigation:** Document retention policy, audit logs. |
 | **SC-04** | Re-Scan & Replace | 1 | **1** | **Given** existing scan, **When** I initiate re-scan, **Then** call SC-01 API again and new scan created. | 2 | Ali Alibhai | SC-01, SC-02, SC-03 | None significant. |
 | **SC-05** | 3D Suit Fitting on User Model | 1 | **8** | **Given** user's 3D body model generated, **When** suit style selected, **Then** suit mesh fitted to body dimensions within 2s P95. | 2 | Ali Khimji | SC-02, suit mesh assets | **Risk:** Complex mesh deformation → **Mitigation:** Parametric fitting algorithms; pre-compute deformation weights. |
