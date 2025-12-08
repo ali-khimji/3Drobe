@@ -188,3 +188,10 @@ desktop.ini
 !.vscode/settings.json
 !.vscode/extensions.json
 
+# Images
+*.jpg
+*.jpeg
+*.png
+*.gif
+
+
