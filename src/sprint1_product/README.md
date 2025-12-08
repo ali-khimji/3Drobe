@@ -248,6 +248,177 @@ docker-compose up --build
 - Tailor management (create tailor accounts)
 - System statistics dashboard
 
+# 📸 Scanner Component (In Development)
+
+Alongside the suit‑ordering system, the 3Drobe platform includes a **scanner pipeline** that converts a ~150‑frame guided rotation into:
+
+- Clean segmentation masks  
+- Selected key views  
+- True scale estimation using ArUco markers  
+- A full **SMPL body mesh**  
+- Body measurements used for custom tailoring  
+
+This scanner is a **separate service**.
+
+Full documentation:  
+👉 `src/prototypes/scanner/README.md`
+
+### Current Scanner Progress
+
+- Pipeline architecture built in Python  
+- Modules for segmentation, SAM2 support, view selection, scale estimation  
+- Dummy pipeline produces:
+  - `mesh.obj`
+  - `measurements.json`
+- Integration with UI will occur in future sprints  
+
+# Instructions to Run Scanner in CMD (Windows Only — GPU or CPU)
+
+This is not required or related to running the frontend.  
+These steps apply **only to Windows**.
+
+👉 **Steps:**
+
+---
+
+## 1. Open CMD
+
+---
+
+## 2. Navigate to the scanner directory
+
+```cmd
+cd src/prototypes/scanner
+```
+
+---
+
+## 3. Create a virtual environment using Python 3.10  
+(Make sure Python 3.10 is installed on your system.)
+
+```cmd
+py -3.10 -m venv .venv
+```
+
+---
+
+## 4. Activate the virtual environment
+
+```cmd
+.venv\Scripts\activate
+```
+
+You should now see something like:
+
+```
+(.venv) C:\path\to\project>
+```
+
+---
+
+## 5. Install required dependencies
+
+### If you have an Nvidia GPU (recommended, better quality + speed)
+
+```cmd
+pip install -r requirements.txt
+```
+
+### If you do **not** have a GPU (CPU only, worse results)
+
+```cmd
+pip install -r requirements_cpu.txt
+```
+
+> **Note:**  
+> CPU mode uses **GrabCut** instead of SAM2 for segmentation.  
+> It is **much slower** and the segmentation quality is **significantly worse**.  
+> This mode is mainly for debugging or low‑fidelity testing.
+
+---
+
+## 6. Run the scanner pipeline
+
+### With GPU (SAM2 segmentation, best quality)
+
+```cmd
+python -m src.main PersonTest data/scans/PersonSpinning aruco 175 --seg-backend sam2 --output-dir data/outputs
+```
+
+### Without GPU (GrabCut segmentation, lower quality)
+
+```cmd
+python -m src.main PersonTest data/scans/PersonSpinning aruco 175 --seg-backend grabcut --output-dir data/outputs
+```
+
+---
+
+## 7. View results in the output folder
+
+Outputs appear in:
+
+```
+data/outputs/
+```
+
+Expected files:
+
+- `mesh.obj`
+- `measurements.json`
+
+---
+
+# 🔧 Troubleshooting / Debugging (Windows Only)
+
+---
+
+## 1. GPU expected but CUDA not detected
+
+```cmd
+python -c "import torch; print(torch.cuda.is_available())"
+```
+
+If it prints `False`, either install CUDA-enabled PyTorch correctly or switch to CPU mode:
+
+```cmd
+pip uninstall -y torch torchvision torchaudio
+pip install -r requirements_cpu.txt
+```
+
+---
+
+## 2. SAM2 import errors (GPU mode)
+
+```cmd
+pip install --upgrade git+https://github.com/facebookresearch/sam2.git
+```
+
+---
+
+## 3. OpenCV cannot load images
+
+Check folder structure:
+
+```
+data/scans/PersonSpinning/
+    frame_0001.jpg
+    frame_0002.jpg
+    ...
+```
+
+---
+
+## 4. “ModuleNotFoundError: src.main”
+
+Run the command **inside**:
+
+```
+src/prototypes/scanner/
+```
+
+
+
+
 ---
 
 ## Source Code
@@ -255,7 +426,9 @@ docker-compose up --build
 Full source code is available in `src/prototypes/`:
 - `backend/` - NestJS backend application
 - `frontend/` - React Native frontend application
+- `scanner/` - Python scanner backend.
 
 For detailed development setup, see:
 - Backend: `src/prototypes/backend/README.md`
 - Frontend: `src/prototypes/frontend/README.md`
+- Scanner: `src/prototypes/scanner/README.md`

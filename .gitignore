@@ -190,4 +190,8 @@ desktop.ini
 
 # Images
 *.jpg
+*.jpeg
+*.png
+*.gif
+
 
