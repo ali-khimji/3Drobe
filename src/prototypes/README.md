@@ -280,3 +280,115 @@ EXPO_PUBLIC_API_URL=http://localhost:3000
 - **Backend Development:** See `backend/README.md`
 - **Frontend Development:** See `frontend/README.md`
 - **Quick Demo Setup:** See `/src/sprint1_product/README.md`
+
+# 🆕 Scanner System (Sprint 1 – Implemented)
+
+As part of Sprint 1, we completed the foundation of the **3Drobe body-scanning pipeline**, built as a standalone Python module inside the `prototypes/` directory. This system processes a user’s 360-degree rotation photos and produces segmentation masks, cleaned multi-view selections, scale estimation results, and early mesh outputs.
+
+## Scanner Folder Structure
+
+```
+prototypes/
+├── backend/
+├── frontend/
+├── scanner/              # NEW: Python-based scanning engine
+└── README.md
+```
+
+Inside the scanner module:
+
+```
+scanner/
+├── src/
+│   ├── main.py               # Entry point for running scans
+│   ├── pipeline/
+│   │   ├── full_pipeline.py  # Unified pipeline controller
+│   │   ├── image_loader.py   # Loads and preprocesses images
+│   │   ├── segmentation.py   # Initial GrabCut backend (Sprint 1)
+│   │   ├── scan_quality.py   # Blur + quality filtering
+│   │   ├── view_selection.py # Selects best multi-view images
+│   │   ├── scale_estimation.py
+│   │   └── mesh_stub.py      # Placeholder mesh generator
+└── data/
+    ├── scans/                # Input rotation photo folders
+    └── outputs/              # Pipeline results
+```
+
+## Sprint 1 Scanner Features Implemented
+
+### Image Loading & Preprocessing
+- Added loader for 150+ rotation frames
+- Automatic sorting & validation of input folders
+- Conversion to uniform resolution for processing
+
+### Segmentation (Initial Backend – GrabCut)
+- Implemented classical GrabCut segmentation pipeline
+- Removes background and isolates human subject
+- Outputs masks into `seg_debug/`
+- Provides cleaned foreground images for downstream steps
+
+### View Selection System
+- Implemented blur detection & quality scoring
+- Automatically selects **best 8–12 views** from 150+ frames
+- Saves outputs in `views_debug/`
+- Reproducible deterministic scoring
+
+### Scale Estimation (ArUco + User Height)
+- Detects two 100mm ArUco markers
+- Calculates real-world scale using:
+  - Marker size
+  - User height
+  - Camera distance heuristics
+- Outputs scale debug visualizations
+
+### Early Mesh Pipeline Stub
+- Stub for SMPL mesh generation added
+- Generates placeholder `.obj` mesh files
+- Proper SMPL model integration planned for Sprint 2
+
+### Output System
+The Sprint 1 pipeline produces:
+
+```
+<scan_id>_mask_outputs/
+<scan_id>_views/
+<scan_id>_scale.json
+<scan_id>_mesh.obj   (placeholder)
+```
+
+## Running the Scanner (Sprint 1)
+
+Inside the `scanner/` folder:
+
+```bash
+python -m src.main <scan_id> data/scans/<folder_name> aruco <height_cm>
+```
+
+Example:
+
+```bash
+python -m src.main TestUser data/scans/AliSpin aruco 175
+```
+
+Outputs are placed in:
+
+```
+scanner/data/outputs/
+```
+
+## Sprint 1 Scanner Summary
+
+Sprint 1 delivered a fully working **end-to-end prototype** of the scanning flow:
+
+✔ Loads and validates rotation images  
+✔ Performs segmentation (GrabCut)  
+✔ Selects best frames for multi-view  
+✔ Estimates scale with markers + height  
+✔ Produces early mesh & debug visuals  
+✔ Sets foundation for SAM2 + SMPL integration in Sprint 2  
+
+This completes the Sprint 1 scanning deliverable.
+
+## For Detailed Setup
+
+- **Running Scanner in CMD** See `3Drobe\src\prototypes\scanner\Instructions.md`

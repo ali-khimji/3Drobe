@@ -1,0 +1,51 @@
+{
+  "scan_id": "PersonTest",
+  "status": "success",
+  "scale_type": "aruco",
+  "user_height_cm": 175.0,
+  "seg_backend": "sam2",
+  "num_frames": 133,
+  "segmented_frames": 133,
+  "frames_with_bbox": 128,
+  "scan_quality": {
+    "grade": "good",
+    "notes": [
+      "Scan looks usable"
+    ],
+    "num_frames": 133,
+    "num_with_bbox": 128,
+    "frac_with_bbox": 0.9624060150375939,
+    "mean_mask_coverage": 0.08406683897243108,
+    "std_mask_coverage": 0.021041485211389602,
+    "mean_bbox_area_frac": 0.21515714285714285,
+    "min_bbox_area_frac": 0.0,
+    "max_bbox_area_frac": 0.3035333333333333,
+    "num_masks_touching_edges": 0,
+    "frac_masks_touching_edges": 0.0
+  },
+  "scale_estimation": {
+    "user_height_mm": 1750.0,
+    "marker_height_mm_mean": 3397.930908203125,
+    "marker_height_mm_std": 140.18531799316406,
+    "mm_per_pixel_floor_mean": 6.995632648468018,
+    "used_frames": 129
+  },
+  "view_selection": {
+    "selected_indices": [
+      0,
+      11,
+      23,
+      37,
+      48,
+      60,
+      75,
+      87,
+      98,
+      109,
+      121,
+      132
+    ],
+    "num_selected": 12
+  },
+  "notes": "Front half of pipeline (loading, segmentation, quality, view selection, scale diagnostics) completed. Body model fitting and real 3D measurements not yet integrated."
+}
