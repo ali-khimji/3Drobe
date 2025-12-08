@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEV_API_OVERRIDE } from '../../devConfig';
 
 export const getBaseUrl = () => {
@@ -348,6 +349,54 @@ export const authService = {
           success: false,
           error: {
             message: data?.message || 'Logout failed',
+            statusCode: res.status,
+            error: data?.error,
+          },
+        };
+      }
+      
+      return { success: true, data };
+    } catch (error: any) {
+      return {
+        success: false,
+        error: {
+          message: getErrorMessage(error),
+          statusCode: 0,
+        },
+      };
+    }
+  },
+
+  async changePassword(oldPassword: string, newPassword: string): Promise<AuthResult<{message: string}>> {
+    try {
+      const token = await AsyncStorage.getItem('authToken');
+      
+      if (!token) {
+        return {
+          success: false,
+          error: {
+            message: 'Not authenticated',
+            statusCode: 401,
+          },
+        };
+      }
+
+      const res = await fetchWithTimeout(`${getBaseUrl()}/auth/change-password`, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({ oldPassword, newPassword }),
+      });
+
+      const data = await parseResponse(res);
+      
+      if (!res.ok) {
+        return {
+          success: false,
+          error: {
+            message: data?.message || 'Password change failed',
             statusCode: res.status,
             error: data?.error,
           },

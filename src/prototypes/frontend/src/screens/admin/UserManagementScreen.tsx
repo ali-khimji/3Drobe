@@ -11,6 +11,8 @@ import {
   ActivityIndicator,
   RefreshControl,
   ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -249,11 +251,14 @@ export default function UserManagementScreen() {
 
         <Modal
           animationType="fade"
-          transparent={true}
+          transparent={false}
           visible={modalVisible}
           onRequestClose={() => setModalVisible(false)}
         >
-          <View style={styles.modalOverlay}>
+          <KeyboardAvoidingView 
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.modalOverlay}
+          >
             <View style={styles.modalContent}>
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>User Details</Text>
@@ -266,6 +271,7 @@ export default function UserManagementScreen() {
                 style={styles.modalScrollView} 
                 contentContainerStyle={styles.modalScrollContent}
                 showsVerticalScrollIndicator={true}
+                keyboardShouldPersistTaps="handled"
               >
 
                 {/* Avatar and Basic Info */}
@@ -383,7 +389,7 @@ export default function UserManagementScreen() {
                 </TouchableOpacity>
               </ScrollView>
             </View>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
       </SafeAreaView>
     </View>
@@ -537,7 +543,7 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    backgroundColor: 'rgba(0, 0, 0, 0.85)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: spacing.lg,

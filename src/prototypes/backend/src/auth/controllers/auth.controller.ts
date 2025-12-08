@@ -15,6 +15,7 @@ import { AuthService } from '../services/auth.service';
 import { RegisterDto } from '../dto/register.dto';
 import { LoginDto, GoogleLoginDto, AppleLoginDto, RefreshTokenDto } from '../dto/login.dto';
 import { RequestPasswordResetDto, ResetPasswordDto } from '../dto/reset-password.dto';
+import { ChangePasswordDto } from '../dto/change-password.dto';
 import { AuthResponseDto } from '../dto/auth-response.dto';
 import { RegisterResponseDto } from '../dto/register-response.dto';
 import { RefreshTokenResponseDto } from '../dto/refresh-token-response.dto';
@@ -169,5 +170,19 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Logged out successfully' })
   async logout(@Req() req: any) {
     return await this.authService.logout(req.user._id);
+  }
+
+  // -------------------------------------------------
+  // CHANGE PASSWORD (AUTHENTICATED USER)
+  // -------------------------------------------------
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Post('change-password')
+  @ApiOperation({ summary: 'Change password for authenticated user' })
+  @ApiResponse({ status: 200, description: 'Password changed successfully', schema: { properties: { message: { type: 'string', example: 'Password has been changed successfully.' } } } })
+  @ApiResponse({ status: 400, description: 'Invalid input or OAuth account' })
+  @ApiResponse({ status: 401, description: 'Current password is incorrect' })
+  async changePassword(@Req() req: any, @Body() body: ChangePasswordDto) {
+    return await this.authService.changePassword(req.user._id, body.oldPassword, body.newPassword);
   }
 }
