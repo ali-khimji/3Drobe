@@ -85,11 +85,23 @@ export const apiRequest = async <T>(
       const token = await getAuthToken();
       if (token) {
         headers['Authorization'] = `Bearer ${token}`;
+      } else {
+        // Fail early if authentication is required but no token is available
+        return {
+          success: false,
+          error: {
+            message: 'You are not logged in. Please sign in and try again.',
+            statusCode: 401,
+          },
+        };
       }
     }
 
+    const url = `${getBaseUrl()}${endpoint}`;
+    console.log(`[API] ${method} ${url} - Auth: ${!!headers['Authorization']}`);
+
     const res = await fetchWithTimeout(
-      `${getBaseUrl()}${endpoint}`,
+      url,
       {
         method,
         headers,
@@ -97,6 +109,8 @@ export const apiRequest = async <T>(
       },
       timeout
     );
+
+    console.log(`[API] Response: ${res.status} ${res.statusText}`);
 
     const data = await parseResponse(res);
 
