@@ -188,8 +188,6 @@ desktop.ini
 !.vscode/settings.json
 !.vscode/extensions.json
 
-<<<<<<< HEAD
-=======
 # Images
 *.jpg
 *.jpeg
@@ -199,8 +197,6 @@ desktop.ini
 # CocoaPods
 **/Pods/
 
-
->>>>>>> 103794fc4d37d1faeb46ed729e259c07dc28865c
 # Images
 *.jpg
 *.jpeg
