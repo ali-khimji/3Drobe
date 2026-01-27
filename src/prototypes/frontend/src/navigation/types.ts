@@ -34,12 +34,14 @@ export type RootStackParamList = {
   ResetPassword: undefined;
   // App screens
   Home: undefined;
+  ScanTips: undefined;
   Scanner: undefined;
   Preview3D: { images: any[] };
   AccountSettings: undefined;
   EditProfile: undefined;
   Measurements: undefined;
   SuitCatalog: undefined;
+  SuitDetail: { suitId: string };
   // Admin screens
   AdminDashboard: undefined;
   UserManagement: undefined;

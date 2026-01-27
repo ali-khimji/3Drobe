@@ -7,11 +7,13 @@ import SignInScreen from '../screens/auth/SignInScreen';
 import ChangePasswordScreen from '../screens/auth/ChangePasswordScreen';
 import ResetPasswordScreen from '../screens/profile/ResetPasswordScreen';
 import HomeScreen from '../screens/HomeScreen';
+import ScanTipsScreen from '../screens/scanning/ScanTipsScreen';
 import ScannerScreen from '../screens/scanning/ScannerScreen';
 import Preview3DScreen from '../screens/scanning/Preview3DScreen';
 import AccountSettingsScreen from '../screens/profile/AccountSettingsScreen';
 import MeasurementsScreen from '../screens/scanning/MeasurementsScreen';
 import SuitCatalogScreen from '../screens/suits/SuitCatalogScreen';
+import SuitDetailScreen from '../screens/suits/SuitDetailScreen';
 import AdminDashboard from '../screens/admin/AdminDashboard';
 import UserManagementScreen from '../screens/admin/UserManagementScreen';
 import TailorManagementScreen from '../screens/admin/TailorManagementScreen';
@@ -70,7 +72,8 @@ export function AppStack({ userRole }: AppStackProps) {
       screenOptions={{ headerShown: false }}
       initialRouteName={initialRoute}
     >
-      <Stack.Screen name="Home" component={HomeScreen} />
+    <Stack.Screen name="Home" component={HomeScreen} />
+      <Stack.Screen name="ScanTips" component={ScanTipsScreen} />
       <Stack.Screen name="Scanner" component={ScannerScreen} />
       <Stack.Screen name="Preview3D" component={Preview3DScreen} />
       <Stack.Screen name="AccountSettings" component={AccountSettingsScreen} />
@@ -78,6 +81,7 @@ export function AppStack({ userRole }: AppStackProps) {
       <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
       <Stack.Screen name="Measurements" component={MeasurementsScreen} />
       <Stack.Screen name="SuitCatalog" component={SuitCatalogScreen} />
+      <Stack.Screen name="SuitDetail" component={SuitDetailScreen} />
       <Stack.Screen name="AdminDashboard" component={AdminDashboard} />
       <Stack.Screen name="UserManagement" component={UserManagementScreen} />
       <Stack.Screen name="TailorManagement" component={TailorManagementScreen} />

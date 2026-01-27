@@ -202,15 +202,12 @@ docker-compose up --build
   - ✅ Admin user management
   - ✅ Account deletion (fully functional)
   - ✅ Profile management
+
 ## Architecture
 
 - **Frontend:** React Native with Expo (web build)
 - **Backend:** NestJS REST API
 - **Database:** MongoDB Atlas (cloud)
-- **Authentication:** JWT with refresh tokens
-- **API Documentation:** Swagger/OpenAPIweb build)
-- **Backend:** NestJS REST API
-- **Database:** MongoDB 6.0
 - **Authentication:** JWT with refresh tokens
 - **API Documentation:** Swagger/OpenAPI
 
@@ -270,39 +267,29 @@ Full documentation:
 - Dummy pipeline produces:
   - `mesh.obj`
   - `measurements.json`
-- Integration with UI will occur in future sprints  
+- Integration with UI will occur in future sprints
 
-# Instructions to Run Scanner in CMD (Windows Only — GPU or CPU)
+## Instructions to Run Scanner in CMD (Windows Only — GPU or CPU)
 
-This is not required or related to running the frontend.  
-These steps apply **only to Windows**.
+This is not required or related to running the frontend. These steps apply **only to Windows**.
 
-👉 **Steps:**
+### 1. Open CMD
 
----
-
-## 1. Open CMD
-
----
-
-## 2. Navigate to the scanner directory
+### 2. Navigate to the scanner directory
 
 ```cmd
 cd src/prototypes/scanner
 ```
 
----
+### 3. Create a virtual environment using Python 3.10
 
-## 3. Create a virtual environment using Python 3.10  
 (Make sure Python 3.10 is installed on your system.)
 
 ```cmd
 py -3.10 -m venv .venv
 ```
 
----
-
-## 4. Activate the virtual environment
+### 4. Activate the virtual environment
 
 ```cmd
 .venv\Scripts\activate
@@ -314,9 +301,7 @@ You should now see something like:
 (.venv) C:\path\to\project>
 ```
 
----
-
-## 5. Install required dependencies
+### 5. Install required dependencies
 
 ### If you have an Nvidia GPU (recommended, better quality + speed)
 
@@ -333,11 +318,9 @@ pip install -r requirements_cpu.txt
 > **Note:**  
 > CPU mode uses **GrabCut** instead of SAM2 for segmentation.  
 > It is **much slower** and the segmentation quality is **significantly worse**.  
-> This mode is mainly for debugging or low‑fidelity testing.
+> This mode is mainly for debugging or low-fidelity testing.
 
----
-
-## 6. Run the scanner pipeline
+### 6. Run the scanner pipeline
 
 ### With GPU (SAM2 segmentation, best quality)
 
@@ -351,9 +334,7 @@ python -m src.main PersonTest data/scans/PersonSpinning aruco 175 --seg-backend 
 python -m src.main PersonTest data/scans/PersonSpinning aruco 175 --seg-backend grabcut --output-dir data/outputs
 ```
 
----
-
-## 7. View results in the output folder
+### 7. View results in the output folder
 
 Outputs appear in:
 
@@ -366,13 +347,9 @@ Expected files:
 - `mesh.obj`
 - `measurements.json`
 
----
+## Troubleshooting / Debugging (Windows Only)
 
-# 🔧 Troubleshooting / Debugging (Windows Only)
-
----
-
-## 1. GPU expected but CUDA not detected
+### 1. GPU expected but CUDA not detected
 
 ```cmd
 python -c "import torch; print(torch.cuda.is_available())"
@@ -385,17 +362,13 @@ pip uninstall -y torch torchvision torchaudio
 pip install -r requirements_cpu.txt
 ```
 
----
-
-## 2. SAM2 import errors (GPU mode)
+### 2. SAM2 import errors (GPU mode)
 
 ```cmd
 pip install --upgrade git+https://github.com/facebookresearch/sam2.git
 ```
 
----
-
-## 3. OpenCV cannot load images
+### 3. OpenCV cannot load images
 
 Check folder structure:
 
