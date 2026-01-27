@@ -194,4 +194,7 @@ desktop.ini
 *.png
 *.gif
 
+# CocoaPods
+**/Pods/
+
 
