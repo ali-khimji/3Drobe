@@ -5,7 +5,10 @@ import {
   StyleSheet,
   TouchableOpacity,
   Platform,
-  Alert,
+  TextInput,
+  ActivityIndicator,
+  ScrollView,
+  KeyboardAvoidingView,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CameraView, useCameraPermissions } from "expo-camera";
@@ -16,8 +19,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { RootStackParamList } from "../../navigation/types";
 import { colors, spacing, typography, borderRadius } from "../../styles/theme";
 import { showAlert } from "../../utils/platform";
+import { performScanUpload, UploadProgress } from "../../services/scanService";
 
 type ScannerNavigationProp = StackNavigationProp<RootStackParamList, 'Scanner'>;
+
+type ScanPhase = 'setup' | 'ready' | 'countdown' | 'scanning' | 'uploading';
 
 export default function Scanner() {
   const navigation = useNavigation<ScannerNavigationProp>();
@@ -25,13 +31,23 @@ export default function Scanner() {
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
 
-  const [countdown, setCountdown] = useState<number | null>(null);
-  const [isScanning, setIsScanning] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [isCancelled, setIsCancelled] = useState(false);
-  const countdownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Setup phase state
+  const [phase, setPhase] = useState<ScanPhase>('setup');
+  const [userHeight, setUserHeight] = useState('');
+  const [heightError, setHeightError] = useState('');
 
- 
+  // Scanning state
+  const [countdown, setCountdown] = useState<number>(0);
+  const [scanProgress, setScanProgress] = useState(0);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [statusMessage, setStatusMessage] = useState('');
+  const [isCancelled, setIsCancelled] = useState(false);
+
+  const countdownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const capturedImages = useRef<Array<{ uri: string }>>([]);
+  const isCancelledRef = useRef(false);
+  const uploadAbortRef = useRef<AbortController | null>(null);
+
   useEffect(() => {
     if (permission && permission.status !== "granted") {
       requestPermission();
@@ -43,34 +59,47 @@ export default function Scanner() {
       if (countdownIntervalRef.current) {
         clearInterval(countdownIntervalRef.current);
       }
+      isCancelledRef.current = true;
+      if (uploadAbortRef.current) {
+        uploadAbortRef.current.abort();
+      }
       Speech.stop();
     };
   }, []);
 
   const handleBackPress = () => {
-    if (isScanning) {
+    if (phase === 'ready') {
+      setPhase('setup');
+      return;
+    }
+    if (phase === 'scanning' || phase === 'uploading') {
       showAlert(
         "Stop Scanning?",
-        "The scan is in progress. Are you sure you want to stop and go back? Your progress will be lost.",
+        "The scan is in progress. Are you sure you want to stop? Your progress will be lost.",
         [
-          { text: "Continue Scanning", style: "cancel" },
+          { text: "Continue", style: "cancel" },
           {
             text: "Stop & Go Back",
             style: "destructive",
             onPress: () => {
+              isCancelledRef.current = true;
               setIsCancelled(true);
-              setIsScanning(false);
-              setProgress(0);
+              setPhase('setup');
+              setScanProgress(0);
+              setUploadProgress(0);
+              if (uploadAbortRef.current) {
+                uploadAbortRef.current.abort();
+              }
               Speech.stop();
               navigation.goBack();
             },
           },
         ]
       );
-    } else if (countdown !== null && countdown > 0) {
+    } else if (phase === 'countdown') {
       showAlert(
         "Cancel Scan?",
-        "Are you sure you want to cancel the scan?",
+        "Are you sure you want to cancel?",
         [
           { text: "No, Continue", style: "cancel" },
           {
@@ -80,9 +109,10 @@ export default function Scanner() {
               if (countdownIntervalRef.current) {
                 clearInterval(countdownIntervalRef.current);
               }
-              setCountdown(null);
+              isCancelledRef.current = true;
+              setPhase('setup');
+              setCountdown(0);
               Speech.stop();
-              navigation.goBack();
             },
           },
         ]
@@ -92,25 +122,31 @@ export default function Scanner() {
     }
   };
 
-  if (!permission || permission.status !== "granted") {
-    return (
-      <View style={styles.center}>
-        <Text style={{ color: "white" }}>Requesting camera permission…</Text>
-      </View>
-    );
-  }
+  const validateHeight = (): boolean => {
+    const height = parseInt(userHeight, 10);
+    if (isNaN(height) || height < 100 || height > 250) {
+      setHeightError('Please enter a valid height (100-250 cm)');
+      return false;
+    }
+    setHeightError('');
+    return true;
+  };
 
   const speak = (msg: string) => {
     Speech.speak(msg, { rate: 0.9, pitch: 1 });
   };
 
   const startCountdown = () => {
+    if (!validateHeight()) return;
+
+    setPhase('countdown');
     setCountdown(10);
     setIsCancelled(false);
+    isCancelledRef.current = false;
+    capturedImages.current = [];
     speak("Stand in an A pose. The scan will begin in ten seconds.");
 
     let timeLeft = 10;
-
     countdownIntervalRef.current = setInterval(() => {
       timeLeft -= 1;
       setCountdown(timeLeft);
@@ -127,55 +163,239 @@ export default function Scanner() {
     }, 1000);
   };
 
-  /* --------------------------------------------------------
-        BEGIN SCAN (150 images)
-  -------------------------------------------------------- */
+  const confirmHeight = () => {
+    if (!validateHeight()) return;
+    setPhase('ready');
+  };
+
   const beginScan = async () => {
     if (!cameraRef.current) return;
 
-    setIsScanning(true);
+    setPhase('scanning');
     setIsCancelled(false);
+    isCancelledRef.current = false;
+    setScanProgress(0);
     speak("Begin rotating slowly.");
 
-    const images: any[] = [];
+    for (let i = 0; i < 10; i++) {
+      if (isCancelledRef.current || !cameraRef.current) break;
 
-    for (let i = 0; i < 150; i++) {
-      // Check if scan was cancelled
-      if (isCancelled || !cameraRef.current) break;
+      try {
+        const photo = await cameraRef.current.takePictureAsync({
+          quality: 0.5,
+          skipProcessing: true,
+        });
 
-      const photo = await cameraRef.current.takePictureAsync({
-        quality: 0.5,
-        skipProcessing: true,
-      });
+        if (photo) {
+          capturedImages.current.push({ uri: photo.uri });
+        }
+      } catch (error) {
+        console.warn(`Failed to capture image ${i}:`, error);
+      }
 
-      images.push(photo);
-      setProgress((i + 1) / 150);
+      setScanProgress((i + 1) / 10);
 
-      if (i === 30) speak("Rotate left in 360 degrees.");
-      if (i === 100) speak("Good, keep rotating.");
+      if (i === 2) speak("Keep rotating slowly.");
+      if (i === 7) speak("Almost done, keep going.");
 
-      await new Promise<void>((resolve) => {
-        setTimeout(() => resolve(), 45);
-      });
+      await new Promise<void>((resolve) => setTimeout(resolve, 45));
     }
 
-    if (!isCancelled) {
-      speak("Scan completed.");
-      setIsScanning(false);
-      setProgress(1);
-      (navigation as any).navigate("Preview3D", { images });
+    if (!isCancelledRef.current && capturedImages.current.length > 0) {
+      speak("Scan complete. Uploading images.");
+      await uploadImages();
     }
   };
 
+  const uploadImages = async () => {
+    setPhase('uploading');
+    setStatusMessage('Uploading images to server...');
+    setUploadProgress(0);
+
+    const abortController = new AbortController();
+    uploadAbortRef.current = abortController;
+
+    const heightCm = parseInt(userHeight, 10);
+    const images = capturedImages.current;
+
+    const result = await performScanUpload(
+      heightCm,
+      images,
+      (progress: UploadProgress) => {
+        setUploadProgress(progress.percentage / 100);
+        setStatusMessage(`Uploading: ${progress.uploaded}/${progress.total} images`);
+      },
+      abortController.signal
+    );
+
+    uploadAbortRef.current = null;
+
+    if (result.success && result.data) {
+      if (isCancelledRef.current) {
+        return;
+      }
+      speak("Upload complete. Processing your scan.");
+      setStatusMessage('Upload complete!');
+
+      // Navigate to Preview3D with scanId
+      (navigation as any).navigate("Preview3D", {
+        scanId: result.data.scanId,
+        uploadedCount: result.data.uploadedCount,
+      });
+    } else if (!isCancelledRef.current) {
+      speak("Upload failed. Please try again.");
+      showAlert(
+        "Upload Failed",
+        result.error?.message || "Failed to upload scan images. Please try again.",
+        [
+          { text: "OK", onPress: () => setPhase('setup') }
+        ]
+      );
+    }
+  };
+
+  if (phase !== 'setup' && (!permission || permission.status !== "granted")) {
+    return (
+      <View style={styles.center}>
+        <Text style={{ color: "white" }}>Requesting camera permission…</Text>
+      </View>
+    );
+  }
+
+  const renderSetupPhase = () => (
+    <KeyboardAvoidingView
+      style={styles.setupScreen}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <SafeAreaView style={styles.setupSafeArea}>
+        <View style={styles.setupHeader}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => navigation.goBack()}
+          >
+            <Ionicons name="arrow-back" size={22} color={colors.text} />
+            <Text style={styles.backText}>Back</Text>
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Body Scanner</Text>
+          <View style={styles.headerPlaceholder} />
+        </View>
+
+        <ScrollView
+          contentContainerStyle={styles.setupScrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.setupCard}>
+            <Ionicons name="body-outline" size={48} color={colors.primary} />
+            <Text style={styles.setupTitle}>Enter Your Height</Text>
+            <Text style={styles.setupSubtitle}>
+              We need your height to accurately calculate your measurements
+            </Text>
+
+            <View style={styles.inputContainer}>
+              <TextInput
+                style={[styles.heightInput, heightError ? styles.inputError : null]}
+                placeholder="175"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="numeric"
+                value={userHeight}
+                onChangeText={(text) => {
+                  setUserHeight(text.replace(/[^0-9]/g, ''));
+                  setHeightError('');
+                }}
+                maxLength={3}
+              />
+              <Text style={styles.unitLabel}>cm</Text>
+            </View>
+
+            {heightError ? (
+              <Text style={styles.errorText}>{heightError}</Text>
+            ) : null}
+
+            <TouchableOpacity
+              style={[styles.startButton, !userHeight && styles.startButtonDisabled]}
+              onPress={confirmHeight}
+              disabled={!userHeight}
+            >
+              <Ionicons name="arrow-forward-outline" size={22} color={colors.text} style={{ marginRight: 8 }} />
+              <Text style={styles.startButtonText}>Continue</Text>
+            </TouchableOpacity>
+
+            <Text style={styles.hint}>
+              You can adjust this later if needed
+            </Text>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    </KeyboardAvoidingView>
+  );
+
+  const renderReadyPhase = () => (
+    <View style={styles.setupContainer}>
+      <View style={styles.setupCard}>
+        <Ionicons name="scan-outline" size={48} color={colors.primary} />
+        <Text style={styles.setupTitle}>Ready to Scan</Text>
+        <Text style={styles.setupSubtitle}>
+          Stand in an A-pose, keep the ArUco marker visible, and rotate slowly.
+        </Text>
+
+        <TouchableOpacity
+          style={styles.startButton}
+          onPress={startCountdown}
+        >
+          <Ionicons name="scan-outline" size={24} color={colors.text} style={{ marginRight: 8 }} />
+          <Text style={styles.startButtonText}>Start Scan</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
+  const renderCountdownPhase = () => (
+    <View style={styles.countdownOverlay}>
+      <Text style={styles.countdownText}>{countdown}</Text>
+      <Text style={styles.instructions}>Stand in A-pose and prepare to rotate</Text>
+    </View>
+  );
+
+  const renderScanningPhase = () => (
+    <>
+      <View style={styles.progressContainer}>
+        <View style={[styles.progressBar, { width: `${scanProgress * 100}%` }]} />
+      </View>
+      <View style={styles.scanningOverlay}>
+        <Text style={styles.scanMsg}>Scanning… Rotate 360°</Text>
+        <Text style={styles.progressPercent}>{Math.round(scanProgress * 100)}%</Text>
+      </View>
+    </>
+  );
+
+  const renderUploadingPhase = () => (
+    <View style={styles.uploadingOverlay}>
+      <ActivityIndicator size="large" color={colors.primary} />
+      <Text style={styles.uploadingTitle}>Uploading Scan</Text>
+      <View style={styles.progressContainer}>
+        <View style={[styles.progressBar, { width: `${uploadProgress * 100}%` }]} />
+      </View>
+      <Text style={styles.uploadingStatus}>{statusMessage}</Text>
+      <Text style={styles.progressPercent}>{Math.round(uploadProgress * 100)}%</Text>
+    </View>
+  );
+
+  if (phase === 'setup') {
+    return renderSetupPhase();
+  }
+
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
       <CameraView
         ref={cameraRef}
         style={styles.camera}
         facing="front"
       />
 
-      <View style={styles.arucoBox} />
+      {phase !== 'uploading' && <View style={styles.arucoBox} />}
 
       <SafeAreaView style={styles.headerContainer}>
         <View style={styles.header}>
@@ -187,51 +407,25 @@ export default function Scanner() {
             <Ionicons name="arrow-back" size={22} color={colors.text} />
             <Text style={styles.backText}>Back</Text>
           </TouchableOpacity>
-          
+
           <Text style={styles.headerTitle}>Body Scanner</Text>
-          
+
           <View style={styles.headerPlaceholder} />
         </View>
       </SafeAreaView>
 
-      {/* COUNTDOWN */}
-      {countdown !== null && countdown > 0 && (
-        <View style={styles.countdownOverlay}>
-          <Text style={styles.countdownText}>{countdown}</Text>
-          <Text style={styles.instructions}>Stand in A-pose and rotate</Text>
-        </View>
-      )}
+      {phase === 'ready' && renderReadyPhase()}
+      {phase === 'countdown' && renderCountdownPhase()}
+      {phase === 'scanning' && renderScanningPhase()}
+      {phase === 'uploading' && renderUploadingPhase()}
 
-      {/* START SCAN */}
-      {!isScanning && countdown === null && (
-        <TouchableOpacity style={styles.scanButton} onPress={startCountdown}>
-          <Ionicons name="scan-outline" size={24} color={colors.text} style={{ marginRight: 8 }} />
-          <Text style={styles.scanText}>Start Scan</Text>
-        </TouchableOpacity>
-      )}
-
-      {/* PROGRESS */}
-      {isScanning && (
-        <View style={styles.progressContainer}>
-          <View style={[styles.progressBar, { width: `${progress * 100}%` }]} />
-        </View>
-      )}
-
-      {isScanning && (
-        <View style={styles.scanningOverlay}>
-          <Text style={styles.scanMsg}>Scanning… Rotate 360°</Text>
-          <Text style={styles.progressPercent}>{Math.round(progress * 100)}%</Text>
-        </View>
-      )}
-
-      {/* Cancel button during scanning */}
-      {(isScanning || (countdown !== null && countdown > 0)) && (
+      {(phase === 'scanning' || phase === 'countdown') && (
         <TouchableOpacity style={styles.cancelButton} onPress={handleBackPress}>
           <Ionicons name="close-circle-outline" size={20} color={colors.error} />
           <Text style={styles.cancelText}>Cancel</Text>
         </TouchableOpacity>
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -240,11 +434,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-
-  camera: { 
+  camera: {
     flex: 1,
   },
-
   headerContainer: {
     position: "absolute",
     top: 0,
@@ -252,7 +444,27 @@ const styles = StyleSheet.create({
     right: 0,
     zIndex: 10,
   },
-
+  setupScreen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  setupSafeArea: {
+    flex: 1,
+  },
+  setupHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    paddingTop: Platform.OS === "android" ? spacing.xl + 10 : spacing.md,
+  },
+  setupScrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xl * 2,
+    justifyContent: 'center',
+  },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -261,7 +473,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     paddingTop: Platform.OS === "android" ? spacing.xl + 10 : spacing.md,
   },
-
   backButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -271,13 +482,11 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.md,
     gap: spacing.xs,
   },
-
   backText: {
     color: colors.text,
     fontSize: typography.md,
     fontWeight: typography.medium,
   },
-
   headerTitle: {
     color: colors.text,
     fontSize: typography.lg,
@@ -286,34 +495,92 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 4,
   },
-
   headerPlaceholder: {
     width: 80,
   },
-
-  scanButton: {
-    position: "absolute",
-    bottom: 50,
-    alignSelf: "center",
-    flexDirection: "row",
-    alignItems: "center",
+  // Setup phase styles
+  setupContainer: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xl + 20,
+  },
+  setupCard: {
+    backgroundColor: 'rgba(0, 0, 0, 0.85)',
+    borderRadius: borderRadius.xl,
+    padding: spacing.xl,
+    alignItems: 'center',
+  },
+  setupTitle: {
+    color: colors.text,
+    fontSize: typography.xl,
+    fontWeight: typography.bold,
+    marginTop: spacing.md,
+  },
+  setupSubtitle: {
+    color: colors.textSecondary,
+    fontSize: typography.sm,
+    textAlign: 'center',
+    marginTop: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  heightInput: {
+    backgroundColor: colors.surface,
+    color: colors.text,
+    fontSize: typography.xxl,
+    fontWeight: typography.bold,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xl,
+    borderRadius: borderRadius.md,
+    textAlign: 'center',
+    width: 120,
+    borderWidth: 2,
+    borderColor: colors.primary,
+  },
+  inputError: {
+    borderColor: colors.error,
+  },
+  unitLabel: {
+    color: colors.textSecondary,
+    fontSize: typography.xl,
+    fontWeight: typography.medium,
+  },
+  errorText: {
+    color: colors.error,
+    fontSize: typography.sm,
+    marginTop: spacing.sm,
+  },
+  startButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: colors.primary,
     paddingVertical: spacing.lg,
     paddingHorizontal: spacing.xl + 10,
     borderRadius: borderRadius.xl,
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-    elevation: 8,
+    marginTop: spacing.xl,
   },
-
-  scanText: {
+  startButtonDisabled: {
+    backgroundColor: colors.textMuted,
+  },
+  startButtonText: {
     color: colors.text,
     fontSize: typography.lg,
     fontWeight: typography.bold,
   },
-
+  hint: {
+    color: colors.textMuted,
+    fontSize: typography.xs,
+    textAlign: 'center',
+    marginTop: spacing.lg,
+  },
+  // Countdown styles
   countdownOverlay: {
     position: "absolute",
     top: "40%",
@@ -321,7 +588,6 @@ const styles = StyleSheet.create({
     right: 0,
     alignItems: "center",
   },
-
   countdownText: {
     fontSize: 100,
     color: colors.text,
@@ -330,7 +596,6 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 10,
   },
-
   instructions: {
     marginTop: spacing.md,
     fontSize: typography.lg,
@@ -340,7 +605,7 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 4,
   },
-
+  // Progress styles
   progressContainer: {
     position: "absolute",
     bottom: 130,
@@ -351,13 +616,11 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.sm,
     overflow: "hidden",
   },
-
   progressBar: {
     backgroundColor: colors.primary,
     height: "100%",
     borderRadius: borderRadius.sm,
   },
-
   scanningOverlay: {
     position: "absolute",
     bottom: 160,
@@ -368,20 +631,42 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.md,
     alignItems: "center",
   },
-
   scanMsg: {
     color: colors.text,
     fontSize: typography.md,
     fontWeight: typography.medium,
   },
-
   progressPercent: {
     color: colors.primary,
     fontSize: typography.lg,
     fontWeight: typography.bold,
     marginTop: spacing.xs,
   },
-
+  // Uploading styles
+  uploadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.9)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.xl,
+  },
+  uploadingTitle: {
+    color: colors.text,
+    fontSize: typography.xl,
+    fontWeight: typography.bold,
+    marginTop: spacing.lg,
+    marginBottom: spacing.xl,
+  },
+  uploadingStatus: {
+    color: colors.textSecondary,
+    fontSize: typography.md,
+    marginTop: spacing.lg,
+  },
+  // Cancel button
   cancelButton: {
     position: "absolute",
     bottom: 50,
@@ -396,13 +681,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.error,
   },
-
   cancelText: {
     color: colors.error,
     fontSize: typography.md,
     fontWeight: typography.semibold,
   },
-
   arucoBox: {
     position: "absolute",
     top: "22%",
@@ -414,7 +697,6 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.md,
     opacity: 0.6,
   },
-
   center: {
     flex: 1,
     justifyContent: "center",
