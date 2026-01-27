@@ -52,6 +52,30 @@ Backend API for the 3Drobe custom suit ordering application.
    - API: http://localhost:3000
    - Swagger Documentation: http://localhost:3000/swagger
 
+## AWS S3 Configuration
+
+For scan image uploads, configure the following in `.env`:
+
+```
+AWS_ACCESS_KEY_ID=your_access_key
+AWS_SECRET_ACCESS_KEY=your_secret_key
+AWS_REGION=us-east-1
+AWS_S3_BUCKET=your-bucket-name
+```
+
+The S3 bucket needs CORS configured for presigned URL uploads:
+
+```json
+[
+  {
+    "AllowedHeaders": ["*"],
+    "AllowedMethods": ["GET", "PUT", "POST", "DELETE", "HEAD"],
+    "AllowedOrigins": ["*"],
+    "ExposeHeaders": ["ETag"]
+  }
+]
+```
+
 ## API Documentation
 
 Once the application is running, visit **http://localhost:3000/swagger** to view the complete API documentation with interactive endpoints.
