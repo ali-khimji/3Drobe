@@ -98,6 +98,16 @@ export class Suit {
 
   @Prop({ type: [String], default: [] })
   tags: string[];
+
+  @Prop({
+    type: [String],
+    enum: ['wedding', 'business', 'casual', 'formal', 'evening', 'interview'],
+    default: [],
+  })
+  occasions: string[];
+
+  @Prop({ default: 0 })
+  popularity: number;
 }
 
 export const SuitSchema = SchemaFactory.createForClass(Suit);
@@ -107,3 +117,6 @@ SuitSchema.index({ tailorId: 1 });
 SuitSchema.index({ category: 1 });
 SuitSchema.index({ isActive: 1 });
 SuitSchema.index({ basePrice: 1 });
+SuitSchema.index({ occasions: 1 });
+SuitSchema.index({ popularity: -1 });
+SuitSchema.index({ orderCount: -1 });
