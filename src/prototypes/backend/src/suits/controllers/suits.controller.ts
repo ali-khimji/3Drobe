@@ -76,7 +76,7 @@ export class SuitsController {
       },
       isActive: suitObj.isActive,
       orderCount: suitObj.orderCount || 0,
-      tags: suitObj.tags || [],
+      occasions: suitObj.occasions || [],
       createdAt: suitObj.createdAt,
       updatedAt: suitObj.updatedAt,
     };

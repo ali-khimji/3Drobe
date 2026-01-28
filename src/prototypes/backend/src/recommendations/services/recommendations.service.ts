@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { FilterQuery, Model, Types } from 'mongoose';
 import { Suit, SuitDocument } from '../../suits/schemas/suit.schema';
 import { User, UserDocument } from '../../users/schemas/user.schema';
 import { UserPreferences, UserPreferencesDocument } from '../schemas/user-preferences.schema';
@@ -30,9 +30,10 @@ export class RecommendationsService {
     occasion: string,
     limit: number = 10,
   ): Promise<SuitDocument[]> {
+    const occasionNormalized = occasion.toLowerCase();
     return this.suitModel
       .find({
-        occasions: { $in: [occasion] },
+        occasions: { $in: [occasion, occasionNormalized] },
         isActive: true,
       })
       .populate('tailorId', 'name email avatarUrl')
@@ -65,14 +66,30 @@ export class RecommendationsService {
     const priceTolerance = suit.basePrice * 0.2; // 20% price tolerance
     const minPrice = suit.basePrice - priceTolerance;
     const maxPrice = suit.basePrice + priceTolerance;
+    const styleNames = (suit.availableStyles || [])
+      .map((s) => s?.name)
+      .filter((name) => typeof name === 'string');
+    const fabricNames = (suit.availableFabrics || [])
+      .map((f) => f?.name)
+      .filter((name) => typeof name === 'string');
+    const overlapFilters: FilterQuery<SuitDocument>[] = [];
+    if (styleNames.length) {
+      overlapFilters.push({ 'availableStyles.name': { $in: styleNames } });
+    }
+    if (fabricNames.length) {
+      overlapFilters.push({ 'availableFabrics.name': { $in: fabricNames } });
+    }
+
+    const query: FilterQuery<SuitDocument> = {
+      _id: { $ne: suit._id },
+      isActive: true,
+      category: suit.category,
+      basePrice: { $gte: minPrice, $lte: maxPrice },
+      ...(overlapFilters.length ? { $or: overlapFilters } : {}),
+    };
 
     return this.suitModel
-      .find({
-        _id: { $ne: suit._id },
-        isActive: true,
-        category: suit.category,
-        basePrice: { $gte: minPrice, $lte: maxPrice },
-      })
+      .find(query)
       .populate('tailorId', 'name email avatarUrl')
       .sort({ popularity: -1, orderCount: -1 })
       .limit(limit)
@@ -90,7 +107,7 @@ export class RecommendationsService {
       .exec();
 
     // Get user's latest measurements
-    const measurement = await this.measurementModel
+    await this.measurementModel
       .findOne({ userId: new Types.ObjectId(userId) })
       .sort({ createdAt: -1 })
       .exec();
@@ -106,11 +123,17 @@ export class RecommendationsService {
       .map((suit) => {
         const reasons: string[] = [];
         let score = 0;
+        const suitColors = (suit.availableColors || []).map((c) => c.toLowerCase());
+        const suitOccasions = (suit.occasions || []).map((o) => o.toLowerCase());
+        const preferredStyles = (preferences?.preferredStyles || []).map((s) => s.toLowerCase());
+        const preferredColors = (preferences?.preferredColors || []).map((c) => c.toLowerCase());
+        const preferredFabrics = (preferences?.preferredFabrics || []).map((f) => f.toLowerCase());
+        const preferredOccasions = (preferences?.occasions || []).map((o) => o.toLowerCase());
 
         // Style match
-        if (preferences?.preferredStyles?.length) {
+        if (preferredStyles.length) {
           const styleMatch = suit.availableStyles.some((s) =>
-            preferences.preferredStyles.includes(s.name.toLowerCase()),
+            s?.name && preferredStyles.includes(s.name.toLowerCase()),
           );
           if (styleMatch) {
             score += 10;
@@ -119,9 +142,9 @@ export class RecommendationsService {
         }
 
         // Color match
-        if (preferences?.preferredColors?.length) {
-          const colorMatch = suit.availableColors.some((color) =>
-            preferences.preferredColors.includes(color.toLowerCase()),
+        if (preferredColors.length) {
+          const colorMatch = suitColors.some((color) =>
+            preferredColors.includes(color),
           );
           if (colorMatch) {
             score += 5;
@@ -130,10 +153,10 @@ export class RecommendationsService {
         }
 
         // Fabric match
-        if (preferences?.preferredFabrics?.length) {
+        if (preferredFabrics.length) {
           const fabricMatch = suit.availableFabrics.some((f) =>
-            preferences.preferredFabrics.some((pf) =>
-              f.name.toLowerCase().includes(pf.toLowerCase()),
+            f?.name && preferredFabrics.some((pf) =>
+              f.name.toLowerCase().includes(pf),
             ),
           );
           if (fabricMatch) {
@@ -154,9 +177,9 @@ export class RecommendationsService {
         }
 
         // Occasion match
-        if (preferences?.occasions?.length) {
-          const occasionMatch = suit.occasions.some((occ) =>
-            preferences.occasions.includes(occ),
+        if (preferredOccasions.length && suitOccasions.length) {
+          const occasionMatch = suitOccasions.some((occ) =>
+            preferredOccasions.includes(occ),
           );
           if (occasionMatch) {
             score += 5;

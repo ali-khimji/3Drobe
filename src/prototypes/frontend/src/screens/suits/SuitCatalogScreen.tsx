@@ -18,6 +18,7 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../../navigation/types';
 import { colors, spacing, typography, borderRadius } from '../../styles/theme';
 import { suitsService, Suit } from '../../services/suitsService';
+import { recommendationsService, RecommendationSuit } from '../../services/recommendationsService';
 import { showAlert } from '../../utils/platform';
 
 type SuitCatalogScreenNavigationProp = StackNavigationProp<RootStackParamList, 'SuitCatalog'>;
@@ -88,6 +89,31 @@ const SuitCard: React.FC<{
   );
 };
 
+const toSuitFallback = (rec: RecommendationSuit): Suit => ({
+  _id: rec._id,
+  tailorId: '',
+  name: rec.name,
+  description: '',
+  basePrice: rec.basePrice,
+  category: rec.category as Suit['category'],
+  images: [],
+  availableFabrics: [],
+  availableStyles: [],
+  availableColors: [],
+  customizationOptions: {
+    lapelTypes: [],
+    buttonStyles: [],
+    pocketStyles: [],
+    ventTypes: [],
+    liningOptions: [],
+  },
+  isActive: true,
+  orderCount: 0,
+  tags: rec.occasions || [],
+  createdAt: '',
+  updatedAt: '',
+});
+
 type SortOption = 'price' | 'newest' | 'popular';
 type OccasionFilter = 'wedding' | 'business' | 'casual' | 'formal' | 'all';
 type StyleFilter = 'slim-fit' | 'regular' | 'classic' | 'all';
@@ -95,9 +121,11 @@ type StyleFilter = 'slim-fit' | 'regular' | 'classic' | 'all';
 const SuitCatalogScreen: React.FC = () => {
   const navigation = useNavigation<SuitCatalogScreenNavigationProp>();
   const [selectedSuit, setSelectedSuit] = useState<Suit | null>(null);
-  const [suits, setSuits] = useState<Suit[]>([]);
+  const [allSuits, setAllSuits] = useState<Suit[]>([]);
+  const [sourceSuits, setSourceSuits] = useState<Suit[]>([]);
   const [filteredSuits, setFilteredSuits] = useState<Suit[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingRecommendations, setLoadingRecommendations] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>('popular');
   const [occasionFilter, setOccasionFilter] = useState<OccasionFilter>('all');
@@ -107,15 +135,7 @@ const SuitCatalogScreen: React.FC = () => {
 
   // Apply filters and sorting
   useEffect(() => {
-    let filtered = [...suits];
-
-    // Apply occasion filter
-    if (occasionFilter !== 'all') {
-      filtered = filtered.filter(suit => {
-        const suitOccasion = suit.name?.toLowerCase() || '';
-        return suitOccasion.includes(occasionFilter);
-      });
-    }
+    let filtered = [...sourceSuits];
 
     // Apply style filter
     if (styleFilter !== 'all') {
@@ -139,12 +159,11 @@ const SuitCatalogScreen: React.FC = () => {
         break;
       case 'popular':
       default:
-        // Could be based on rating or order count, for now keep original order
         break;
     }
 
     setFilteredSuits(filtered);
-  }, [suits, sortBy, occasionFilter, styleFilter]);
+  }, [sourceSuits, sortBy, styleFilter]);
 
   const fetchSuits = async () => {
     try {
@@ -152,7 +171,8 @@ const SuitCatalogScreen: React.FC = () => {
       if (result.success && result.data) {
         // Filter to only show active suits
         const activeSuits = result.data.suits.filter((suit: Suit) => suit.isActive);
-        setSuits(activeSuits);
+        setAllSuits(activeSuits);
+        setSourceSuits(activeSuits);
       } else {
         showAlert('Error', result.error?.message || 'Failed to load suits');
       }
@@ -169,6 +189,44 @@ const SuitCatalogScreen: React.FC = () => {
       fetchSuits();
     }, [])
   );
+
+  useEffect(() => {
+    const loadRecommendedSource = async () => {
+      if (occasionFilter !== 'all') {
+        setLoadingRecommendations(true);
+        const res = await recommendationsService.getByOccasion(occasionFilter, 50);
+        if (res.success && res.data) {
+          const merged = res.data.suits.map((rec) =>
+            allSuits.find((s) => s._id === rec._id) || toSuitFallback(rec),
+          );
+          setSourceSuits(merged);
+        } else {
+          setSourceSuits(allSuits);
+        }
+        setLoadingRecommendations(false);
+        return;
+      }
+
+      if (sortBy === 'popular') {
+        setLoadingRecommendations(true);
+        const res = await recommendationsService.getPopular(50);
+        if (res.success && res.data) {
+          const merged = res.data.suits.map((rec) =>
+            allSuits.find((s) => s._id === rec._id) || toSuitFallback(rec),
+          );
+          setSourceSuits(merged);
+        } else {
+          setSourceSuits(allSuits);
+        }
+        setLoadingRecommendations(false);
+        return;
+      }
+
+      setSourceSuits(allSuits);
+    };
+
+    loadRecommendedSource();
+  }, [occasionFilter, sortBy, allSuits]);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -231,6 +289,13 @@ const SuitCatalogScreen: React.FC = () => {
                 />
               }
             >
+              {loadingRecommendations && (
+                <View style={styles.recommendationLoading}
+                >
+                  <ActivityIndicator size="small" color={colors.primary} />
+                  <Text style={styles.recommendationLoadingText}>Loading recommendations...</Text>
+                </View>
+              )}
               {/* Sort Dropdown */}
               <View style={styles.sortContainer}>
                 <Text style={styles.filterLabel}>Sort by:</Text>
@@ -469,6 +534,21 @@ const styles = StyleSheet.create({
   },
   filterChips: {
     marginTop: spacing.sm,
+  },
+  recommendationLoading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    padding: spacing.sm,
+    marginBottom: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+  },
+  recommendationLoadingText: {
+    color: colors.textSecondary,
+    fontSize: typography.sm,
   },
   filterChip: {
     paddingVertical: spacing.sm,
