@@ -194,4 +194,22 @@ desktop.ini
 *.png
 *.gif
 
+# CocoaPods
+**/Pods/
 
+# Images
+*.jpg
+*.jpeg
+*.png
+*.gif
+
+# CocoaPods
+**/Pods/
+# Images
+*.jpg
+*.jpeg
+*.png
+*.gif
+
+# CocoaPods
+**/Pods/

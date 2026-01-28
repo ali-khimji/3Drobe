@@ -98,7 +98,7 @@ export default function HomeScreen() {
               icon="body-outline"
               title="Start New Scan"
               subtitle="Create your 3D body model"
-              onPress={() => navigation.navigate('Scanner')}
+              onPress={() => navigation.navigate('ScanTips')}
               color="#4aa8ff"
             />
           )}
@@ -109,7 +109,7 @@ export default function HomeScreen() {
               icon="refresh-outline"
               title="Replace Scan"
               subtitle="Update your body measurements"
-              onPress={() => navigation.navigate('Scanner')}
+              onPress={() => navigation.navigate('ScanTips')}
               color="#f39c12"
             />
           )}
