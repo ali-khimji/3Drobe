@@ -76,6 +76,44 @@ export class User {
 
   @Prop({ type: String, enum: ['active', 'suspended', 'deleted'], default: 'active' })
   accountStatus: string;
+
+  // Tailor-specific fields
+  @Prop({ type: String, enum: ['pending', 'approved', 'rejected'], default: null })
+  tailorStatus: 'pending' | 'approved' | 'rejected' | null;
+
+  @Prop({ type: Object, default: {} })
+  tailorDetails: {
+    businessName?: string;
+    businessEmail?: string;
+    phone?: string;
+    address?: {
+      street?: string;
+      city?: string;
+      state?: string;
+      postalCode?: string;
+      country?: string;
+    };
+    portfolioUrl?: string;
+    yearsOfExperience?: number;
+    specialties?: string[];
+    taxId?: string;
+    certifications?: string[];
+  };
+
+  @Prop({ type: Date, default: null })
+  tailorRegistrationDate: Date | null;
+
+  @Prop({ type: String, default: null })
+  tailorApprovedBy: string | null; // Admin user ID who approved
+
+  @Prop({ type: Date, default: null })
+  tailorApprovedDate: Date | null;
+
+  @Prop({ type: String, default: null })
+  tailorRejectionReason: string | null;
+
+  @Prop({ type: Date, default: null })
+  tailorRejectedDate: Date | null;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);
