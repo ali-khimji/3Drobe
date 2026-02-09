@@ -29,7 +29,7 @@ describe('SuitsController', () => {
     customizationOptions: {},
     isActive: true,
     orderCount: 0,
-    tags: [],
+    occasions: [],
     createdAt: new Date(),
     updatedAt: new Date(),
     toObject: function() { return this; },

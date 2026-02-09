@@ -10,7 +10,7 @@ export interface SuitPopularityMetrics {
   addToCarts: number;
   orders: number;
   totalInteractions: number;
-  lastInteraction: Date;
+  lastInteraction: Date | null;
 }
 
 @Injectable()
@@ -72,7 +72,7 @@ export class AnalyticsService {
       addToCarts: 0,
       orders: 0,
       totalInteractions: 0,
-      lastInteraction: new Date(),
+      lastInteraction: null,
     };
 
     stats.forEach((stat) => {
@@ -135,7 +135,7 @@ export class AnalyticsService {
       { $limit: limit },
       {
         $project: {
-          suitId: '$_id',
+          suitId: { $toString: '$_id' },
           interactions: 1,
           lastInteractionDate: 1,
           _id: 0,

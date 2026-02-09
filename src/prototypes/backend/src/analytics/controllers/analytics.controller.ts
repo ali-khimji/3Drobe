@@ -18,6 +18,7 @@ import {
 } from '@nestjs/swagger';
 import { AnalyticsService } from '../services/analytics.service';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
+import { OptionalJwtAuthGuard } from '../../auth/guards/optional-jwt-auth.guard';
 import { Types } from 'mongoose';
 
 @ApiTags('Analytics')
@@ -31,6 +32,8 @@ export class AnalyticsController {
     }
   }
 
+  @UseGuards(OptionalJwtAuthGuard)
+  @ApiBearerAuth()
   @Post('track')
   @ApiOperation({ summary: 'Track suit interaction (view, try-on, add to cart, order)' })
   @ApiBody({

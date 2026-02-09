@@ -40,6 +40,7 @@ export type RootStackParamList = {
   AccountSettings: undefined;
   EditProfile: undefined;
   Measurements: undefined;
+  Notifications: undefined;
   SuitCatalog: undefined;
   SuitDetail: { suitId: string };
   // Admin screens

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Notification, NotificationDocument, NotificationData } from '../schemas/notification.schema';
@@ -68,7 +68,7 @@ export class NotificationsService {
 
     // Verify ownership
     if (notification.userId.toString() !== userId) {
-      throw new BadRequestException('Access denied');
+      throw new ForbiddenException('Access denied');
     }
 
     notification.read = true;
@@ -96,7 +96,7 @@ export class NotificationsService {
 
     // Verify ownership
     if (notification.userId.toString() !== userId) {
-      throw new BadRequestException('Access denied');
+      throw new ForbiddenException('Access denied');
     }
 
     await this.notificationModel.findByIdAndDelete(notificationId).exec();
@@ -115,7 +115,7 @@ export class NotificationsService {
 
     // Verify ownership
     if (notification.userId.toString() !== userId) {
-      throw new BadRequestException('Access denied');
+      throw new ForbiddenException('Access denied');
     }
 
     return notification;

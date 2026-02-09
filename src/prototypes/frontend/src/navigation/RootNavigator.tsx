@@ -14,6 +14,7 @@ import AccountSettingsScreen from '../screens/profile/AccountSettingsScreen';
 import MeasurementsScreen from '../screens/scanning/MeasurementsScreen';
 import SuitCatalogScreen from '../screens/suits/SuitCatalogScreen';
 import SuitDetailScreen from '../screens/suits/SuitDetailScreen';
+import NotificationsScreen from '../screens/notifications/NotificationsScreen';
 import AdminDashboard from '../screens/admin/AdminDashboard';
 import UserManagementScreen from '../screens/admin/UserManagementScreen';
 import TailorManagementScreen from '../screens/admin/TailorManagementScreen';
@@ -80,6 +81,7 @@ export function AppStack({ userRole }: AppStackProps) {
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
       <Stack.Screen name="Measurements" component={MeasurementsScreen} />
+      <Stack.Screen name="Notifications" component={NotificationsScreen} />
       <Stack.Screen name="SuitCatalog" component={SuitCatalogScreen} />
       <Stack.Screen name="SuitDetail" component={SuitDetailScreen} />
       <Stack.Screen name="AdminDashboard" component={AdminDashboard} />

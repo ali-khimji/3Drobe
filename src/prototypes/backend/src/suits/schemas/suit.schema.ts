@@ -96,9 +96,6 @@ export class Suit {
   @Prop({ default: 0 })
   orderCount: number;
 
-  @Prop({ type: [String], default: [] })
-  tags: string[];
-
   @Prop({
     type: [String],
     enum: ['wedding', 'business', 'casual', 'formal', 'evening', 'interview'],

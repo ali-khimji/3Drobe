@@ -43,6 +43,10 @@ export class RecommendationsController {
   ): Promise<RecommendedSuitsResponseDto> {
     const limitNum = limit ? parseInt(limit, 10) : 10;
 
+    if (limitNum < 1 || limitNum > 50) {
+      throw new BadRequestException('Limit must be between 1 and 50');
+    }
+
     const validOccasions = ['wedding', 'business', 'casual', 'formal', 'evening', 'interview'];
     if (!validOccasions.includes(occasion.toLowerCase())) {
       throw new BadRequestException('Invalid occasion. Must be one of: wedding, business, casual, formal, evening, interview');
@@ -50,13 +54,20 @@ export class RecommendationsController {
 
     const suits = await this.recommendationsService.getByOccasion(occasion, limitNum);
 
+    if (!suits || suits.length === 0) {
+      return {
+        suits: [],
+        sortedBy: 'Popularity & Order Count',
+      };
+    }
+
     return {
       suits: suits.map((suit: any) => ({
         _id: suit._id,
         name: suit.name,
         category: suit.category,
         basePrice: suit.basePrice,
-        occasions: suit.occasions,
+        occasions: suit.occasions || [],
       })),
       sortedBy: 'Popularity & Order Count',
     };
@@ -66,11 +77,23 @@ export class RecommendationsController {
   @ApiOperation({ summary: 'Get most popular suits' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of results (default: 10)' })
   @ApiResponse({ status: 200, description: 'List of popular suits', type: RecommendedSuitsResponseDto })
+  @ApiResponse({ status: 400, description: 'Bad request - Invalid limit' })
   async getPopularSuits(
     @Query('limit') limit?: string,
   ): Promise<RecommendedSuitsResponseDto> {
     const limitNum = limit ? parseInt(limit, 10) : 10;
+
+    if (limitNum < 1 || limitNum > 50) {
+      throw new BadRequestException('Limit must be between 1 and 50');
+    }
     const suits = await this.recommendationsService.getPopular(limitNum);
+
+    if (!suits || suits.length === 0) {
+      return {
+        suits: [],
+        sortedBy: 'Order Count & Popularity',
+      };
+    }
 
     return {
       suits: suits.map((suit: any) => ({
@@ -78,7 +101,7 @@ export class RecommendationsController {
         name: suit.name,
         category: suit.category,
         basePrice: suit.basePrice,
-        occasions: suit.occasions,
+        occasions: suit.occasions || [],
       })),
       sortedBy: 'Order Count & Popularity',
     };
@@ -97,7 +120,18 @@ export class RecommendationsController {
     this.validateObjectId(suitId);
     const limitNum = limit ? parseInt(limit, 10) : 5;
 
+    if (limitNum < 1 || limitNum > 50) {
+      throw new BadRequestException('Limit must be between 1 and 50');
+    }
+
     const suits = await this.recommendationsService.getSimilar(suitId, limitNum);
+
+    if (!suits || suits.length === 0) {
+      return {
+        suits: [],
+        sortedBy: 'Similar Category & Price Range',
+      };
+    }
 
     return {
       suits: suits.map((suit: any) => ({
@@ -105,7 +139,7 @@ export class RecommendationsController {
         name: suit.name,
         category: suit.category,
         basePrice: suit.basePrice,
-        occasions: suit.occasions,
+        occasions: suit.occasions || [],
       })),
       sortedBy: 'Similar Category & Price Range',
     };
@@ -124,7 +158,22 @@ export class RecommendationsController {
   ): Promise<BestFitResponseDto> {
     const limitNum = limit ? parseInt(limit, 10) : 10;
 
+    if (limitNum < 1 || limitNum > 50) {
+      throw new BadRequestException('Limit must be between 1 and 50');
+    }
+
+    if (!req.user || !req.user._id) {
+      throw new BadRequestException('User not authenticated');
+    }
+
     const results = await this.recommendationsService.getBestFit(req.user._id, limitNum);
+
+    if (!results || results.length === 0) {
+      return {
+        recommendations: [],
+        basis: 'Personalized based on your preferences, measurements, and price range',
+      };
+    }
 
     return {
       recommendations: results.map((result) => ({
@@ -133,7 +182,7 @@ export class RecommendationsController {
           name: result.suit.name,
           category: result.suit.category,
           basePrice: result.suit.basePrice,
-          occasions: result.suit.occasions,
+          occasions: result.suit.occasions || [],
         },
         score: result.score,
         reasons: result.reasons,

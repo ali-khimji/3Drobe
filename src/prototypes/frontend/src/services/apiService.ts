@@ -71,21 +71,23 @@ export const apiRequest = async <T>(
     method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     body?: any;
     requiresAuth?: boolean;
+    authMode?: 'required' | 'optional' | 'none';
     timeout?: number;
   } = {}
 ): Promise<ApiResult<T>> => {
-  const { method = 'GET', body, requiresAuth = true, timeout = DEFAULT_TIMEOUT } = options;
+  const { method = 'GET', body, requiresAuth = true, authMode, timeout = DEFAULT_TIMEOUT } = options;
+  const effectiveAuthMode = authMode ?? (requiresAuth ? 'required' : 'none');
 
   try {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     };
 
-    if (requiresAuth) {
+    if (effectiveAuthMode !== 'none') {
       const token = await getAuthToken();
       if (token) {
         headers['Authorization'] = `Bearer ${token}`;
-      } else {
+      } else if (effectiveAuthMode === 'required') {
         // Fail early if authentication is required but no token is available
         return {
           success: false,
