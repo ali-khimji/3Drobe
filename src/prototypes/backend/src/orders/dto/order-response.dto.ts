@@ -109,6 +109,20 @@ class SuitBasicInfo {
   category: string;
 }
 
+class StatusHistoryItemResponseDto {
+  @ApiProperty({ example: 'confirmed', enum: ['pending', 'confirmed', 'in-progress', 'ready', 'completed', 'cancelled'] })
+  status: string;
+
+  @ApiProperty({ example: '2025-12-01T02:43:31.102Z' })
+  changedAt: Date;
+
+  @ApiPropertyOptional({ example: '692cfddc5f483f3df76c0ceb' })
+  changedBy?: string;
+
+  @ApiPropertyOptional({ example: 'Order confirmed and will start tomorrow' })
+  notes?: string;
+}
+
 export class OrderResponseDto {
   @ApiProperty({ example: '692cfddc5f483f3df76c0ceb' })
   _id: string;
@@ -181,4 +195,7 @@ export class OrderResponseDto {
 
   @ApiProperty({ example: '2025-12-01T02:43:53.435Z' })
   updatedAt: Date;
+
+  @ApiPropertyOptional({ type: [StatusHistoryItemResponseDto], isArray: true })
+  statusHistory?: StatusHistoryItemResponseDto[];
 }

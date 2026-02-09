@@ -170,21 +170,64 @@ export class OrdersController {
   @UseGuards(TailorGuard)
   @ApiBearerAuth()
   @Get('tailor/incoming')
-  @ApiOperation({ summary: 'Get all orders for authenticated tailor' })
+  @ApiOperation({ summary: 'Get all orders for authenticated tailor with filtering and pagination' })
   @ApiQuery({ name: 'status', required: false, enum: ['pending', 'confirmed', 'in-progress', 'ready', 'completed', 'cancelled'] })
-  @ApiResponse({ status: 200, description: 'Tailor orders', type: [OrderResponseDto] })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number (default: 1)' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Results per page (default: 20)' })
+  @ApiQuery({ name: 'customerName', required: false, type: String, description: 'Search by customer name' })
+  @ApiQuery({ name: 'startDate', required: false, type: String, description: 'Filter orders from this date (ISO format)' })
+  @ApiQuery({ name: 'endDate', required: false, type: String, description: 'Filter orders until this date (ISO format)' })
+  @ApiResponse({ status: 200, description: 'Tailor orders' })
   async getTailorOrders(
     @Req() req: any,
     @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('customerName') customerName?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
   ) {
-    const orders = await this.ordersService.findByTailor(req.user._id);
-    
-    // Filter by status if provided
-    const filteredOrders = status 
-      ? orders.filter(order => order.status === status)
-      : orders;
+    const pageNum = parseInt(page || '1', 10);
+    const limitNum = parseInt(limit || '20', 10);
+    const skip = (pageNum - 1) * limitNum;
 
-    return filteredOrders.map(order => this.formatOrderResponse(order));
+    const filter: any = { tailorId: new Types.ObjectId(req.user._id) };
+    
+    if (status) filter.status = status;
+    
+    // Add date range filter if provided
+    if (startDate || endDate) {
+      filter.createdAt = {};
+      if (startDate) {
+        filter.createdAt.$gte = new Date(startDate);
+      }
+      if (endDate) {
+        filter.createdAt.$lte = new Date(endDate);
+      }
+    }
+
+    let orders = await this.ordersService.findAll(filter, skip, limitNum);
+    
+    // Filter by customer name if provided (client-side after fetching due to population)
+    if (customerName) {
+      orders = orders.filter(order => {
+        const customerData: any = order.customerId;
+        const name = customerData?.name || '';
+        return name.toLowerCase().includes(customerName.toLowerCase());
+      });
+    }
+
+    const total = await this.ordersService.count(filter);
+
+    return {
+      orders: orders.map(order => this.formatOrderResponse(order)),
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        total,
+        totalPages: Math.ceil(total / limitNum),
+      },
+    };
   }
 
   @UseGuards(JwtAuthGuard)

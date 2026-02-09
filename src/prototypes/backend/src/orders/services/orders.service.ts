@@ -106,7 +106,24 @@ export class OrdersService {
       throw new BadRequestException('Cannot update a cancelled order');
     }
 
-    if (updateStatusDto.status) order.status = updateStatusDto.status;
+    // Update status and add to status history
+    if (updateStatusDto.status && updateStatusDto.status !== order.status) {
+      order.status = updateStatusDto.status;
+      
+      // Initialize statusHistory array if it doesn't exist
+      if (!order.statusHistory) {
+        order.statusHistory = [];
+      }
+      
+      // Add entry to status history
+      order.statusHistory.push({
+        status: updateStatusDto.status,
+        changedAt: new Date(),
+        changedBy: new Types.ObjectId(tailorId),
+        notes: updateStatusDto.tailorNotes,
+      });
+    }
+
     if (updateStatusDto.tailorNotes) order.tailorNotes = updateStatusDto.tailorNotes;
     if (updateStatusDto.estimatedDelivery) order.estimatedDelivery = new Date(updateStatusDto.estimatedDelivery);
 
