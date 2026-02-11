@@ -72,6 +72,10 @@ export class UsersService {
   return this.userModel.findOne(query).exec();
   }
 
+  async findMany(filter: any = {}): Promise<UserDocument[]> {
+    return this.userModel.find(filter).sort({ createdAt: -1 }).exec();
+  }
+
   async findAll(filter: any = {}, skip: number = 0, limit: number = 20): Promise<UserDocument[]> {
     return this.userModel.find(filter).skip(skip).limit(limit).sort({ createdAt: -1 }).exec();
   }

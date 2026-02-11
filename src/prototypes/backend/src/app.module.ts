@@ -5,6 +5,7 @@ import databaseConfig from './config/database.config';
 import awsConfig from './config/aws.config';
 import { CommonModule } from './common/common.module';
 import { AuthModule } from './auth/auth.module';
+import { AdminModule } from './admin/admin.module';
 import { UsersModule } from './users/users.module';
 import { MeasurementsModule } from './measurements/measurements.module';
 import { SuitsModule } from './suits/suits.module';
@@ -32,6 +33,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     CommonModule,
     UsersModule,
     AuthModule,
+    AdminModule,
     MeasurementsModule,
     SuitsModule,
     OrdersModule,

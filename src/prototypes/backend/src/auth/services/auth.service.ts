@@ -199,6 +199,54 @@ export class AuthService {
   }
 
   // -----------------------------------
+  // TAILOR REGISTRATION (PENDING APPROVAL)
+  // -----------------------------------
+  async registerTailor(
+    name: string,
+    email: string,
+    password: string,
+    tailorDetails: any,
+  ) {
+    const existingUser = await this.usersService.findByEmail(email);
+    if (existingUser) throw new UnauthorizedException('Email already exists');
+
+    const hashed = await bcrypt.hash(password, 10);
+
+    const verificationToken = crypto.randomBytes(40).toString('hex');
+
+    const user = await this.usersService.create({
+      name,
+      email,
+      password: hashed,
+      role: 'tailor',
+      isEmailVerified: false,
+      emailVerificationToken: verificationToken,
+      emailVerificationTokenExpires: new Date(Date.now() + 1000 * 60 * 60 * 24),
+      tailorStatus: 'pending',
+      tailorDetails,
+      tailorRegistrationDate: new Date(),
+      accountStatus: 'active',
+    });
+
+    // Send email verification token
+    await this.emailService.sendVerificationEmail(user.email, verificationToken);
+
+    // Send notification to admin about pending tailor
+    await this.emailService.sendAdminTailorRegistrationNotification(
+      user.name,
+      user.email,
+      tailorDetails.businessName,
+    );
+
+    return {
+      message: 'Tailor registration successful! Please verify your email. Your account is pending admin approval.',
+      userId: user._id?.toString?.() ?? user._id,
+      email: user.email,
+      tailorStatus: user.tailorStatus,
+    };
+  }
+
+  // -----------------------------------
   // JWT GENERATION WITH REFRESH TOKEN
   // -----------------------------------
   private async generateToken(user: any, rememberMe: boolean = false) {
