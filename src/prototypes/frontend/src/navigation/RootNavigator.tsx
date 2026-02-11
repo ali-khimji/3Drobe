@@ -20,6 +20,7 @@ import UserManagementScreen from '../screens/admin/UserManagementScreen';
 import TailorManagementScreen from '../screens/admin/TailorManagementScreen';
 import TailorDashboard from '../screens/tailor/TailorDashboard';
 import OrderManagementScreen from '../screens/tailor/OrderManagementScreen';
+import TailorOrderDetailScreen from '../screens/tailor/TailorOrderDetailScreen';
 import CatalogManagementScreen from '../screens/tailor/CatalogManagementScreen';
 import SuitCustomizationScreen from '../screens/suits/SuitCustomizationScreen';
 import OrderSummaryScreen from '../screens/orders/OrderSummaryScreen';
@@ -89,6 +90,7 @@ export function AppStack({ userRole }: AppStackProps) {
       <Stack.Screen name="TailorManagement" component={TailorManagementScreen} />
       <Stack.Screen name="TailorDashboard" component={TailorDashboard} />
       <Stack.Screen name="OrderManagement" component={OrderManagementScreen} />
+      <Stack.Screen name="TailorOrderDetail" component={TailorOrderDetailScreen} />
       <Stack.Screen name="CatalogManagement" component={CatalogManagementScreen} />
       <Stack.Screen name="SuitCustomization" component={SuitCustomizationScreen} />
       <Stack.Screen name="OrderSummary" component={OrderSummaryScreen} />

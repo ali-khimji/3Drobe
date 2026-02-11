@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -6,12 +6,11 @@ import {
   TouchableOpacity,
   FlatList,
   StatusBar,
-  Alert,
   ActivityIndicator,
   RefreshControl,
-  Modal,
   TextInput,
   ScrollView,
+  Modal,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
@@ -19,9 +18,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { StackNavigationProp } from '@react-navigation/stack';
+import { RootStackParamList } from '../../navigation/types';
 import { colors, spacing, typography, borderRadius } from '../../styles/theme';
-import { ordersService, Order, OrderStatus, UpdateOrderStatusData } from '../../services/ordersService';
+import { ordersService, Order, OrderStatus } from '../../services/ordersService';
 import { showAlert } from '../../utils/platform';
+
+type OrderManagementNavigationProp = StackNavigationProp<RootStackParamList, 'OrderManagement'>;
 
 const STATUS_OPTIONS: { value: OrderStatus; label: string; color: string }[] = [
   { value: 'pending', label: 'Pending', color: '#f39c12' },
@@ -32,35 +35,58 @@ const STATUS_OPTIONS: { value: OrderStatus; label: string; color: string }[] = [
   { value: 'cancelled', label: 'Cancelled', color: '#e74c3c' },
 ];
 
+const ORDERS_PER_PAGE = 10;
+
 export default function OrderManagementScreen() {
-  const navigation = useNavigation();
-  const [orders, setOrders] = useState<Order[]>([]);
+  const navigation = useNavigation<OrderManagementNavigationProp>();
+
+  // Filter state
+  const [selectedStatus, setSelectedStatus] = useState<OrderStatus | 'all'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [isFilterModalVisible, setIsFilterModalVisible] = useState(false);
+
+  // Data and pagination state
+  const [allOrders, setAllOrders] = useState<Order[]>([]);
+  const [totalOrders, setTotalOrders] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [selectedFilter, setSelectedFilter] = useState<OrderStatus | 'all'>('all');
-  const [isModalVisible, setIsModalVisible] = useState(false);
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
-  const [newStatus, setNewStatus] = useState<OrderStatus | null>(null);
-  const [tailorNotes, setTailorNotes] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
 
-  const fetchOrders = useCallback(async () => {
+  const fetchOrders = useCallback(async (page: number = 1, replace: boolean = true) => {
     try {
-      const result = await ordersService.getTailorOrders();
+      const result = await ordersService.getTailorOrders({
+        status: selectedStatus === 'all' ? undefined : selectedStatus,
+        page,
+        limit: ORDERS_PER_PAGE,
+        customerName: searchQuery || undefined,
+        startDate: startDate || undefined,
+        endDate: endDate || undefined,
+      });
+
       if (result.success && result.data) {
-        setOrders(result.data);
+        const { orders, pagination } = result.data;
+        if (replace) {
+          setAllOrders(orders);
+        } else {
+          setAllOrders(prev => [...prev, ...orders]);
+        }
+        setTotalOrders(pagination.total);
+        setCurrentPage(page);
       } else {
         showAlert('Error', result.error?.message || 'Failed to load orders');
       }
     } catch (error) {
       showAlert('Error', 'Failed to load orders');
     }
-  }, []);
+  }, [selectedStatus, searchQuery, startDate, endDate]);
 
   useEffect(() => {
     const loadOrders = async () => {
       setIsLoading(true);
-      await fetchOrders();
+      await fetchOrders(1, true);
       setIsLoading(false);
     };
     loadOrders();
@@ -68,17 +94,22 @@ export default function OrderManagementScreen() {
 
   const onRefresh = async () => {
     setIsRefreshing(true);
-    await fetchOrders();
+    await fetchOrders(1, true);
     setIsRefreshing(false);
+  };
+
+  const onLoadMore = async () => {
+    if (isLoadingMore || currentPage * ORDERS_PER_PAGE >= totalOrders) {
+      return;
+    }
+
+    setIsLoadingMore(true);
+    await fetchOrders(currentPage + 1, false);
+    setIsLoadingMore(false);
   };
 
   const getStatusInfo = (status: OrderStatus) => {
     return STATUS_OPTIONS.find(s => s.value === status) || STATUS_OPTIONS[0];
-  };
-
-  const getFilteredOrders = () => {
-    if (selectedFilter === 'all') return orders;
-    return orders.filter(order => order.status === selectedFilter);
   };
 
   const formatDate = (dateString: string) => {
@@ -93,71 +124,70 @@ export default function OrderManagementScreen() {
     return `$${price.toFixed(2)}`;
   };
 
-  const handleOpenStatusModal = (order: Order) => {
-    setSelectedOrder(order);
-    setNewStatus(order.status);
-    setTailorNotes(order.tailorNotes || '');
-    setIsModalVisible(true);
+  const handleViewDetails = (orderId: string) => {
+    navigation.navigate('TailorOrderDetail', { orderId });
   };
 
-  const handleUpdateStatus = async () => {
-    if (!selectedOrder || !newStatus) return;
+  const applyFilters = async () => {
+    setIsFilterModalVisible(false);
+    setCurrentPage(1);
+    setIsLoading(true);
+    await fetchOrders(1, true);
+    setIsLoading(false);
+  };
 
-    setIsSubmitting(true);
-    try {
-      const updateData: UpdateOrderStatusData = {
-        status: newStatus,
-        tailorNotes: tailorNotes.trim() || undefined,
-      };
+  const clearFilters = async () => {
+    setSelectedStatus('all');
+    setSearchQuery('');
+    setStartDate('');
+    setEndDate('');
+    setCurrentPage(1);
+    setIsLoading(true);
+    await fetchOrders(1, true);
+    setIsLoading(false);
+  };
 
-      const result = await ordersService.updateOrderStatus(selectedOrder._id, updateData);
-      
-      if (result.success && result.data) {
-        setOrders(orders.map(o => o._id === selectedOrder._id ? result.data! : o));
-        setIsModalVisible(false);
-        setSelectedOrder(null);
-        showAlert('Success', 'Order status updated successfully');
-      } else {
-        showAlert('Error', result.error?.message || 'Failed to update order status');
-      }
-    } catch (error) {
-      showAlert('Error', 'Failed to update order status');
-    } finally {
-      setIsSubmitting(false);
-    }
+  const getFilterBadgeCount = () => {
+    let count = 0;
+    if (selectedStatus !== 'all') count++;
+    if (searchQuery) count++;
+    if (startDate) count++;
+    if (endDate) count++;
+    return count;
   };
 
   const renderOrderItem = ({ item }: { item: Order }) => {
     const statusInfo = getStatusInfo(item.status);
-    
+
     return (
-      <TouchableOpacity 
-        style={styles.orderCard} 
+      <TouchableOpacity
+        style={styles.orderCard}
         activeOpacity={0.7}
-        onPress={handleOpenStatusModal.bind(null, item)}
+        onPress={() => handleViewDetails(item._id)}
       >
         <View style={styles.orderHeader}>
-          <Text style={styles.orderId}>Order #{item._id.slice(-8).toUpperCase()}</Text>
-          <View style={[styles.statusBadge, { backgroundColor: `${statusInfo.color}20` }]}>
-            <Text style={[styles.statusText, { color: statusInfo.color }]}>
-              {statusInfo.label}
-            </Text>
+          <View style={styles.orderHeaderLeft}>
+            <Text style={styles.orderId}>Order #{item._id.slice(-8).toUpperCase()}</Text>
+            <View style={[styles.statusBadge, { backgroundColor: `${statusInfo.color}20` }]}>
+              <Text style={[styles.statusText, { color: statusInfo.color }]}>
+                {statusInfo.label}
+              </Text>
+            </View>
           </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
         </View>
-        
+
         <View style={styles.orderContent}>
           <View style={styles.orderRow}>
             <Ionicons name="person-outline" size={16} color={colors.textMuted} />
-            <Text style={styles.orderText}>{item.customer?.name || 'Customer'}</Text>
+            <Text style={styles.orderText} numberOfLines={1}>
+              {item.customer?.name || 'Customer'}
+            </Text>
           </View>
           <View style={styles.orderRow}>
             <Ionicons name="shirt-outline" size={16} color={colors.textMuted} />
-            <Text style={styles.orderText}>{item.suit?.name || 'Suit'}</Text>
-          </View>
-          <View style={styles.orderRow}>
-            <Ionicons name="color-palette-outline" size={16} color={colors.textMuted} />
-            <Text style={styles.orderText}>
-              {item.selectedFabric.name} • {item.selectedStyle.name}
+            <Text style={styles.orderText} numberOfLines={1}>
+              {item.suit?.name || 'Suit'}
             </Text>
           </View>
           <View style={styles.orderRow}>
@@ -168,18 +198,20 @@ export default function OrderManagementScreen() {
 
         <View style={styles.orderFooter}>
           <Text style={styles.orderPrice}>{formatPrice(item.totalPrice)}</Text>
-          <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
         </View>
       </TouchableOpacity>
     );
   };
 
-  const renderFilterChip = (filter: OrderStatus | 'all', label: string) => {
-    const isActive = selectedFilter === filter;
+  const renderFilterChip = (status: OrderStatus | 'all', label: string) => {
+    const isActive = selectedStatus === status;
     return (
       <TouchableOpacity
         style={[styles.filterChip, isActive && styles.filterChipActive]}
-        onPress={() => setSelectedFilter(filter)}
+        onPress={() => {
+          setSelectedStatus(status);
+          setCurrentPage(1);
+        }}
       >
         <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
           {label}
@@ -203,6 +235,10 @@ export default function OrderManagementScreen() {
     );
   }
 
+  const filterBadgeCount = getFilterBadgeCount();
+  const totalPages = Math.ceil(totalOrders / ORDERS_PER_PAGE);
+  const hasMore = currentPage < totalPages;
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor={colors.background} />
@@ -217,12 +253,22 @@ export default function OrderManagementScreen() {
             <Ionicons name="arrow-back" size={24} color={colors.text} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Order Management</Text>
-          <View style={{ width: 24 }} />
+          <TouchableOpacity
+            onPress={() => setIsFilterModalVisible(true)}
+            style={styles.filterButton}
+          >
+            <Ionicons name="funnel-outline" size={24} color={colors.text} />
+            {filterBadgeCount > 0 && (
+              <View style={styles.filterBadge}>
+                <Text style={styles.filterBadgeText}>{filterBadgeCount}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
         </View>
 
-        {/* Filter Chips */}
-        <ScrollView 
-          horizontal 
+        {/* Quick Status Filter Chips */}
+        <ScrollView
+          horizontal
           showsHorizontalScrollIndicator={false}
           style={styles.filterContainer}
           contentContainerStyle={styles.filterContent}
@@ -235,8 +281,9 @@ export default function OrderManagementScreen() {
           {renderFilterChip('completed', 'Completed')}
         </ScrollView>
 
+        {/* Orders List with Pagination */}
         <FlatList
-          data={getFilteredOrders()}
+          data={allOrders}
           renderItem={renderOrderItem}
           keyExtractor={item => item._id}
           contentContainerStyle={styles.listContent}
@@ -248,102 +295,159 @@ export default function OrderManagementScreen() {
               tintColor={colors.primary}
             />
           }
+          onEndReached={onEndReached => {
+            if (hasMore && !isLoadingMore) {
+              onLoadMore();
+            }
+          }}
+          onEndReachedThreshold={0.5}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <Ionicons name="receipt-outline" size={48} color={colors.textMuted} />
               <Text style={styles.emptyText}>No orders found</Text>
+              {filterBadgeCount > 0 && (
+                <TouchableOpacity
+                  onPress={clearFilters}
+                  style={styles.clearFiltersButton}
+                >
+                  <Text style={styles.clearFiltersButtonText}>Clear filters</Text>
+                </TouchableOpacity>
+              )}
             </View>
+          }
+          ListFooterComponent={
+            isLoadingMore ? (
+              <ActivityIndicator size="small" color={colors.primary} style={styles.loadMoreSpinner} />
+            ) : hasMore ? (
+              <TouchableOpacity
+                style={styles.loadMoreButton}
+                onPress={onLoadMore}
+                disabled={isLoadingMore}
+              >
+                <Text style={styles.loadMoreButtonText}>Load More</Text>
+              </TouchableOpacity>
+            ) : allOrders.length > 0 ? (
+              <Text style={styles.endOfListText}>
+                Showing {allOrders.length} of {totalOrders} orders
+              </Text>
+            ) : null
           }
         />
 
-        {/* Update Status Modal */}
+        {/* Filter Modal */}
         <Modal
-          visible={isModalVisible}
+          visible={isFilterModalVisible}
           animationType="slide"
           transparent={false}
-          onRequestClose={() => setIsModalVisible(false)}
+          onRequestClose={() => setIsFilterModalVisible(false)}
         >
-          <KeyboardAvoidingView 
+          <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             style={styles.modalOverlay}
           >
-            <View style={styles.modalContent}>
-              <ScrollView 
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-              >
-                <Text style={styles.modalTitle}>Update Order Status</Text>
-                
-                {selectedOrder && (
-                  <View style={styles.orderSummary}>
-                    <Text style={styles.summaryText}>
-                      Order #{selectedOrder._id.slice(-8).toUpperCase()}
-                    </Text>
-                    <Text style={styles.summaryCustomer}>
-                      {selectedOrder.customer?.name} • {selectedOrder.suit?.name}
-                    </Text>
-                  </View>
-                )}
+            <SafeAreaView style={styles.filterModalContent}>
+              <View style={styles.filterModalHeader}>
+                <TouchableOpacity onPress={() => setIsFilterModalVisible(false)}>
+                  <Ionicons name="close" size={24} color={colors.text} />
+                </TouchableOpacity>
+                <Text style={styles.filterModalTitle}>Advanced Filters</Text>
+                <View style={{ width: 24 }} />
+              </View>
 
-                <Text style={styles.inputLabel}>New Status</Text>
-                <View style={styles.statusOptions}>
-                  {STATUS_OPTIONS.filter(s => s.value !== 'cancelled').map((status) => (
-                    <TouchableOpacity
-                      key={status.value}
-                      style={[
-                        styles.statusOption,
-                        newStatus === status.value && { 
-                          backgroundColor: `${status.color}20`,
-                          borderColor: status.color,
-                        },
-                      ]}
-                      onPress={() => setNewStatus(status.value)}
-                    >
-                      <View style={[styles.statusDot, { backgroundColor: status.color }]} />
-                      <Text style={[
-                        styles.statusOptionText,
-                        newStatus === status.value && { color: status.color },
-                      ]}>
-                        {status.label}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+              <ScrollView
+                style={styles.filterModalScroll}
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.filterModalScrollContent}
+              >
+                {/* Status Filter */}
+                <View style={styles.filterSection}>
+                  <Text style={styles.filterSectionTitle}>Status</Text>
+                  <View style={styles.filterOptions}>
+                    {['all', ...STATUS_OPTIONS.map(s => s.value)].map(status => (
+                      <TouchableOpacity
+                        key={status}
+                        style={[
+                          styles.filterOption,
+                          selectedStatus === status && styles.filterOptionActive,
+                        ]}
+                        onPress={() => setSelectedStatus(status as OrderStatus | 'all')}
+                      >
+                        <View
+                          style={[
+                            styles.filterOptionRadio,
+                            selectedStatus === status && styles.filterOptionRadioActive,
+                          ]}
+                        />
+                        <Text
+                          style={[
+                            styles.filterOptionText,
+                            selectedStatus === status && styles.filterOptionTextActive,
+                          ]}
+                        >
+                          {status === 'all' ? 'All Statuses' : STATUS_OPTIONS.find(s => s.value === status)?.label}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
                 </View>
 
-                <Text style={styles.inputLabel}>Notes for Customer (Optional)</Text>
-                <TextInput
-                  style={[styles.input, styles.textArea]}
-                  value={tailorNotes}
-                  onChangeText={setTailorNotes}
-                  placeholder="Add any notes about the order..."
-                  placeholderTextColor={colors.textMuted}
-                  multiline
-                  numberOfLines={3}
-                />
+                {/* Customer Search */}
+                <View style={styles.filterSection}>
+                  <Text style={styles.filterSectionTitle}>Search by Customer</Text>
+                  <TextInput
+                    style={styles.filterInput}
+                    placeholder="Customer name..."
+                    placeholderTextColor={colors.textMuted}
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                  />
+                </View>
 
-                <View style={styles.modalActions}>
-                  <TouchableOpacity
-                    style={styles.modalButtonCancel}
-                    onPress={() => setIsModalVisible(false)}
-                    disabled={isSubmitting}
-                  >
-                    <Text style={styles.modalButtonTextCancel}>Cancel</Text>
-                  </TouchableOpacity>
+                {/* Date Range Filter */}
+                <View style={styles.filterSection}>
+                  <Text style={styles.filterSectionTitle}>Date Range</Text>
 
-                  <TouchableOpacity
-                    style={[styles.modalButtonSave, isSubmitting && styles.buttonDisabled]}
-                    onPress={handleUpdateStatus}
-                    disabled={isSubmitting}
-                  >
-                    {isSubmitting ? (
-                      <ActivityIndicator size="small" color="#fff" />
-                    ) : (
-                      <Text style={styles.modalButtonTextSave}>Update Status</Text>
-                    )}
-                  </TouchableOpacity>
+                  <View style={styles.dateInputSection}>
+                    <Text style={styles.dateLabel}>From:</Text>
+                    <TextInput
+                      style={styles.filterInput}
+                      placeholder="YYYY-MM-DD"
+                      placeholderTextColor={colors.textMuted}
+                      value={startDate}
+                      onChangeText={setStartDate}
+                    />
+                  </View>
+
+                  <View style={styles.dateInputSection}>
+                    <Text style={styles.dateLabel}>To:</Text>
+                    <TextInput
+                      style={styles.filterInput}
+                      placeholder="YYYY-MM-DD"
+                      placeholderTextColor={colors.textMuted}
+                      value={endDate}
+                      onChangeText={setEndDate}
+                    />
+                  </View>
                 </View>
               </ScrollView>
-            </View>
+
+              {/* Filter Actions */}
+              <View style={styles.filterModalActions}>
+                <TouchableOpacity
+                  style={styles.filterActionButton}
+                  onPress={clearFilters}
+                >
+                  <Text style={styles.filterActionButtonText}>Clear All</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.filterActionButton, styles.filterActionButtonPrimary]}
+                  onPress={applyFilters}
+                >
+                  <Text style={styles.filterActionButtonTextPrimary}>Apply Filters</Text>
+                </TouchableOpacity>
+              </View>
+            </SafeAreaView>
           </KeyboardAvoidingView>
         </Modal>
       </SafeAreaView>
@@ -383,6 +487,26 @@ const styles = StyleSheet.create({
   backButton: {
     padding: spacing.xs,
   },
+  filterButton: {
+    padding: spacing.xs,
+    position: 'relative',
+  },
+  filterBadge: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  filterBadgeText: {
+    color: '#fff',
+    fontSize: typography.xs,
+    fontWeight: typography.bold,
+  },
   headerTitle: {
     fontSize: typography.lg,
     fontWeight: typography.bold,
@@ -419,6 +543,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     padding: spacing.lg,
+    paddingBottom: spacing.lg,
   },
   orderCard: {
     backgroundColor: colors.surface,
@@ -433,6 +558,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: spacing.md,
+  },
+  orderHeaderLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
   },
   orderId: {
     fontSize: typography.md,
@@ -460,6 +591,7 @@ const styles = StyleSheet.create({
   orderText: {
     color: colors.textSecondary,
     fontSize: typography.sm,
+    flex: 1,
   },
   orderFooter: {
     flexDirection: 'row',
@@ -479,125 +611,168 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingTop: spacing.xxl,
+    paddingHorizontal: spacing.lg,
   },
   emptyText: {
     color: colors.textMuted,
     fontSize: typography.md,
     marginTop: spacing.md,
   },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.85)',
-    justifyContent: 'center',
-    padding: spacing.lg,
-  },
-  modalContent: {
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.lg,
-    padding: spacing.xl,
-    maxHeight: '85%',
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-  },
-  modalTitle: {
-    fontSize: typography.xl,
-    fontWeight: typography.bold,
-    color: colors.text,
-    textAlign: 'center',
-    marginBottom: spacing.lg,
-  },
-  orderSummary: {
-    backgroundColor: colors.background,
-    padding: spacing.md,
-    borderRadius: borderRadius.md,
-    marginBottom: spacing.lg,
-  },
-  summaryText: {
-    color: colors.text,
-    fontWeight: typography.semibold,
-  },
-  summaryCustomer: {
-    color: colors.textMuted,
-    fontSize: typography.sm,
-    marginTop: spacing.xs,
-  },
-  inputLabel: {
-    color: colors.textMuted,
-    fontSize: typography.sm,
-    marginBottom: spacing.xs,
-    marginLeft: spacing.xs,
-  },
-  input: {
-    backgroundColor: colors.background,
-    borderRadius: borderRadius.md,
-    padding: spacing.md,
-    color: colors.text,
-    fontSize: typography.md,
-    marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-  },
-  textArea: {
-    minHeight: 80,
-    textAlignVertical: 'top',
-  },
-  statusOptions: {
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  statusOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: spacing.md,
-    backgroundColor: colors.surfaceLight,
-    borderRadius: borderRadius.md,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-  },
-  statusDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    marginRight: spacing.sm,
-  },
-  statusOptionText: {
-    color: colors.text,
-    fontSize: typography.md,
-  },
-  modalActions: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    marginTop: spacing.md,
-  },
-  modalButtonCancel: {
-    flex: 1,
-    padding: spacing.md,
-    borderRadius: borderRadius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surfaceLight,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-    minHeight: 48,
-  },
-  modalButtonTextCancel: {
-    color: colors.text,
-    fontWeight: typography.semibold,
-  },
-  modalButtonSave: {
-    flex: 1,
-    padding: spacing.md,
-    borderRadius: borderRadius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
+  clearFiltersButton: {
+    marginTop: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     backgroundColor: colors.primary,
-    minHeight: 48,
+    borderRadius: borderRadius.md,
   },
-  modalButtonTextSave: {
+  clearFiltersButtonText: {
     color: '#fff',
     fontWeight: typography.semibold,
   },
-  buttonDisabled: {
-    opacity: 0.6,
+  loadMoreButton: {
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    alignItems: 'center',
+    marginVertical: spacing.md,
+  },
+  loadMoreButtonText: {
+    color: colors.primary,
+    fontWeight: typography.semibold,
+  },
+  loadMoreSpinner: {
+    marginVertical: spacing.md,
+  },
+  endOfListText: {
+    textAlign: 'center',
+    color: colors.textMuted,
+    fontSize: typography.sm,
+    marginVertical: spacing.lg,
+  },
+  // Filter Modal Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  filterModalContent: {
+    flex: 1,
+  },
+  filterModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderLight,
+  },
+  filterModalTitle: {
+    fontSize: typography.lg,
+    fontWeight: typography.bold,
+    color: colors.text,
+  },
+  filterModalScroll: {
+    flex: 1,
+  },
+  filterModalScrollContent: {
+    padding: spacing.lg,
+    paddingBottom: spacing.lg,
+  },
+  filterSection: {
+    marginBottom: spacing.xl,
+  },
+  filterSectionTitle: {
+    fontSize: typography.md,
+    fontWeight: typography.bold,
+    color: colors.text,
+    marginBottom: spacing.md,
+  },
+  filterOptions: {
+    gap: spacing.md,
+  },
+  filterOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    backgroundColor: colors.surfaceLight,
+  },
+  filterOptionActive: {
+    backgroundColor: `${colors.primary}20`,
+    borderColor: colors.primary,
+  },
+  filterOptionRadio: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: colors.borderLight,
+    marginRight: spacing.md,
+  },
+  filterOptionRadioActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
+  },
+  filterOptionText: {
+    fontSize: typography.md,
+    color: colors.text,
+  },
+  filterOptionTextActive: {
+    color: colors.primary,
+    fontWeight: typography.bold,
+  },
+  filterInput: {
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    color: colors.text,
+    fontSize: typography.md,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    marginBottom: spacing.md,
+  },
+  dateInputSection: {
+    marginBottom: spacing.md,
+  },
+  dateLabel: {
+    fontSize: typography.sm,
+    color: colors.textMuted,
+    marginBottom: spacing.xs,
+    fontWeight: typography.semibold,
+  },
+  filterModalActions: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderLight,
+  },
+  filterActionButton: {
+    flex: 1,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderRadius: borderRadius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceLight,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+  },
+  filterActionButtonPrimary: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  filterActionButtonText: {
+    color: colors.text,
+    fontWeight: typography.semibold,
+    fontSize: typography.md,
+  },
+  filterActionButtonTextPrimary: {
+    color: '#fff',
+    fontWeight: typography.semibold,
+    fontSize: typography.md,
   },
 });

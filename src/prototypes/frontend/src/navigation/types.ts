@@ -50,6 +50,7 @@ export type RootStackParamList = {
   // Tailor screens
   TailorDashboard: undefined;
   OrderManagement: undefined;
+  TailorOrderDetail: { orderId: string };
   CatalogManagement: undefined;
   // Order screens
   SuitCustomization: { suit: Suit };

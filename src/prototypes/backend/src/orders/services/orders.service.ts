@@ -107,13 +107,15 @@ export class OrdersService {
     }
 
     // Update status and add to status history
-    if (updateStatusDto.status) {
+    if (updateStatusDto.status && updateStatusDto.status !== order.status) {
       order.status = updateStatusDto.status;
       
-      // Add entry to status history
+      // Initialize statusHistory array if it doesn't exist
       if (!order.statusHistory) {
         order.statusHistory = [];
       }
+      
+      // Add entry to status history
       order.statusHistory.push({
         status: updateStatusDto.status,
         changedAt: new Date(),
