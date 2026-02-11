@@ -161,4 +161,62 @@ export class OrdersService {
   async count(filter: any = {}): Promise<number> {
     return this.orderModel.countDocuments(filter).exec();
   }
+
+  async getOrderStats(tailorId: string): Promise<{
+    pending: number;
+    confirmed: number;
+    inProgress: number;
+    ready: number;
+    completed: number;
+    cancelled: number;
+    total: number;
+  }> {
+    const tailorIdObj = new Types.ObjectId(tailorId);
+    
+    const stats = await this.orderModel.aggregate([
+      { $match: { tailorId: tailorIdObj } },
+      {
+        $group: {
+          _id: '$status',
+          count: { $sum: 1 },
+        },
+      },
+    ]).exec();
+
+    // Initialize all statuses with 0
+    const result = {
+      pending: 0,
+      confirmed: 0,
+      inProgress: 0,
+      ready: 0,
+      completed: 0,
+      cancelled: 0,
+      total: 0,
+    };
+
+    // Map status names (converting hyphenated to camelCase)
+    const statusMap: { [key: string]: keyof typeof result } = {
+      'pending': 'pending',
+      'confirmed': 'confirmed',
+      'in-progress': 'inProgress',
+      'ready': 'ready',
+      'completed': 'completed',
+      'cancelled': 'cancelled',
+    };
+
+    // Fill in counts from aggregation
+    stats.forEach((stat) => {
+      const statusKey = statusMap[stat._id];
+      if (statusKey) {
+        result[statusKey] = stat.count;
+      }
+    });
+
+    // Calculate total
+    result.total = Object.keys(result)
+      .filter((key) => key !== 'total')
+      .reduce((sum, key) => sum + (result[key as keyof typeof result] as number), 0);
+
+    return result;
+  }
 }

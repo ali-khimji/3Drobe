@@ -129,9 +129,12 @@ export class CreateSuitDto {
   @Type(() => CustomizationOptionsDto)
   customizationOptions?: CustomizationOptionsDto;
 
-  @ApiPropertyOptional({ example: ['formal', 'wedding', 'business'] })
+  @ApiPropertyOptional({ 
+    example: ['wedding', 'business', 'formal'],
+    enum: ['wedding', 'business', 'casual', 'formal', 'evening', 'interview']
+  })
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
-  tags?: string[];
+  occasions?: string[];
 }

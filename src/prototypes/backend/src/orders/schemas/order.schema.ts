@@ -67,6 +67,48 @@ export class DeliveryAddress {
 }
 
 @Schema({ _id: false })
+export class Measurements {
+  @Prop()
+  chest: number;
+
+  @Prop()
+  waist: number;
+
+  @Prop()
+  hips: number;
+
+  @Prop()
+  shoulders: number;
+
+  @Prop()
+  inseam: number;
+
+  @Prop()
+  neck: number;
+
+  @Prop()
+  sleeveLength: number;
+
+  @Prop()
+  armLength: number;
+}
+
+@Schema({ _id: false })
+export class StatusHistoryEntry {
+  @Prop({ required: true })
+  status: string;
+
+  @Prop({ required: true })
+  changedAt: Date;
+
+  @Prop({ type: Types.ObjectId, ref: 'User', required: true })
+  changedBy: Types.ObjectId;
+
+  @Prop()
+  notes?: string;
+}
+
+@Schema({ _id: false })
 export class PaymentInfo {
   @Prop({ type: String, enum: ['pending', 'paid', 'refunded', 'failed'], default: 'pending' })
   paymentStatus: 'pending' | 'paid' | 'refunded' | 'failed';
@@ -122,6 +164,9 @@ export class Order {
   @Prop({ type: OrderCustomizations })
   customizations: OrderCustomizations;
 
+  @Prop({ type: Measurements })
+  measurements: Measurements;
+
   @Prop({ type: Types.ObjectId, ref: 'Measurement' })
   measurementId: Types.ObjectId;
 
@@ -138,11 +183,17 @@ export class Order {
   })
   status: 'pending' | 'confirmed' | 'in-progress' | 'ready' | 'completed' | 'cancelled';
 
+  @Prop({ type: [StatusHistoryEntry], default: [] })
+  statusHistory: StatusHistoryEntry[];
+
   @Prop({ type: DeliveryAddress, required: true })
   deliveryAddress: DeliveryAddress;
 
   @Prop()
   estimatedDelivery: Date;
+
+  @Prop({ type: Date })
+  estimatedCompletionDate: Date;
 
   @Prop({ type: PaymentInfo })
   paymentInfo: PaymentInfo;

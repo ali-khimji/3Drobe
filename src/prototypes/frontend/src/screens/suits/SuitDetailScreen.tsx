@@ -18,6 +18,7 @@ import { RouteProp } from '@react-navigation/native';
 import { RootStackParamList } from '../../navigation/types';
 import { colors, spacing, typography, borderRadius } from '../../styles/theme';
 import { suitsService, Suit } from '../../services/suitsService';
+import { analyticsService, AnalyticsAction } from '../../services/analyticsService';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 
@@ -67,6 +68,15 @@ export default function SuitDetailScreen() {
     fetchSuitDetails();
   }, [route.params.suitId]);
 
+  const trackInteraction = async (action: AnalyticsAction) => {
+    if (!route.params.suitId) return;
+    try {
+      await analyticsService.trackInteraction(route.params.suitId, action);
+    } catch {
+      // Ignore analytics failures
+    }
+  };
+
   const fetchSuitDetails = async () => {
     try {
       setLoading(true);
@@ -82,6 +92,7 @@ export default function SuitDetailScreen() {
         if (result.data.availableStyles && result.data.availableStyles.length > 0) {
           setSelectedStyle(result.data.availableStyles[0].name);
         }
+        void trackInteraction('view');
       } else {
         Alert.alert('Error', 'Failed to load suit details');
       }
@@ -101,6 +112,7 @@ export default function SuitDetailScreen() {
       return;
     }
     if (suit) {
+      void trackInteraction('try_on');
       navigation.navigate('SuitCustomization', { suit });
     }
   };
@@ -110,6 +122,7 @@ export default function SuitDetailScreen() {
       const fabricObj = suit.availableFabrics?.find(f => f.name === selectedFabric);
       const styleObj = suit.availableStyles?.find(s => s.name === selectedStyle);
       if (fabricObj && styleObj) {
+        void trackInteraction('add_to_cart');
         navigation.navigate('OrderSummary', {
           suit,
           fabric: {

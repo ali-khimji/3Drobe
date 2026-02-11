@@ -24,6 +24,7 @@ import { UserResponseDto } from '../dto/user-response.dto';
 import { CreateTailorDto } from '../dto/create-tailor.dto';
 import { AdminUpdateUserDto } from '../dto/admin-update-user.dto';
 import { UsersListResponseDto } from '../dto/users-list-response.dto';
+import { UpdateUserPreferencesDto, UserPreferencesResponseDto } from '../../recommendations/dto/user-preferences.dto';
 import { Types } from 'mongoose';
 import * as bcrypt from 'bcryptjs';
 
@@ -282,4 +283,36 @@ export class UsersController {
     await this.usersService.delete(req.user._id);
     return { message: 'User deleted successfully' };
   }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Get('me/preferences')
+  @ApiOperation({ summary: 'Get current user preferences' })
+  @ApiResponse({ status: 200, description: 'User preferences' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async getMyPreferences(@Req() req: any) {
+    const preferences = await this.usersService.getPreferences(req.user._id);
+    if (!preferences) {
+      return {
+        preferredStyles: [],
+        preferredColors: [],
+        preferredFabrics: [],
+        priceRange: { min: 0, max: 0 },
+        occasions: [],
+      };
+    }
+    return preferences;
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Put('me/preferences')
+  @ApiOperation({ summary: 'Update current user preferences' })
+  @ApiResponse({ status: 200, description: 'Updated preferences' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async updateMyPreferences(@Req() req: any, @Body() preferences: any) {
+    const updated = await this.usersService.updatePreferences(req.user._id, preferences);
+    return updated;
+  }
 }
+

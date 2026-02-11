@@ -10,6 +10,9 @@ import { MeasurementsModule } from './measurements/measurements.module';
 import { SuitsModule } from './suits/suits.module';
 import { OrdersModule } from './orders/orders.module';
 import { ScansModule } from './scans/scans.module';
+import { RecommendationsModule } from './recommendations/recommendations.module';
+import { AnalyticsModule } from './analytics/analytics.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -33,6 +36,9 @@ import { ScansModule } from './scans/scans.module';
     SuitsModule,
     OrdersModule,
     ScansModule,
+    RecommendationsModule,
+    AnalyticsModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}

@@ -128,8 +128,8 @@ export class SuitResponseDto {
   @ApiProperty({ example: 42 })
   orderCount: number;
 
-  @ApiProperty({ example: ['formal', 'wedding'] })
-  tags: string[];
+  @ApiProperty({ example: ['wedding', 'business', 'formal'], enum: ['wedding', 'business', 'casual', 'formal', 'evening', 'interview'] })
+  occasions: string[];
 
   @ApiProperty({ example: '2025-12-01T02:30:52.205Z' })
   createdAt: Date;

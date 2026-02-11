@@ -6,10 +6,11 @@ import {
   ScrollView,
   StatusBar,
   useWindowDimensions,
+  TouchableOpacity,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation/RootNavigator';
 import { useAuth } from '../context/AuthContext';
@@ -21,6 +22,8 @@ import {
   AppVersion 
 } from '../components/dashboard/DashboardComponents';
 import { colors, spacing, borderRadius } from '../styles/theme';
+import { recommendationsService, RecommendationSuit } from '../services/recommendationsService';
+import { notificationsService } from '../services/notificationsService';
 
 type HomeScreenNavigationProp = StackNavigationProp<RootStackParamList, 'Home'>;
 
@@ -32,6 +35,10 @@ export default function HomeScreen() {
   
   // TODO: This should come from backend/context - placeholder for now
   const [hasScan, setHasScan] = useState(false);
+  const [recommendedSuits, setRecommendedSuits] = useState<RecommendationSuit[]>([]);
+  const [recommendationsTitle, setRecommendationsTitle] = useState('Recommended for You');
+  const [recommendationsLoading, setRecommendationsLoading] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   // Placeholder function to check if user has a scan
   useEffect(() => {
@@ -39,6 +46,38 @@ export default function HomeScreen() {
     // For now, we'll simulate no scan
     setHasScan(false);
   }, []);
+
+  const fetchRecommendations = async () => {
+    setRecommendationsLoading(true);
+    const bestFit = await recommendationsService.getBestFit(5);
+    if (bestFit.success && bestFit.data?.recommendations?.length) {
+      setRecommendedSuits(bestFit.data.recommendations.map((r) => r.suit));
+      setRecommendationsTitle('Recommended for You');
+      setRecommendationsLoading(false);
+      return;
+    }
+
+    const popular = await recommendationsService.getPopular(5);
+    if (popular.success && popular.data?.suits?.length) {
+      setRecommendedSuits(popular.data.suits);
+      setRecommendationsTitle('Popular Suits');
+    }
+    setRecommendationsLoading(false);
+  };
+
+  const fetchUnreadCount = async () => {
+    const result = await notificationsService.getUnreadCount();
+    if (result.success && typeof result.data?.unreadCount === 'number') {
+      setUnreadCount(result.data.unreadCount);
+    }
+  };
+
+  useFocusEffect(
+    React.useCallback(() => {
+      fetchRecommendations();
+      fetchUnreadCount();
+    }, [])
+  );
 
   return (
     <View style={styles.container}>
@@ -88,6 +127,37 @@ export default function HomeScreen() {
           </LinearGradient>
         </View>
 
+        {/* Recommendations */}
+        <SectionTitle title={recommendationsTitle} style={styles.sectionTitle} />
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.recommendationsContainer}
+        >
+          {recommendationsLoading ? (
+            <View style={styles.recommendationLoading}>
+              <Text style={styles.recommendationLoadingText}>Loading...</Text>
+            </View>
+          ) : (
+            recommendedSuits.map((suit) => (
+              <TouchableOpacity
+                key={suit._id}
+                style={styles.recommendationCard}
+                onPress={() => navigation.navigate('SuitDetail', { suitId: suit._id })}
+              >
+                <Text style={styles.recommendationName} numberOfLines={1}>{suit.name}</Text>
+                <Text style={styles.recommendationCategory}>{suit.category}</Text>
+                <Text style={styles.recommendationPrice}>${suit.basePrice}</Text>
+              </TouchableOpacity>
+            ))
+          )}
+          {!recommendationsLoading && recommendedSuits.length === 0 && (
+            <View style={styles.recommendationEmpty}>
+              <Text style={styles.recommendationLoadingText}>No recommendations yet.</Text>
+            </View>
+          )}
+        </ScrollView>
+
         {/* Quick Actions */}
         <SectionTitle title="Quick Actions" style={styles.sectionTitle} />
         
@@ -130,6 +200,15 @@ export default function HomeScreen() {
             subtitle="Find your perfect suit"
             onPress={() => navigation.navigate('SuitCatalog')}
             color="#2ecc71"
+          />
+
+          {/* Notifications */}
+          <MenuCard
+            icon="notifications-outline"
+            title="Notifications"
+            subtitle={unreadCount > 0 ? `${unreadCount} unread` : 'No new notifications'}
+            onPress={() => navigation.navigate('Notifications')}
+            color="#e67e22"
           />
 
           {/* Order History */}
@@ -229,5 +308,50 @@ export const styles = StyleSheet.create({
   menuGridWide: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+  },
+  recommendationsContainer: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+    gap: spacing.sm,
+  },
+  recommendationCard: {
+    width: 180,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+  },
+  recommendationName: {
+    color: colors.text,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  recommendationCategory: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    marginBottom: 6,
+  },
+  recommendationPrice: {
+    color: colors.primary,
+    fontWeight: '700',
+  },
+  recommendationLoading: {
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+  },
+  recommendationLoadingText: {
+    color: colors.textSecondary,
+    fontSize: 12,
+  },
+  recommendationEmpty: {
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
   },
 });

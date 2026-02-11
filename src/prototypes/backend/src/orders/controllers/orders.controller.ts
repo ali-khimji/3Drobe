@@ -29,6 +29,7 @@ import { CreateOrderDto } from '../dto/create-order.dto';
 import { UpdateOrderStatusDto, CancelOrderDto } from '../dto/update-order.dto';
 import { OrderResponseDto } from '../dto/order-response.dto';
 import { OrdersListResponseDto } from '../dto/orders-list-response.dto';
+import { OrderStatsDto } from '../dto/order-stats.dto';
 import { Types } from 'mongoose';
 import { sendOrderCreatedEmailToTailor, sendOrderCreatedEmailToCustomer, sendOrderStatusUpdateEmail } from '../utils/email-order.util';
 
@@ -72,12 +73,15 @@ export class OrdersController {
       selectedStyle: orderObj.selectedStyle,
       selectedColor: orderObj.selectedColor,
       customizations: orderObj.customizations || {},
+      measurements: orderObj.measurements || undefined,
       measurementId: orderObj.measurementId,
       basePrice: orderObj.basePrice,
       totalPrice: orderObj.totalPrice,
       status: orderObj.status,
+      statusHistory: orderObj.statusHistory || [],
       deliveryAddress: orderObj.deliveryAddress,
       estimatedDelivery: orderObj.estimatedDelivery,
+      estimatedCompletionDate: orderObj.estimatedCompletionDate,
       paymentInfo: orderObj.paymentInfo || {
         paymentStatus: 'pending',
         paymentMethod: 'pending',
@@ -293,6 +297,36 @@ export class OrdersController {
         console.error('Failed to send order status update email:', error);
       }
     }
+
+    return this.formatOrderResponse(order);
+  }
+
+  @UseGuards(TailorGuard)
+  @ApiBearerAuth()
+  @Patch(':id/tailor-notes')
+  @ApiOperation({ summary: 'Update tailor internal notes (Tailor only)' })
+  @ApiParam({ name: 'id', description: 'Order ID' })
+  @ApiBody({ schema: { type: 'object', properties: { tailorNotes: { type: 'string', example: 'Internal notes about the order' } } } })
+  @ApiResponse({ status: 200, description: 'Notes updated', type: OrderResponseDto })
+  @ApiResponse({ status: 403, description: 'Access denied or not order owner' })
+  @ApiResponse({ status: 404, description: 'Order not found' })
+  async updateTailorNotes(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() body: { tailorNotes: string },
+  ): Promise<OrderResponseDto> {
+    this.validateObjectId(id);
+    const order = await this.ordersService.findById(id);
+
+    if (!order) throw new NotFoundException('Order not found');
+
+    // Verify ownership
+    if (order.tailorId.toString() !== req.user._id.toString()) {
+      throw new BadRequestException('Access denied');
+    }
+
+    order.tailorNotes = body.tailorNotes;
+    await order.save();
 
     return this.formatOrderResponse(order);
   }

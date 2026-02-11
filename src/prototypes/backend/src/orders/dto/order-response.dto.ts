@@ -42,6 +42,46 @@ class OrderCustomizationsResponseDto {
   specialInstructions?: string;
 }
 
+class MeasurementsResponseDto {
+  @ApiPropertyOptional({ example: 38 })
+  chest?: number;
+
+  @ApiPropertyOptional({ example: 32 })
+  waist?: number;
+
+  @ApiPropertyOptional({ example: 36 })
+  hips?: number;
+
+  @ApiPropertyOptional({ example: 17 })
+  shoulders?: number;
+
+  @ApiPropertyOptional({ example: 32 })
+  inseam?: number;
+
+  @ApiPropertyOptional({ example: 15.5 })
+  neck?: number;
+
+  @ApiPropertyOptional({ example: 32 })
+  sleeveLength?: number;
+
+  @ApiPropertyOptional({ example: 21 })
+  armLength?: number;
+}
+
+class StatusHistoryEntryResponseDto {
+  @ApiProperty({ example: 'confirmed' })
+  status: string;
+
+  @ApiProperty({ example: '2025-12-01T03:00:00.000Z' })
+  changedAt: Date;
+
+  @ApiProperty({ example: '692cfddc5f483f3df76c0ceb' })
+  changedBy: string;
+
+  @ApiPropertyOptional({ example: 'Order confirmed and assigned' })
+  notes?: string;
+}
+
 class DeliveryAddressResponseDto {
   @ApiProperty({ example: '123 Fashion Street' })
   street: string;
@@ -157,6 +197,9 @@ export class OrderResponseDto {
   @ApiProperty({ type: OrderCustomizationsResponseDto })
   customizations: OrderCustomizationsResponseDto;
 
+  @ApiPropertyOptional({ type: MeasurementsResponseDto })
+  measurements?: MeasurementsResponseDto;
+
   @ApiPropertyOptional({ example: '692cfddc5f483f3df76c0ceb' })
   measurementId?: string;
 
@@ -169,11 +212,17 @@ export class OrderResponseDto {
   @ApiProperty({ example: 'pending', enum: ['pending', 'confirmed', 'in-progress', 'ready', 'completed', 'cancelled'] })
   status: string;
 
+  @ApiPropertyOptional({ type: [StatusHistoryEntryResponseDto] })
+  statusHistory?: StatusHistoryEntryResponseDto[];
+
   @ApiProperty({ type: DeliveryAddressResponseDto })
   deliveryAddress: DeliveryAddressResponseDto;
 
   @ApiPropertyOptional({ example: '2025-12-25T00:00:00.000Z' })
   estimatedDelivery?: Date;
+
+  @ApiPropertyOptional({ example: '2025-12-20T00:00:00.000Z' })
+  estimatedCompletionDate?: Date;
 
   @ApiProperty({ type: PaymentInfoResponseDto })
   paymentInfo: PaymentInfoResponseDto;
