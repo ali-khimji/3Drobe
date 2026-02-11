@@ -126,21 +126,6 @@ export class PaymentInfo {
   refundedAt: Date;
 }
 
-@Schema({ _id: false })
-export class StatusHistory {
-  @Prop({ required: true })
-  status: 'pending' | 'confirmed' | 'in-progress' | 'ready' | 'completed' | 'cancelled';
-
-  @Prop({ required: true })
-  changedAt: Date;
-
-  @Prop({ type: Types.ObjectId, ref: 'User' })
-  changedBy: Types.ObjectId;
-
-  @Prop()
-  notes: string;
-}
-
 @Schema({ timestamps: true })
 export class Order {
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })
@@ -209,9 +194,6 @@ export class Order {
 
   @Prop()
   cancellationReason: string;
-
-  @Prop({ type: [StatusHistory], default: [] })
-  statusHistory: StatusHistory[];
 }
 
 export const OrderSchema = SchemaFactory.createForClass(Order);

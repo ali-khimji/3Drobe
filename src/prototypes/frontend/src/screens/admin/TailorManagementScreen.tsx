@@ -24,10 +24,14 @@ import FormInput from '../../components/ui/FormInput';
 import { showAlert } from '../../utils/platform';
 import { isPasswordValid } from '../../components/ui/PasswordRequirements';
 
+type TabType = 'active' | 'pending';
+
 export default function TailorManagementScreen() {
   const navigation = useNavigation();
+  const [activeTab, setActiveTab] = useState<TabType>('active');
   const [searchQuery, setSearchQuery] = useState('');
   const [tailors, setTailors] = useState<User[]>([]);
+  const [pendingTailors, setPendingTailors] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isModalVisible, setIsModalVisible] = useState(false);
@@ -47,7 +51,9 @@ export default function TailorManagementScreen() {
     try {
       const result = await usersService.getAllUsers({ role: 'tailor' });
       if (result.success && result.data) {
-        setTailors(result.data.users);
+        const all = result.data.users;
+        setTailors(all.filter(t => t.accountStatus !== 'pending'));
+        setPendingTailors(all.filter(t => t.accountStatus === 'pending'));
       } else {
         showAlert('Error', result.error?.message || 'Failed to load tailors');
       }
@@ -71,7 +77,8 @@ export default function TailorManagementScreen() {
     setIsRefreshing(false);
   };
 
-  const filteredTailors = tailors.filter(tailor => 
+  const currentList = activeTab === 'pending' ? pendingTailors : tailors;
+  const filteredTailors = currentList.filter(tailor =>
     tailor.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     tailor.email.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -204,10 +211,65 @@ export default function TailorManagementScreen() {
     );
   };
 
+  const handleApproveTailor = (tailor: User) => {
+    showAlert(
+      'Approve Tailor',
+      `Approve ${tailor.name}'s tailor account? They will be able to log in and receive an email notification.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Approve',
+          onPress: async () => {
+            try {
+              const result = await usersService.approveTailor(tailor._id);
+              if (result.success && result.data) {
+                setPendingTailors(prev => prev.filter(t => t._id !== tailor._id));
+                setTailors(prev => [result.data!, ...prev]);
+                showAlert('Success', `${tailor.name}'s account has been approved.`);
+              } else {
+                showAlert('Error', result.error?.message || 'Failed to approve tailor');
+              }
+            } catch (error) {
+              showAlert('Error', 'Failed to approve tailor');
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleRejectTailor = (tailor: User) => {
+    showAlert(
+      'Reject Tailor',
+      `Reject and remove ${tailor.name}'s tailor application? This cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Reject',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const result = await usersService.rejectTailor(tailor._id);
+              if (result.success) {
+                setPendingTailors(prev => prev.filter(t => t._id !== tailor._id));
+                showAlert('Done', `${tailor.name}'s application has been rejected.`);
+              } else {
+                showAlert('Error', result.error?.message || 'Failed to reject tailor');
+              }
+            } catch (error) {
+              showAlert('Error', 'Failed to reject tailor');
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'active': return colors.success;
       case 'suspended': return colors.error;
+      case 'pending': return colors.warning;
       default: return colors.textMuted;
     }
   };
@@ -217,6 +279,7 @@ export default function TailorManagementScreen() {
       case 'active': return 'Active';
       case 'suspended': return 'Suspended';
       case 'deleted': return 'Deleted';
+      case 'pending': return 'Pending';
       default: return status;
     }
   };
@@ -228,7 +291,7 @@ export default function TailorManagementScreen() {
 
   const renderTailorItem = ({ item }: { item: User }) => (
     <View style={styles.tailorCard}>
-      <TouchableOpacity 
+      <TouchableOpacity
         style={styles.tailorInfo}
         onPress={() => handleViewTailor(item)}
         activeOpacity={0.7}
@@ -244,28 +307,64 @@ export default function TailorManagementScreen() {
           )}
           <View style={[styles.statusBadge, { backgroundColor: `${getStatusColor(item.accountStatus)}20` }]}>
             <Text style={[styles.statusText, { color: getStatusColor(item.accountStatus) }]}>
-              {item.accountStatus === 'active' ? 'Active' : 'Suspended'}
+              {getStatusDisplay(item.accountStatus)}
             </Text>
           </View>
         </View>
       </TouchableOpacity>
-      
+
       <View style={styles.actions}>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={[styles.actionButton, styles.actionButtonSecondary]}
           onPress={handleToggleStatus.bind(null, item)}
         >
-          <Ionicons 
-            name={item.accountStatus === 'active' ? "ban-outline" : "checkmark-circle-outline"} 
-            size={20} 
-            color={item.accountStatus === 'active' ? colors.error : colors.success} 
+          <Ionicons
+            name={item.accountStatus === 'active' ? "ban-outline" : "checkmark-circle-outline"}
+            size={20}
+            color={item.accountStatus === 'active' ? colors.error : colors.success}
           />
         </TouchableOpacity>
-        <TouchableOpacity 
+        <TouchableOpacity
           style={[styles.actionButton, styles.actionButtonDanger]}
           onPress={handleDeleteTailor.bind(null, item)}
         >
           <Ionicons name="trash-outline" size={20} color={colors.error} />
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
+  const renderPendingItem = ({ item }: { item: User }) => (
+    <View style={styles.tailorCard}>
+      <TouchableOpacity
+        style={styles.tailorInfo}
+        onPress={() => handleViewTailor(item)}
+        activeOpacity={0.7}
+      >
+        <View style={[styles.avatar, { backgroundColor: colors.warning }]}>
+          <Ionicons name="time-outline" size={20} color="#fff" />
+        </View>
+        <View style={styles.tailorDetails}>
+          <Text style={styles.tailorName}>{item.name}</Text>
+          <Text style={styles.tailorEmail}>{item.email}</Text>
+          <View style={[styles.statusBadge, { backgroundColor: `${colors.warning}20` }]}>
+            <Text style={[styles.statusText, { color: colors.warning }]}>Pending Approval</Text>
+          </View>
+        </View>
+      </TouchableOpacity>
+
+      <View style={styles.actions}>
+        <TouchableOpacity
+          style={[styles.actionButton, { backgroundColor: `${colors.success}15` }]}
+          onPress={() => handleApproveTailor(item)}
+        >
+          <Ionicons name="checkmark-circle-outline" size={20} color={colors.success} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.actionButton, styles.actionButtonDanger]}
+          onPress={() => handleRejectTailor(item)}
+        >
+          <Ionicons name="close-circle-outline" size={20} color={colors.error} />
         </TouchableOpacity>
       </View>
     </View>
@@ -316,9 +415,33 @@ export default function TailorManagementScreen() {
           />
         </View>
 
+        <View style={styles.tabContainer}>
+          <TouchableOpacity
+            style={[styles.tab, activeTab === 'active' && styles.tabActive]}
+            onPress={() => setActiveTab('active')}
+          >
+            <Text style={[styles.tabText, activeTab === 'active' && styles.tabTextActive]}>
+              Active ({tailors.length})
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.tab, activeTab === 'pending' && styles.tabActive]}
+            onPress={() => setActiveTab('pending')}
+          >
+            <Text style={[styles.tabText, activeTab === 'pending' && styles.tabTextActive]}>
+              Pending ({pendingTailors.length})
+            </Text>
+            {pendingTailors.length > 0 && (
+              <View style={styles.pendingBadge}>
+                <Text style={styles.pendingBadgeText}>{pendingTailors.length}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+        </View>
+
         <FlatList
           data={filteredTailors}
-          renderItem={renderTailorItem}
+          renderItem={activeTab === 'pending' ? renderPendingItem : renderTailorItem}
           keyExtractor={item => item._id}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
@@ -331,14 +454,22 @@ export default function TailorManagementScreen() {
           }
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Ionicons name="cut-outline" size={48} color={colors.textMuted} />
-              <Text style={styles.emptyText}>No tailors found</Text>
-              <TouchableOpacity 
-                style={styles.emptyAddButton}
-                onPress={() => setIsModalVisible(true)}
-              >
-                <Text style={styles.emptyAddButtonText}>Add First Tailor</Text>
-              </TouchableOpacity>
+              <Ionicons
+                name={activeTab === 'pending' ? "time-outline" : "cut-outline"}
+                size={48}
+                color={colors.textMuted}
+              />
+              <Text style={styles.emptyText}>
+                {activeTab === 'pending' ? 'No pending requests' : 'No tailors found'}
+              </Text>
+              {activeTab === 'active' && (
+                <TouchableOpacity
+                  style={styles.emptyAddButton}
+                  onPress={() => setIsModalVisible(true)}
+                >
+                  <Text style={styles.emptyAddButtonText}>Add First Tailor</Text>
+                </TouchableOpacity>
+              )}
             </View>
           }
         />
@@ -619,6 +750,51 @@ const styles = StyleSheet.create({
     height: 44,
     color: colors.text,
     fontSize: typography.md,
+  },
+  tabContainer: {
+    flexDirection: 'row',
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+  },
+  tab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.sm,
+    borderRadius: borderRadius.sm,
+    gap: 6,
+  },
+  tabActive: {
+    backgroundColor: colors.primary,
+  },
+  tabText: {
+    color: colors.textMuted,
+    fontSize: typography.sm,
+    fontWeight: typography.medium,
+  },
+  tabTextActive: {
+    color: '#fff',
+    fontWeight: typography.semibold,
+  },
+  pendingBadge: {
+    backgroundColor: colors.error,
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+  },
+  pendingBadgeText: {
+    color: '#fff',
+    fontSize: 11,
+    fontWeight: 'bold',
   },
   listContent: {
     paddingHorizontal: spacing.lg,

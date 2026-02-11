@@ -97,4 +97,32 @@ export class EmailService {
 
     return this.sendEmail(to, 'Your Tailor Account Has Been Created - 3Drobe', html);
   }
+
+  async sendTailorApprovalEmail(to: string, name: string): Promise<boolean> {
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #4aa8ff;">Your Tailor Account Has Been Approved!</h2>
+        <p>Hi ${name},</p>
+        <p>Your tailor account on 3Drobe has been approved by an administrator. You can now log in and start managing your suit catalog.</p>
+        <a href="${process.env.FRONTEND_URL || 'https://3drobe.com'}/login" target="_blank" style="display: inline-block; padding: 12px 24px; background-color: #4aa8ff; color: white; text-decoration: none; border-radius: 5px; margin: 16px 0;">Login Now</a>
+        <p style="color: #666; font-size: 12px;">Welcome to 3Drobe!</p>
+      </div>
+    `;
+
+    return this.sendEmail(to, 'Your Tailor Account Has Been Approved - 3Drobe', html);
+  }
+
+  async sendTailorRejectionEmail(to: string, name: string): Promise<boolean> {
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #e74c3c;">Tailor Account Request Update</h2>
+        <p>Hi ${name},</p>
+        <p>Unfortunately, your tailor account request on 3Drobe has not been approved at this time.</p>
+        <p>If you believe this is a mistake, please contact our support team.</p>
+        <p style="color: #666; font-size: 12px;">Thank you for your interest in 3Drobe.</p>
+      </div>
+    `;
+
+    return this.sendEmail(to, 'Tailor Account Request Update - 3Drobe', html);
+  }
 }

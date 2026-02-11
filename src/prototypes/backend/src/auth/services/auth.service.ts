@@ -4,12 +4,13 @@ import * as bcrypt from 'bcryptjs';
 import { JwtService } from '@nestjs/jwt';
 import { OAuth2Client } from 'google-auth-library';
 import * as crypto from 'crypto';
+import { createPublicKey } from 'crypto';
+import * as jwt from 'jsonwebtoken';
 import { EmailService } from '../../config/email.service';
 
 @Injectable()
 export class AuthService {
   private googleClient = new OAuth2Client();
-  private appleClient = new OAuth2Client();
 
   constructor(
     private readonly usersService: UsersService,
@@ -20,7 +21,7 @@ export class AuthService {
   // -----------------------------------
   // REGISTER + EMAIL VERIFICATION
   // -----------------------------------
-  async register(name: string, email: string, password: string) {
+  async register(name: string, email: string, password: string, role: 'customer' | 'tailor' = 'customer') {
     const existingUser = await this.usersService.findByEmail(email);
     if (existingUser) throw new UnauthorizedException('Email already exists');
 
@@ -28,19 +29,29 @@ export class AuthService {
 
     const verificationToken = crypto.randomBytes(40).toString('hex');
 
+    const isTailor = role === 'tailor';
+
     const user = await this.usersService.create({
       name,
       email,
       password: hashed,
-      role: 'customer',
+      role,
       isEmailVerified: false,
+      accountStatus: isTailor ? 'pending' : 'active',
       emailVerificationToken: verificationToken,
       emailVerificationTokenExpires: new Date(Date.now() + 1000 * 60 * 60 * 24),
     });
 
     await this.emailService.sendVerificationEmail(user.email, verificationToken);
 
-    // Generate JWT token with refresh token for mobile app
+    if (isTailor) {
+      return {
+        message: 'Registration successful! Please verify your email. Your tailor account will be reviewed by an admin before you can log in.',
+        requiresApproval: true,
+      };
+    }
+
+    // Generate JWT token with refresh token for mobile app (customers only)
     const tokens = await this.generateToken(user, true);
 
     return {
@@ -77,6 +88,14 @@ export class AuthService {
 
     if (!user.isEmailVerified) {
       throw new UnauthorizedException('Email not verified. Check your inbox.');
+    }
+
+    if (user.accountStatus === 'pending') {
+      throw new UnauthorizedException('Your account is pending admin approval. You will receive an email once approved.');
+    }
+
+    if (user.accountStatus !== 'active') {
+      throw new UnauthorizedException('Account is suspended or deleted');
     }
 
     // Update last login
@@ -148,19 +167,17 @@ export class AuthService {
   // APPLE LOGIN (WEB + MOBILE)
   // -----------------------------------
   async loginWithApple(idToken: string, fullName?: string) {
-    try {
-      // Verify Apple ID token
-      const ticket = await this.appleClient.verifyIdToken({
-        idToken,
-        audience: process.env.APPLE_CLIENT_ID,
-      });
+    const appleClientId = process.env.APPLE_CLIENT_ID;
+    if (!appleClientId) {
+      throw new BadRequestException('Apple Sign In is not configured. Add APPLE_CLIENT_ID to .env to enable this feature.');
+    }
 
-      const payload = ticket.getPayload();
-      if (!payload) throw new UnauthorizedException('Apple login failed: No payload');
-      if (!payload.email) throw new UnauthorizedException('Apple login failed: No email in token');
-      
-      const { sub, email } = payload;
-      const name = fullName || email.split('@')[0]; // Fallback to email prefix
+    try {
+      // Verify Apple identity token using Apple's public keys
+      const { sub, email } = await this.verifyAppleToken(idToken, appleClientId);
+      if (!email) throw new UnauthorizedException('Apple login failed: No email in token');
+
+      const name = fullName || email.split('@')[0];
 
       // First, try to find user by Apple ID
       let user = await this.usersService.findByAppleId(sub);
@@ -168,12 +185,12 @@ export class AuthService {
       if (!user) {
         // If no user with this Apple ID, check if user exists with this email
         const existingUserByEmail = await this.usersService.findByEmail(email);
-        
+
         if (existingUserByEmail) {
           // Link Apple account to existing user
           user = await this.usersService.update(existingUserByEmail._id.toString(), {
             appleId: sub,
-            isEmailVerified: true, // Apple emails are verified
+            isEmailVerified: true,
             lastLogin: new Date(),
           });
         } else {
@@ -187,15 +204,43 @@ export class AuthService {
           });
         }
       } else {
-        // Update last login
         user.lastLogin = new Date();
         await user.save();
       }
 
       return this.generateToken(user);
     } catch (error) {
+      if (error instanceof BadRequestException) throw error;
       throw new UnauthorizedException('Apple login failed');
     }
+  }
+
+  // -----------------------------------
+  // VERIFY APPLE IDENTITY TOKEN
+  // -----------------------------------
+  private async verifyAppleToken(idToken: string, audience: string): Promise<{ sub: string; email: string }> {
+    // Fetch Apple's public keys
+    const response = await fetch('https://appleid.apple.com/auth/keys');
+    const { keys } = await response.json();
+
+    // Decode token header to find the matching key
+    const tokenHeader = JSON.parse(
+      Buffer.from(idToken.split('.')[0], 'base64url').toString(),
+    );
+    const appleKey = keys.find((k: any) => k.kid === tokenHeader.kid);
+    if (!appleKey) throw new UnauthorizedException('Apple login failed: Signing key not found');
+
+    // Create public key from Apple's JWK
+    const publicKey = createPublicKey({ key: appleKey, format: 'jwk' });
+
+    // Verify the JWT signature, issuer, and audience
+    const decoded = jwt.verify(idToken, publicKey, {
+      algorithms: ['RS256'],
+      issuer: 'https://appleid.apple.com',
+      audience,
+    }) as any;
+
+    return { sub: decoded.sub, email: decoded.email };
   }
 
   // -----------------------------------
