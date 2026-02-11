@@ -126,3 +126,4 @@ export class EmailService {
     return this.sendEmail(to, 'Tailor Account Request Update - 3Drobe', html);
   }
 }
+
