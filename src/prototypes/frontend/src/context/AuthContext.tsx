@@ -18,7 +18,7 @@ interface AuthContextType {
   isInitializing: boolean; // True while checking stored token on app start
   
   // Auth actions - return success/error instead of throwing
-  signUp: (name: string, email: string, password: string) => Promise<{ success: boolean; error?: string; requiresVerification?: boolean }>;
+  signUp: (name: string, email: string, password: string, role?: 'customer' | 'tailor') => Promise<{ success: boolean; error?: string; requiresVerification?: boolean; requiresApproval?: boolean }>;
   signIn: (email: string, password: string, rememberMe?: boolean) => Promise<{ success: boolean; error?: string }>;
   signInWithGoogle: (idToken: string) => Promise<{ success: boolean; error?: string }>;
   signInWithApple: (identityToken: string, email?: string | null, fullName?: { givenName?: string | null, familyName?: string | null } | null) => Promise<{ success: boolean; error?: string }>;
@@ -117,21 +117,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await AsyncStorage.multiRemove([STORAGE_KEYS.TOKEN, STORAGE_KEYS.USER, STORAGE_KEYS.REFRESH_TOKEN]);
   };
 
-  const signUp = useCallback(async (name: string, email: string, password: string): Promise<{ success: boolean; error?: string; requiresVerification?: boolean }> => {
-    const result = await authService.register(name, email, password);
-    
+  const signUp = useCallback(async (name: string, email: string, password: string, role: 'customer' | 'tailor' = 'customer'): Promise<{ success: boolean; error?: string; requiresVerification?: boolean; requiresApproval?: boolean }> => {
+    const result = await authService.register(name, email, password, role);
+
     if (!result.success) {
-      return { 
-        success: false, 
-        error: result.error?.message || 'Registration failed' 
+      return {
+        success: false,
+        error: result.error?.message || 'Registration failed'
+      };
+    }
+
+    // Tailor accounts require admin approval
+    if (result.data?.requiresApproval) {
+      return {
+        success: true,
+        requiresApproval: true,
       };
     }
 
     // Backend now requires email verification before login
     // Registration success returns a message, not a token
-    return { 
-      success: true, 
-      requiresVerification: true 
+    return {
+      success: true,
+      requiresVerification: true
     };
   }, []);
 

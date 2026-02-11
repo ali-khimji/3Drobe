@@ -4,403 +4,332 @@
 
 ---
 
-## High-Level Class Diagram Updates
+## Overview
 
-The following classes and modules were added or significantly updated in Sprint 2:
+This document describes the updated object design after Sprint 2 implementation. All data models use MongoDB with Mongoose ODM. Sprint 2 added several new modules (Recommendations, Analytics, Notifications) and significantly expanded existing modules (Scans, Suits, Orders, Measurements).
 
-### New Recommendation Module
+---
 
-```
-┌─────────────────────────────────────────┐
-│         RecommendationService           │
-├─────────────────────────────────────────┤
-│ - reasoningEngine: ReasoningEngine       │
-│ - catalogService: CatalogService        │
-│ - userService: UserService              │
-├─────────────────────────────────────────┤
-│ + getOccasionBased(occasion): Suit[]    │
-│ + getPreferenceBased(prefs): Suit[]     │
-│ + rankByConfidence(suits): Ranked[]     │
-│ + explainMatch(suit): string            │
-└─────────────────────────────────────────┘
-         │
-         ├──> Occasion (enum)
-         │    - CASUAL, FORMAL, WEDDING, BUSINESS, EVENING
-         │
-         ├──> UserPreference (class)
-         │    - favoredColors: string[]
-         │    - favoredStyles: string[]
-         │    - sizeRange: Range
-         │    - priceRange: Range
-         │
-         └──> Recommendation (entity)
-              - suitId: UUID
-              - userId: UUID
-              - confidence: 0-100
-              - reason: string
-              - createdAt: DateTime
-```
+## MongoDB Schemas
 
-### New Notifications Module
+### User Schema
+
+The core user model, expanded in Sprint 2 with tailor-specific fields and account status workflow.
 
 ```
-┌──────────────────────────────────┐
-│    NotificationService           │
-├──────────────────────────────────┤
-│ - emailService: EmailService     │
-│ - pushService: PushService       │
-│ - queue: Bull.Queue              │
-├──────────────────────────────────┤
-│ + sendNotification(event): void  │
-│ + getUserNotifications(): []      │
-│ + markAsRead(id): void           │
-└──────────────────────────────────┘
-         │
-         ├──> NotificationEvent (enum)
-         │    - ORDER_CREATED
-         │    - ORDER_UPDATED
-         │    - SCAN_COMPLETE
-         │    - RECOMMENDATION_NEW
-         │    - MEASUREMENT_READY
-         │
-         └──> Notification (entity)
-              - id: UUID
-              - userId: UUID
-              - type: NotificationEvent
-              - title: string
-              - message: string
-              - isRead: boolean
-              - createdAt: DateTime
+User {
+  name: String (required)
+  email: String (required, unique)
+  password: String
+  role: 'admin' | 'customer' | 'tailor' (default: 'customer')
+  googleId: String
+  appleId: String
+  avatarUrl: String
+  isEmailVerified: Boolean (default: false)
+  profile: {
+    phone: String
+    address: { street, city, state, postalCode, country }
+    stylePreferences: { preferredColors[], preferredStyles[], formalVsCasual }
+  }
+  accountStatus: 'active' | 'suspended' | 'deleted' | 'pending' (default: 'active')
+  businessName: String (tailor-specific)
+  businessDescription: String (tailor-specific)
+  lastLogin: Date
+  timestamps: { createdAt, updatedAt }
+}
 ```
 
-### New Analytics Module
+**Sprint 2 Additions:** `appleId`, `accountStatus` (for tailor approval workflow), `businessName`, `businessDescription`, `stylePreferences`
+
+---
+
+### Suit Schema (New in Sprint 2)
+
+Full suit catalog with customization options, fabrics, styles, and occasion tagging.
 
 ```
-┌─────────────────────────────────────┐
-│       AnalyticsService              │
-├─────────────────────────────────────┤
-│ - db: Database                      │
-│ - cache: Redis                      │
-├─────────────────────────────────────┤
-│ + trackOrderCreated(order): void    │
-│ + trackScanCompleted(scan): void    │
-│ + getUserMetrics(userId): Metrics   │
-│ + getSystemMetrics(): SystemMetrics │
-└─────────────────────────────────────┘
-         │
-         └──> AnalyticsRecord (entity)
-              - id: UUID
-              - userId: UUID
-              - eventType: string
-              - eventData: JSON
-              - timestamp: DateTime
-              - metadata: {region, device, version}
-```
+Suit {
+  tailorId: ObjectId → User (required)
+  name: String (required)
+  description: String
+  basePrice: Number (required)
+  category: 'two-piece' | 'three-piece' | 'tuxedo' | 'blazer' | 'custom'
+  images: String[] (S3 URLs)
+  availableFabrics: [{
+    fabricId: String
+    name: String
+    priceModifier: Number
+    imageUrl: String
+    description: String
+  }]
+  availableStyles: [{
+    styleId: String
+    name: String
+    description: String
+    priceModifier: Number
+  }]
+  availableColors: String[]
+  customizationOptions: {
+    lapelTypes: String[]
+    buttonStyles: String[]
+    pocketStyles: String[]
+    ventTypes: String[]
+    liningOptions: String[]
+  }
+  isActive: Boolean (default: true)
+  orderCount: Number (default: 0)
+  occasions: ['wedding' | 'business' | 'casual' | 'formal' | 'evening' | 'interview']
+  popularity: Number (default: 0)
+  timestamps: { createdAt, updatedAt }
 
-### Updated Scan Module
-
-```
-┌────────────────────────────────────────┐
-│        ScanService (Updated)           │
-├────────────────────────────────────────┤
-│ - s3Service: S3Service                 │
-│ - jobQueue: Bull.Queue                 │
-│ - measurementService: MeasurementSvc   │
-├────────────────────────────────────────┤
-│ + uploadImages(images[]): ScanId       │ [NEW - Sprint 2]
-│ + queuePipelineJob(scanId): JobId      │ [NEW - Sprint 2]
-│ + deleteScan(scanId): void             │ [NEW - Sprint 2]
-│ + getScanStatus(scanId): Status        │ [NEW - Sprint 2]
-│ + reScan(userId): ScanId               │ [NEW - Sprint 2]
-└────────────────────────────────────────┘
-         │
-         └──> ScanJob (entity)
-              - id: UUID
-              - userId: UUID
-              - s3Path: string
-              - status: PENDING|PROCESSING|COMPLETE|FAILED
-              - jobId: string (Bull)
-              - createdAt: DateTime
-              - completedAt: DateTime (nullable)
-              - errorMessage: string (nullable)
-              - measurements: Measurement (FK)
-```
-
-### Updated Order Module
-
-```
-┌────────────────────────────────────────┐
-│         OrderService (Updated)         │
-├────────────────────────────────────────┤
-│ - db: Database                         │
-│ - notificationService: NotificationSvc │
-│ - analyticsService: AnalyticsService   │
-├────────────────────────────────────────┤
-│ + createOrder(details): Order          │
-│ + updateOrderStatus(id, status): void  │ [UPDATED - Sprint 2]
-│ + getCustomerOrders(userId): Order[]   │
-│ + getTailorOrders(tailorId): Order[]   │
-│ + notifyTailor(orderId): void          │ [NEW - Sprint 2]
-└────────────────────────────────────────┘
-         │
-         └──> Order (entity - updated)
-              - id: UUID
-              - customerId: UUID (FK)
-              - tailorId: UUID (FK)
-              - status: PENDING|IN_PROGRESS|COMPLETED|CANCELLED
-              - items: OrderItem[]
-              - measurements: Measurement (FK)
-              - customizations: Customization[]
-              - totalPrice: number
-              - createdAt: DateTime
-              - deliveryDate: DateTime (nullable)
-              - auditLog: AuditEntry[] [NEW - Sprint 2]
-```
-
-### New Customization Module
-
-```
-┌────────────────────────────────────┐
-│    CustomizationService            │
-├────────────────────────────────────┤
-│ - catalogService: CatalogService   │
-│ - renderService: RenderService     │
-├────────────────────────────────────┤
-│ + applyStyle(suit, style): Preview │ [NEW - Sprint 2]
-│ + applyFabric(suit, fabric): void  │ [NEW - Sprint 2]
-│ + applyColor(suit, color): void    │ [NEW - Sprint 2]
-│ + saveCustomization(cust): void    │ [NEW - Sprint 2]
-│ + getSavedLooks(userId): Custom[]  │ [NEW - Sprint 2]
-└────────────────────────────────────┘
-         │
-         └──> Customization (entity)
-              - id: UUID
-              - suitId: UUID (FK)
-              - userId: UUID (FK)
-              - style: string
-              - fabric: string
-              - color: string
-              - pattern: string
-              - previewUrl: string (S3)
-              - isSavedLook: boolean
-              - savedLookName: string (nullable)
-              - createdAt: DateTime
-```
-
-### Updated Tailor Module
-
-```
-┌──────────────────────────────────────┐
-│       TailorService (Updated)        │
-├──────────────────────────────────────┤
-│ - catalogService: CatalogService     │
-│ - notificationService: NotificationSvc
-├──────────────────────────────────────┤
-│ + uploadSuit(suit): CatalogItem      │ [UPDATED - Sprint 2]
-│ + editSuit(id, suit): void           │ [UPDATED - Sprint 2]
-│ + deleteOrArchiveSuit(id): void      │ [NEW - Sprint 2]
-│ + getDashboard(tailorId): Dashboard  │ [NEW - Sprint 2]
-│ + updateOrderStatus(id, status): v   │ [NEW - Sprint 2]
-│ + viewMeasurements(orderId): Meas    │ [NEW - Sprint 2]
-│ + receiveOrderNotification(): Event  │ [NEW - Sprint 2]
-└──────────────────────────────────────┘
-         │
-         └──> TailorDashboard (entity)
-              - tailorId: UUID
-              - pendingOrders: Order[]
-              - inProgressOrders: Order[]
-              - completedOrders: Order[]
-              - catalogItems: CatalogItem[]
-              - salesMetrics: {totalRevenue, orderCount, avgRating}
-              - lastUpdated: DateTime
+  Indexes: tailorId, category, isActive, basePrice, occasions, popularity, orderCount
+}
 ```
 
 ---
 
-## Data Model Updates (Sprint 2)
+### Order Schema (New in Sprint 2)
 
-### New Tables/Collections Added
+Complete order model with customizations, measurements, status history, and payment info.
 
-#### `recommendations` Table
-```sql
-CREATE TABLE recommendations (
-  id UUID PRIMARY KEY,
-  suit_id UUID NOT NULL REFERENCES catalog_items(id),
-  user_id UUID NOT NULL REFERENCES users(id),
-  occasion VARCHAR(50),
-  confidence_score INT (0-100),
-  reason TEXT,
-  created_at TIMESTAMP DEFAULT NOW()
-);
-
-CREATE INDEX idx_recommendations_user ON recommendations(user_id);
-CREATE INDEX idx_recommendations_occasion ON recommendations(occasion);
 ```
+Order {
+  customerId: ObjectId → User (required)
+  tailorId: ObjectId → User (required)
+  suitTemplateId: ObjectId → Suit (required)
+  selectedFabric: { fabricId, name, priceModifier }
+  selectedStyle: { styleId, name, priceModifier }
+  selectedColor: String
+  customizations: {
+    lapelType, buttonStyle, pocketStyle, ventType, liningOption, specialInstructions
+  }
+  measurements: { chest, waist, hips, shoulders, inseam, neck, sleeveLength, armLength }
+  measurementId: ObjectId → Measurement
+  basePrice: Number
+  totalPrice: Number
+  status: 'pending' | 'confirmed' | 'in-progress' | 'ready' | 'completed' | 'cancelled'
+  statusHistory: [{
+    status: String
+    changedAt: Date
+    changedBy: ObjectId → User
+    notes: String
+  }]
+  deliveryAddress: { street, city, state, postalCode, country }
+  estimatedDelivery: Date
+  estimatedCompletionDate: Date
+  paymentInfo: {
+    paymentStatus: 'pending' | 'paid' | 'refunded' | 'failed'
+    paymentMethod: 'credit_card' | 'debit_card' | 'paypal' | 'stripe' | 'cash'
+    transactionId: String
+    paidAt: Date
+    refundedAt: Date
+  }
+  tailorNotes: String
+  customerNotes: String
+  cancelledAt: Date
+  cancellationReason: String
+  timestamps: { createdAt, updatedAt }
 
-#### `notification_events` Table
-```sql
-CREATE TABLE notification_events (
-  id UUID PRIMARY KEY,
-  user_id UUID NOT NULL REFERENCES users(id),
-  type VARCHAR(50) NOT NULL,
-  title VARCHAR(255),
-  message TEXT,
-  is_read BOOLEAN DEFAULT FALSE,
-  metadata JSONB,
-  created_at TIMESTAMP DEFAULT NOW()
-);
-
-CREATE INDEX idx_notifications_user ON notification_events(user_id);
-CREATE INDEX idx_notifications_unread ON notification_events(user_id, is_read);
-```
-
-#### `analytics_records` Table
-```sql
-CREATE TABLE analytics_records (
-  id UUID PRIMARY KEY,
-  user_id UUID REFERENCES users(id),
-  event_type VARCHAR(50) NOT NULL,
-  event_data JSONB,
-  metadata JSONB,
-  timestamp TIMESTAMP DEFAULT NOW()
-);
-
-CREATE INDEX idx_analytics_event_type ON analytics_records(event_type);
-CREATE INDEX idx_analytics_timestamp ON analytics_records(timestamp);
-```
-
-#### `customizations` Table
-```sql
-CREATE TABLE customizations (
-  id UUID PRIMARY KEY,
-  suit_id UUID NOT NULL REFERENCES catalog_items(id),
-  user_id UUID NOT NULL REFERENCES users(id),
-  style VARCHAR(100),
-  fabric VARCHAR(100),
-  color VARCHAR(100),
-  pattern VARCHAR(100),
-  preview_url VARCHAR(500),
-  is_saved_look BOOLEAN DEFAULT FALSE,
-  saved_look_name VARCHAR(255),
-  created_at TIMESTAMP DEFAULT NOW()
-);
-
-CREATE INDEX idx_customizations_user ON customizations(user_id);
-```
-
-#### `scan_jobs` Table (Updated)
-```sql
-CREATE TABLE scan_jobs (
-  id UUID PRIMARY KEY,
-  user_id UUID NOT NULL REFERENCES users(id),
-  s3_path VARCHAR(500) NOT NULL,
-  status VARCHAR(50) DEFAULT 'PENDING',
-  job_id VARCHAR(100),
-  created_at TIMESTAMP DEFAULT NOW(),
-  completed_at TIMESTAMP,
-  error_message TEXT,
-  measurements_id UUID REFERENCES measurements(id)
-);
-
-CREATE INDEX idx_scan_jobs_user_status ON scan_jobs(user_id, status);
+  Indexes: customerId, tailorId, status, createdAt
+}
 ```
 
 ---
 
-## Service Dependencies (Sprint 2)
+### Scan Schema (Expanded in Sprint 2)
+
+Tracks the full scan lifecycle from initiation through image upload to processing results.
+
+```
+Scan {
+  userId: ObjectId → User (required)
+  status: 'pending_upload' | 'uploading' | 'uploaded' | 'processing' | 'completed' | 'failed'
+  userHeightCm: Number (required)
+  scaleType: String (default: 'aruco')
+  expectedImageCount: Number (default: 150)
+  uploadedImageCount: Number (default: 0)
+  imageKeys: String[] (S3 keys)
+  meshKey: String (S3 key for generated mesh)
+  resultsKey: String (S3 key for results JSON)
+  processingResults: {
+    status: 'success' | 'warn_quality' | 'error'
+    segBackend: String
+    numFrames: Number
+    segmentedFrames: Number
+    framesWithBbox: Number
+    scanQuality: {
+      grade: 'good' | 'borderline' | 'bad'
+      notes: String[]
+      numFrames, numWithBbox, fracWithBbox
+      meanMaskCoverage, stdMaskCoverage
+      meanBboxAreaFrac, minBboxAreaFrac, maxBboxAreaFrac
+      numMasksTouchingEdges, fracMasksTouchingEdges
+    }
+    scaleEstimation: {
+      userHeightMm, markerHeightMmMean, markerHeightMmStd
+      mmPerPixelFloorMean, usedFrames
+    }
+    viewSelection: { selectedIndices[], numSelected }
+    notes: String
+  }
+  measurements: { height, chest, waist, hips, shoulders, sleeveLength, inseam, neck, armLength }
+  errorMessage: String
+  processingStartedAt: Date
+  processingCompletedAt: Date
+  timestamps: { createdAt, updatedAt }
+
+  Indexes: [userId, status], [userId, createdAt]
+}
+```
+
+---
+
+### Measurement Schema (New in Sprint 2)
+
+Standalone body measurements with source tracking and versioning.
+
+```
+Measurement {
+  userId: ObjectId → User (required)
+  height: Number
+  weight: Number
+  chest: Number
+  waist: Number
+  hips: Number
+  shoulders: Number
+  sleeveLength: Number
+  inseam: Number
+  neck: Number
+  armLength: Number
+  source: 'manual' | 'scan' | 'estimated' (default: 'manual')
+  accuracyScore: Number (0–100)
+  status: 'active' | 'archived' (default: 'active')
+  notes: String
+  timestamps: { createdAt, updatedAt }
+
+  Indexes: [userId, status]
+}
+```
+
+---
+
+### UserPreferences Schema (New in Sprint 2)
+
+Stores user style preferences for personalized recommendations.
+
+```
+UserPreferences {
+  userId: ObjectId → User (required, unique)
+  preferredStyles: String[]
+  preferredColors: String[]
+  preferredFabrics: String[]
+  priceRange: { min: Number, max: Number }
+  occasions: ['wedding' | 'business' | 'casual' | 'formal' | 'evening' | 'interview']
+  timestamps: { createdAt, updatedAt }
+
+  Indexes: userId
+}
+```
+
+---
+
+### SuitInteraction Schema (New in Sprint 2)
+
+Tracks user interactions with suits for analytics and trending features.
+
+```
+SuitInteraction {
+  suitId: ObjectId → Suit (required)
+  userId: ObjectId → User (optional, for anonymous tracking)
+  action: 'view' | 'try_on' | 'add_to_cart' | 'order' (required)
+  sessionId: String
+  userAgent: String
+  ipAddress: String
+  timestamps: { createdAt, updatedAt }
+
+  Indexes: suitId, userId, action, sessionId, createdAt, [suitId, action]
+}
+```
+
+---
+
+### Notification Schema (New in Sprint 2)
+
+In-app notification system with read/unread tracking and typed event data.
+
+```
+Notification {
+  userId: ObjectId → User (required)
+  type: 'new_order' | 'order_update' | 'scan_complete' | 'reminder' | 'system' (required)
+  title: String (required)
+  message: String (required)
+  data: {
+    orderId: String
+    scanId: String
+    tailorId: String
+    suitId: String
+    metadata: Object
+  }
+  read: Boolean (default: false)
+  readAt: Date
+  sent: Boolean (default: false)
+  sentAt: Date
+  sendError: String
+  timestamps: { createdAt, updatedAt }
+
+  Indexes: userId, read, createdAt, [userId, read], [userId, createdAt]
+}
+```
+
+---
+
+## Service Dependencies
 
 ```
 AuthService
-  ├─> UserService
+  ├─> UsersService
   └─> JwtService
 
-OrderService
-  ├─> UserService
-  ├─> CatalogService
-  ├─> MeasurementService
-  ├─> NotificationService [NEW]
-  └─> AnalyticsService [NEW]
+UsersService
+  └─> User Model (Mongoose)
 
-RecommendationService [NEW]
-  ├─> UserService
-  ├─> CatalogService
-  └─> UserPreferenceService
+SuitsService
+  └─> Suit Model (Mongoose)
 
-ScanService
-  ├─> S3Service
-  ├─> JobQueueService (Bull) [UPDATED]
-  ├─> MeasurementService
-  └─> NotificationService [NEW]
+OrdersService
+  ├─> Suit Model
+  ├─> EmailOrderUtil (sends order emails)
+  └─> Order Model (Mongoose)
 
-NotificationService [NEW]
-  ├─> EmailService
-  ├─> PushService
-  └─> JobQueueService (Bull)
+ScansService
+  ├─> S3Service (pre-signed URLs, object deletion)
+  ├─> Scan Model (Mongoose)
+  └─> MeasurementsService
 
-AnalyticsService [NEW]
-  ├─> Database
-  └─> Cache (Redis)
+MeasurementsService
+  └─> Measurement Model (Mongoose)
 
-TailorService
-  ├─> CatalogService
-  ├─> OrderService
-  ├─> MeasurementService
-  ├─> NotificationService [NEW]
-  └─> AnalyticsService [NEW]
+RecommendationsService
+  ├─> Suit Model
+  ├─> UserPreferences Model
+  └─> Measurement Model
 
-CustomizationService [NEW]
-  ├─> CatalogService
-  └─> S3Service
+AnalyticsService
+  ├─> SuitInteraction Model
+  └─> Suit Model
+
+NotificationsService
+  └─> Notification Model (Mongoose)
 ```
-
----
-
-## Relationship Changes (ER Model Updates)
-
-### New Relationships Added
-
-| From | To | Type | Cardinality | Purpose |
-|---|---|---|---|---|
-| User | Recommendation | 1:N | One user, many recommendations | Track personalized recommendations |
-| User | NotificationEvent | 1:N | One user, many notifications | User notification feed |
-| CatalogItem | Customization | 1:N | One suit, many customizations | Multiple users customize same suit |
-| User | Customization | 1:N | One user, many customizations | User saved looks |
-| Order | AuditEntry | 1:N | One order, many audit entries | Track order status changes [NEW] |
-| User | AnalyticsRecord | 1:N | One user, many records | User activity tracking |
-| User | ScanJob | 1:N | One user, many scans | User scan history |
-
----
-
-## Validation Rules Added (Sprint 2)
-
-| Entity | Field | Rule | Test |
-|---|---|---|---|
-| **Recommendation** | confidence_score | 0 ≤ score ≤ 100 | Try creating with score > 100; verify rejection |
-| **Notification** | type | Must be valid enum | Try creating with invalid type; verify rejection |
-| **Customization** | fabric | Must exist in catalog | Try assigning invalid fabric; verify FK validation |
-| **ScanJob** | status | Valid state transitions only | Try skipping PROCESSING state; verify rejection |
-| **Order** | status | Legal transitions enforced | Try changing COMPLETED → PENDING; verify rejection |
 
 ---
 
 ## Diagram Reference
 
-![Sprint 1 Class Diagram](3DROBE_ClassDiagram.png)
-*Note: PNG diagram to be updated post-Sprint 2 with new modules (Recommendations, Notifications, Analytics, Customization)*
+![Class Diagram](3DROBE_ClassDiagram.png)
 
-![Updated ER Diagram](er%20diagram%203drobe.png)
-*Note: ER diagram to be updated with new tables and relationships*
+![ER Diagram](er%20diagram%203drobe.png)
 
----
+![Sprint 1 Object Design](UpdatedObjectDesign.png)
 
-## Summary of Sprint 2 Changes
-
-**New Modules:** Recommendations, Notifications, Analytics, Customization  
-**Updated Modules:** Scan, Order, Tailor  
-**New Tables:** 5 (recommendations, notifications, analytics, customizations, scan_jobs)  
-**New Relationships:** 6 (User→Recommendation, User→Notification, etc.)  
-**Total New Classes:** 8  
-**Total Updated Classes:** 5  
-
-All changes maintain backward compatibility with Sprint 1 entities and support future Sprint 3 enhancements (mesh generation, advanced recommendations, real-time features).
-
+*The Sprint 2 object design expands upon the Sprint 1 foundation with new schemas for Suits, Orders, Scans, Measurements, UserPreferences, SuitInteractions, and Notifications — all using MongoDB with Mongoose ODM.*

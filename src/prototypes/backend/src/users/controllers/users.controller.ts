@@ -93,7 +93,7 @@ export class UsersController {
   @Get('admin/all')
   @ApiOperation({ summary: 'Get all users (Admin only)' })
   @ApiQuery({ name: 'role', required: false, enum: ['admin', 'customer', 'tailor'], description: 'Filter by user role' })
-  @ApiQuery({ name: 'accountStatus', required: false, enum: ['active', 'suspended', 'deleted'], description: 'Filter by account status' })
+  @ApiQuery({ name: 'accountStatus', required: false, enum: ['active', 'suspended', 'deleted', 'pending'], description: 'Filter by account status' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number (default: 1)' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Results per page (default: 20)' })
   @ApiResponse({ status: 200, description: 'List of users with pagination', type: UsersListResponseDto })
@@ -236,6 +236,60 @@ export class UsersController {
     const updated = await this.usersService.update(id, { accountStatus: 'active' });
     if (!updated) throw new NotFoundException('User not found');
     return this.formatUserResponse(updated);
+  }
+
+  @UseGuards(AdminGuard)
+  @ApiBearerAuth()
+  @Patch('admin/:id/approve')
+  @ApiOperation({ summary: 'Approve a pending tailor account (Admin only)' })
+  @ApiParam({ name: 'id', description: 'User ID' })
+  @ApiResponse({ status: 200, description: 'Tailor account approved', type: UserResponseDto })
+  @ApiResponse({ status: 400, description: 'User is not a pending tailor' })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  async approveTailor(@Param('id') id: string): Promise<UserResponseDto> {
+    this.validateObjectId(id);
+    const user = await this.usersService.findById(id);
+    if (!user) throw new NotFoundException('User not found');
+    if (user.role !== 'tailor' || user.accountStatus !== 'pending') {
+      throw new BadRequestException('User is not a pending tailor');
+    }
+
+    const updated = await this.usersService.update(id, { accountStatus: 'active' });
+    if (!updated) throw new NotFoundException('User not found');
+
+    try {
+      await this.emailService.sendTailorApprovalEmail(user.email, user.name);
+    } catch (error) {
+      this.logger.error('Failed to send tailor approval email:', error);
+    }
+
+    return this.formatUserResponse(updated);
+  }
+
+  @UseGuards(AdminGuard)
+  @ApiBearerAuth()
+  @Patch('admin/:id/reject')
+  @ApiOperation({ summary: 'Reject a pending tailor account (Admin only)' })
+  @ApiParam({ name: 'id', description: 'User ID' })
+  @ApiResponse({ status: 200, description: 'Tailor account rejected and deleted' })
+  @ApiResponse({ status: 400, description: 'User is not a pending tailor' })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  async rejectTailor(@Param('id') id: string) {
+    this.validateObjectId(id);
+    const user = await this.usersService.findById(id);
+    if (!user) throw new NotFoundException('User not found');
+    if (user.role !== 'tailor' || user.accountStatus !== 'pending') {
+      throw new BadRequestException('User is not a pending tailor');
+    }
+
+    try {
+      await this.emailService.sendTailorRejectionEmail(user.email, user.name);
+    } catch (error) {
+      this.logger.error('Failed to send tailor rejection email:', error);
+    }
+
+    await this.usersService.delete(id);
+    return { message: 'Tailor account rejected and removed' };
   }
 
   @UseGuards(AdminGuard)

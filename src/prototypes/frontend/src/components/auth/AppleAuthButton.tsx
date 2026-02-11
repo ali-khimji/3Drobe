@@ -1,8 +1,9 @@
-import React from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { useAuth } from '../../context/AuthContext';
-import { spacing, colors, borderRadius } from '../../styles/theme';
+import { spacing, borderRadius } from '../../styles/theme';
+
+const APPLE_CLIENT_ID = process.env.EXPO_PUBLIC_APPLE_CLIENT_ID;
 
 interface AppleAuthButtonProps {
   onError: (message: string) => void;
@@ -12,7 +13,8 @@ interface AppleAuthButtonProps {
 export default function AppleAuthButton({ onError, disabled }: AppleAuthButtonProps) {
   const { signInWithApple } = useAuth();
 
-  if (Platform.OS !== 'ios') return null;
+  // Only show on iOS and when Apple credentials are configured
+  if (Platform.OS !== 'ios' || !APPLE_CLIENT_ID) return null;
 
   return (
     <View style={styles.container}>

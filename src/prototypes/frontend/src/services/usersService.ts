@@ -24,7 +24,7 @@ export interface User {
   role: 'admin' | 'customer' | 'tailor';
   avatarUrl: string | null;
   isEmailVerified: boolean;
-  accountStatus: 'active' | 'suspended' | 'deleted';
+  accountStatus: 'active' | 'suspended' | 'deleted' | 'pending';
   profile: UserProfile;
   lastLogin?: string;
   createdAt: string;
@@ -65,7 +65,7 @@ export interface UpdateUserData {
 
 export interface AdminUpdateUserData extends UpdateUserData {
   role?: 'admin' | 'customer' | 'tailor';
-  accountStatus?: 'active' | 'suspended' | 'deleted';
+  accountStatus?: 'active' | 'suspended' | 'deleted' | 'pending';
   isEmailVerified?: boolean;
 }
 
@@ -93,7 +93,7 @@ export const usersService = {
   // Admin: Get all users with optional filters and pagination
   async getAllUsers(params?: {
     role?: 'admin' | 'customer' | 'tailor';
-    accountStatus?: 'active' | 'suspended' | 'deleted';
+    accountStatus?: 'active' | 'suspended' | 'deleted' | 'pending';
     page?: number;
     limit?: number;
   }): Promise<ApiResult<UsersListResponse>> {
@@ -139,6 +139,20 @@ export const usersService = {
   // Admin: Activate user
   async activateUser(id: string): Promise<ApiResult<User>> {
     return apiRequest<User>(`/users/admin/${id}/activate`, {
+      method: 'PATCH',
+    });
+  },
+
+  // Admin: Approve pending tailor
+  async approveTailor(id: string): Promise<ApiResult<User>> {
+    return apiRequest<User>(`/users/admin/${id}/approve`, {
+      method: 'PATCH',
+    });
+  },
+
+  // Admin: Reject pending tailor
+  async rejectTailor(id: string): Promise<ApiResult<{ message: string }>> {
+    return apiRequest<{ message: string }>(`/users/admin/${id}/reject`, {
       method: 'PATCH',
     });
   },

@@ -1,220 +1,108 @@
-# Sprint 2 – Retrospective  
-**Project:** 3Drobe  
-**Sprint:** 2  
-**Sprint Duration:** January 5, 2026 - February 11, 2026
+# Sprint 2 – Retrospective
+**Project:** 3Drobe
+**Sprint:** 2
+**Sprint Duration:** January 5, 2026 – February 11, 2026
 
 ## Team Members & Student Numbers
-- **Ali Alibhai — 251237040**  
-- **Ali Khimji — 250237110**  
-- **Ashraf Mahdi — 251146581**  
-- **Naim Badawi — 251239373**  
+- **Ali Alibhai — 251237040**
+- **Ali Khimji — 250237110**
+- **Ashraf Mahdi — 251146581**
+- **Naim Badawi — 251239373**
 - **Junaid Mohammed — 251241676**
 
 ---
 
 ## 1. What Went Well in Sprint 2
 
-### **A. Strong Business Logic Implementation**
-Sprint 2 focused on delivering user-facing features and business logic:
+### A. Full Business Logic Delivery
 
-#### **Recommendation Engine**
-- Implemented occasion-based recommendations (RE-02) with API endpoints  
-- Built preference-based suit matching (RE-04) with user preference system  
-- Successfully integrated recommendations into frontend home screen
-- Users can now discover suits based on occasions and personal preferences
+Sprint 2 delivered a complete end-to-end custom suit ordering experience. The entire journey — from scanning to browsing suits, customizing, placing an order, and tailor management — is now functional across the frontend and backend.
 
-#### **Notifications & Analytics**
-- Built complete notifications system for order status updates  
-- Integrated push/email notifications for suit recommendations  
-- Implemented analytics dashboard to track order history and scan results  
-- Connected analytics to frontend with real-time data visualization
+- **Suit Catalog & Customization:** Customers can browse suits with filtering by category, price range, and tailor. Each suit offers fabric, color, and style selection with price modifiers.
+- **Order Management:** The full order lifecycle is operational — customers place orders, tailors receive them with email notifications, update status (confirmed → in-progress → ready → completed), and customers receive status update emails.
+- **Recommendations Engine:** Occasion-based, popularity-based, and personalized best-fit recommendations are live, with scoring and reasoning returned to the frontend.
+- **Notifications & Analytics:** In-app notifications track order updates, scan completions, and system alerts. Analytics track suit interactions (views, try-ons, cart additions) to power trending suit features.
 
-#### **Infrastructure & Integration**
-- AWS S3 successfully integrated for scan image storage  
-- Implemented S3 lifecycle policies for automatic image cleanup (7-30 day retention)  
-- NestJS backend APIs tested and working with React Native frontend  
-- Environment configurations properly separated (staging/production)
+### B. Scanning & S3 Integration
 
-### **B. Frontend UI/UX Improvements**
-- **Pre-scan tips screen** implemented to guide users on proper lighting and background setup  
-- **Suit catalog UI** created with browsing and filtering capabilities  
-- **Notifications center** built to display alerts and recommendations  
-- **Analytics dashboard** polished with clean, intuitive design  
-- Overall user flow remained smooth and consistent with Sprint 1 quality
+The scanning flow was significantly enhanced in Sprint 2:
+- Users receive pre-scan tips on lighting, background, and body positioning before starting
+- Height input and configurable image count (up to 300) are set before scanning
+- Camera captures rotation images with a countdown timer
+- Images upload directly to AWS S3 using pre-signed URLs with real-time progress tracking
+- Users can abort uploads, delete previous scans, and re-scan as needed
+- The backend tracks scan status through the full lifecycle (pending_upload → uploading → uploaded → processing → completed)
 
-### **C. Effective Team Coordination**
-- Parallel development maintained across frontend, backend, and infrastructure teams  
-- Regular integration points prevented blocking and misalignment  
-- Code reviews and merge processes improved from Sprint 1  
-- Clear ownership of features by assigned team members  
-- Weekly syncs ensured dependencies were tracked and resolved
+### C. Authentication & Authorization Enhancements
 
-### **D. Addressing Peer Feedback**
-- Successfully incorporated peer suggestions into delivered features:
-  - S3 image cleanup addresses storage optimization concerns (Tyler's feedback)  
-  - Pre-scan tips screen handles lighting/background concerns (multiple peers)  
-  - Re-scan capability addresses user recovery flows (Sharaf's feedback)  
-  - API documentation improved for frontend-backend integration clarity
+Sprint 2 completed several authentication features that were stretch goals from Sprint 1:
+- **Apple Sign In** fully implemented with JWT verification via Apple's JWKS endpoint
+- **Password reset via email** working with Gmail SMTP integration
+- **Change password** functionality for authenticated users
+- **Tailor self-registration** with admin approval/rejection workflow (tailors register with `pending` account status, admins approve or reject)
+- **Refresh token** support for persistent sessions
 
-### **E. Managed Technical Complexity**
-- Navigated integration of multiple AWS services (S3, IAM, KMS) without major incidents  
-- Successfully tested image upload pipelines at scale (150+ image batches)  
-- Backend endpoint performance targets met (≤800ms P95 for API responses)  
-- Database schema updates applied smoothly with proper migrations
+### D. Role-Based Dashboards & Admin Tools
+
+All three user roles have fully functional dashboards:
+- **Customer:** Home screen with recommendations, quick actions (scan, browse suits, orders, notifications), scan status indicator
+- **Tailor:** Dashboard with active/completed order stats, order management with filtering, catalog management (create/edit/toggle/delete suits)
+- **Admin:** Dashboard with user/tailor counts, user management (suspend/activate/delete), tailor management (approve/reject pending tailors)
+
+### E. Team Coordination
+
+- Parallel development across frontend, backend, and pipeline teams worked well
+- Weekly syncs kept dependencies visible and resolved
+- Code reviews and merge processes helped maintain code quality
+- Clear feature ownership by team members avoided conflicts
 
 ---
 
 ## 2. What Could Be Improved
 
-### **A. Mesh Generation Pipeline Complexity**
-**Friction Point:** 3D mesh generation (SC-02) proved more technically challenging than initially estimated. The ROMP body model and SMPL fitting required significant investigation and testing.
+### A. Earlier API Contract Finalization
 
-**Impact:** 
-- Detailed mesh generation testing deferred to Sprint 3  
-- GPU resource allocation and optimization incomplete  
-- End-to-end pipeline testing (photos → mesh) not fully validated
+Some API response structures went through iterations during the sprint, which caused minor frontend rework. Finalizing API contracts at sprint start rather than mid-sprint would reduce this friction.
 
-**Recommendation:** 
-- Allocate more buffer time for GPU-intensive computer vision tasks in future sprints  
-- Consider hiring or consulting with 3D vision specialist earlier if complexity continues  
-- Break down large CV tasks into smaller, more estimable subtasks
+### B. Scanning Pipeline Integration Timing
 
----
-
-### **B. Frontend 3D Rendering Readiness**
-**Friction Point:** While suit customization UI (CU-01, CU-02, CU-03) was planned for Sprint 2, actual 3D mesh rendering was deferred due to dependencies on SC-02 completion.
-
-**Impact:**
-- Style toggle, fabric selection, and color/pattern features implemented with static preview fallbacks  
-- Dynamic 3D rendering on mobile not yet tested  
-- Performance concerns for low-end devices remain unvalidated
-
-**Recommendation:**
-- Earlier validation of 3D rendering performance on target devices (iPhone 12+, Android flagship)  
-- Consider LOD (Level of Detail) assets and lazy loading sooner in development cycle  
-- Test static fallback experience thoroughly to ensure acceptable UX when 3D unavailable
-
----
-
-### **C. Tailor Catalog & Dashboard Polish**
-**Friction Point:** While TA-02 and TA-04 were marked complete, some advanced features were simplified or deferred:
-- Tailor bulk upload capability not fully implemented  
-- Order dashboard sorting/filtering could be more granular  
-- Audit logging for tailor actions incomplete
-
-**Impact:**
-- Tailor experience feels less polished than customer experience  
-- Missing features create friction for high-volume tailors
-
-**Recommendation:**
-- Allocate dedicated time for tailor feature polish in Sprint 3  
-- Conduct tailor user testing to prioritize pain points  
-- Consider separating "basic" vs "advanced" tailor features to reduce scope per sprint
-
----
-
-### **D. Cross-Team Communication Timing**
-**Friction Point:** Some late-sprint misalignment occurred between API contracts and frontend consumption:
-- Image metadata format expectations differed between backend and pipeline  
-- Recommendation API response structure went through multiple iterations  
-- S3 path conventions not finalized early enough
-
-**Impact:**
-- Backend-frontend integration required rework in final days of sprint  
-- Some features tested late, increasing risk of delivery issues  
-
-**Recommendation:**
-- Finalize and lock API contracts at sprint start, not mid-sprint  
-- Use shared TypeScript types in monorepo (or shared package) to catch mismatches earlier  
-- Schedule cross-team sync on Day 1 of sprint for interface alignment
-
----
-
-### **E. Testing Coverage**
-**Friction Point:** While integration testing improved from Sprint 1, some areas lacked coverage:
-- Notification delivery reliability not fully tested (edge cases like network delays)  
-- Analytics data accuracy validation incomplete  
-- Re-scan edge cases (rapid consecutive rescans, storage limits) not fully exercised
-
-**Impact:**
-- Late-sprint bug fixes for notification delivery in production environments  
-- Potential data accuracy issues in analytics that users may discover  
-
-**Recommendation:**
-- Implement automated integration tests for critical flows before merge to main  
-- Add E2E test coverage for notification and analytics paths  
-- Schedule dedicated testing day mid-sprint to catch issues early
+The 3D mesh generation and measurement extraction stages (stages 8–9 of the pipeline) are very close to completion but were not fully integrated with the backend API by sprint end. Starting the integration work earlier in the sprint would have allowed more time for end-to-end testing.
 
 ---
 
 ## 3. Not Done Items & Plan
 
-### **Completed in Sprint 2** ✅
+### Completed Stories
 
-| Story ID | Title | SP | Status | Notes |
-|---|---|---:|---|---|
-| **RE-02** | Occasion-Based Recommendations | 3 | ✅ Done | Fully functional; recommendations serve on occasion selection |
-| **RE-04** | Best-Fit with Preferences | 5 | ✅ Done | Integrated with user preference system; rules-based matching |
-| **TA-02** | Tailor Catalog Management | 3 | ✅ Done | Tailor can upload/edit suits; basic validation in place |
-| **TA-03** | Measurements Delivery & Notifications | 3 | ✅ Done | Structured measurements visible to tailor; email notifications sent |
-| **TA-04** | Tailor Order Dashboard Enhancements | 5 | ✅ Done | Dashboard shows orders by status; audit logging basic |
-| **IN-01** | AWS Infrastructure & Environment Setup | 5 | ✅ Done | VPC, RDS, S3, Redis, security groups all configured |
-| **IN-02** | React Native to NestJS API Integration | 8 | ✅ Done | APIs tested; chunked upload working; error handling in place |
-| **IN-03** | Application Deployment & Environment Config | 5 | ✅ Done | Staging & production environments separated; smoke tests passing |
-| **CU-01** | Style Toggle on Avatar | 3 | ✅ Done | Static preview fallback implemented; dynamic 3D deferred |
-| **CU-02** | Fabric/Material Selection | 3 | ✅ Done | Fabric selection UI complete; static preview rendering |
-| **CU-03** | Color & Pattern | 3 | ✅ Done | Color/pattern picker implemented; saved looks feature working |
+- **RE-02** (Occasion-Based Recommendations, 3 SP) — Fully functional with occasion filtering and popularity sorting
+- **RE-04** (Best-Fit with Preferences, 5 SP) — Integrated with user preferences; returns scored recommendations with reasoning
+- **TA-02** (Tailor Catalog Management, 3 SP) — Tailors can create, edit, toggle, and delete suits
+- **TA-03** (Measurements Delivery & Notifications, 3 SP) — Measurements visible to tailors; email notifications sent on order creation and status changes
+- **TA-04** (Tailor Order Dashboard Enhancements, 5 SP) — Dashboard shows orders by status with filtering, notes, and delivery estimates
+- **IN-01** (AWS Infrastructure & Environment Setup, 5 SP) — S3 configured with pre-signed URLs, MongoDB Atlas connected
+- **IN-02** (React Native to NestJS API Integration, 8 SP) — All frontend screens connected to backend APIs with error handling
+- **IN-03** (Application Deployment & Environment Config, 5 SP) — Docker Compose deployment working, Swagger documentation live
+- **CU-01** (Style Toggle on Avatar, 3 SP) — Style selection UI complete on suit detail screen
+- **CU-02** (Fabric/Material Selection, 3 SP) — Fabric selection with price modifiers working
+- **CU-03** (Color & Pattern, 3 SP) — Color picker implemented and integrated with order flow
+- **SC-01** (Scan Backend Integration, 5 SP) — Image upload to S3 with pre-signed URLs fully working
+- **SC-03** (Secure Scan Storage & Deletion, 3 SP) — Scan deletion removes both MongoDB record and S3 objects
+- **SC-04** (Re-Scan & Replace, 1 SP) — Users can delete old scans and create new ones
+- **UO-02** (Apple OAuth, 1 SP — stretch goal) — Apple Sign In fully implemented
+- **UO-05** (Email Password Reset, 1 SP — stretch goal) — Password reset via Gmail SMTP working
 
-### **Partially Done in Sprint 2** ⚠️
+### Very Close to Done
 
-| Story ID | Title | SP | Status | Completion % | Reason Not Complete | Plan |
-|---|---|---|---|---|---|---|
-| **SC-01** | Scan Backend Integration | 5 | ⚠️ Partial | 80% | Image upload to S3 working; background queue job setup incomplete | **Finish before pre-design day** — Complete Bull queue integration and job status tracking in Sprint 3 Week 1 |
-| **SC-02** | 3D Model Generation | 5 | ⚠️ Partial | 60% | Python pipeline structure ready; ROMP fitting and accuracy validation incomplete | **Finish before pre-design day** — Allocate dedicated GPU time; complete mesh generation testing and measurement accuracy validation in Sprint 3 Week 1-2 |
-| **SC-03** | Secure Scan Storage & Deletion | 3 | ⚠️ Partial | 70% | S3 storage working; soft-delete logic implemented; hard-delete cleanup job incomplete | **Finish before pre-design day** — Implement scheduled cleanup job for soft-deleted scans in Sprint 3 Week 1 |
-| **SC-04** | Re-Scan & Replace | 1 | ⚠️ Partial | 90% | Re-scan API endpoint created; archival of old scans missing deep testing | **Finish before pre-design day** — Add test coverage for archive/delete scenarios in Sprint 3 Week 1 |
-| **SC-05** | 3D Suit Fitting on User Model | 8 | ⚠️ Partial | 40% | Architecture planned; suit asset mesh integration not started; fitting algorithm deferred | **Defer to Sprint 3** — Requires SC-02 completion first; estimated 3-4 weeks additional work |
+- **SC-02** (3D Model Generation, 5 SP) — Pipeline stages 1–7 are fully working. Mesh generation (SMPL fitting) and measurement extraction are very close to completion but not yet fully integrated with the backend API. **Plan:** Complete integration before pre-design day.
 
-### **Deferred to Sprint 3** ❌
+### Not Yet Complete
 
-| Story ID | Title | Reason Deferred | Priority | Plan |
-|---|---|---|---|---|
-| **SC-05** (Full) | 3D Suit Fitting on User Model (Complete) | Depends on SC-02 mesh generation; complex mesh deformation algorithm requires research | High | Sprint 3, Weeks 2-4 — Allocate Ali Khimji full-time; consider external library (e.g., PyOpenWorm, Blender API) |
-| **UO-02** | Apple OAuth Sign-In | Lower priority stretch goal; Google OAuth covers most use cases | Medium | Sprint 3 or later |
-| **UO-05** | Email Password Reset SMTP Config | Requires infrastructure setup; password change workaround available | Medium | Sprint 3 or later |
-| **RE-01** | Body-Based Recommendations | Depends on SC-02 mesh completion (body shape analysis) | High | Sprint 3, post SC-05 |
-| **RE-03** | Trending Styles Recommendations | Lower priority; occasion + preference recommendations sufficient for MVP | Low | Sprint 4 or later |
+- **SC-05** (3D Suit Fitting on User Model, 8 SP) — Depends on SC-02 mesh generation completion. Suit asset fitting on the 3D body model is not yet complete.
 
 ---
 
-## Summary & Reflection
+## 4. Summary & Reflection
 
-### Sprint 2 Achievements
+Sprint 2 delivered a significant amount of functionality. The entire custom suit ordering platform is now operational — customers can scan, browse, customize, and order suits, while tailors manage their catalogs and orders with full status tracking and notifications. Admin tools for user and tailor management are also complete.
 
-Sprint 2 successfully delivered strong business logic and user experience features:
-- **Recommendation engine** giving personalized suit suggestions  
-- **Notifications system** keeping users engaged with order updates  
-- **Analytics dashboard** providing insights into user behavior  
-- **Infrastructure foundation** ready to scale  
-- **Frontend polish** with intuitive UI and pre-scan guidance  
-
-The team maintained good velocity despite increased complexity, and peer feedback was effectively incorporated into deliverables.
-
-### Challenges & Learning
-
-The main challenge was underestimating the complexity of 3D mesh generation (SC-02). This is a research-heavy computer vision task that will require dedicated focus and possibly external expertise in Sprint 3. The team learned that:
-
-1. GPU-intensive CV pipelines need more buffer time and earlier prototyping  
-2. Cross-team API contracts should be locked earlier to avoid rework  
-3. Static preview fallbacks are valuable for graceful degradation on constrained devices  
-
-### Sprint 3 Priorities
-
-1. **Finish partially done items** before pre-design day (SC-01, SC-03, SC-04 final testing)  
-2. **Complete 3D mesh generation** (SC-02) with rigorous accuracy validation  
-3. **Implement suit fitting** (SC-05) with proper mesh deformation  
-4. **Tailor experience polish** (TA-02, TA-04 enhancements)  
-5. **3D rendering validation** on mobile devices (CU-01/02/03 dynamic rendering)  
-
-With focused effort on the partially done items and complex CV work, Sprint 3 should deliver a fully functional end-to-end pipeline ready for production validation.
-
+The team exceeded the original Sprint 2 scope by completing two stretch goals (Apple OAuth and email password reset) while delivering all planned business logic features. The scanning pipeline is very close to full integration, with only the final mesh generation and measurement extraction stages remaining. The 3D suit fitting feature (SC-05) is not yet complete and depends on the mesh generation work being finalized. Overall, the project is in a strong position with the core platform fully operational.

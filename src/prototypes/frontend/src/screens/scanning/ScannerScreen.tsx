@@ -9,7 +9,6 @@ import {
   ActivityIndicator,
   ScrollView,
   KeyboardAvoidingView,
-  Slider,
   Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -22,11 +21,10 @@ import { RootStackParamList } from "../../navigation/types";
 import { colors, spacing, typography, borderRadius } from "../../styles/theme";
 import { showAlert } from "../../utils/platform";
 import { performScanUpload, UploadProgress } from "../../services/scanService";
-import { SCAN_CONFIG } from "../../config/scanConfig";
 
 type ScannerNavigationProp = StackNavigationProp<RootStackParamList, 'Scanner'>;
 
-type ScanPhase = 'setup' | 'ready' | 'countdown' | 'scanning' | 'uploading';
+type ScanPhase = 'setup' | 'countdown' | 'scanning' | 'uploading';
 
 export default function Scanner() {
   const navigation = useNavigation<ScannerNavigationProp>();
@@ -38,7 +36,8 @@ export default function Scanner() {
   const [phase, setPhase] = useState<ScanPhase>('setup');
   const [userHeight, setUserHeight] = useState('');
   const [heightError, setHeightError] = useState('');
-  const [imageCount, setImageCount] = useState(SCAN_CONFIG.IMAGE_COUNT.DEFAULT);
+  const [imageCount, setImageCount] = useState<number>(150);
+  const [imageCountError, setImageCountError] = useState('');
 
   // Scanning state
   const [countdown, setCountdown] = useState<number>(0);
@@ -72,10 +71,6 @@ export default function Scanner() {
   }, []);
 
   const handleBackPress = () => {
-    if (phase === 'ready') {
-      setPhase('setup');
-      return;
-    }
     if (phase === 'scanning' || phase === 'uploading') {
       showAlert(
         "Stop Scanning?",
@@ -167,10 +162,6 @@ export default function Scanner() {
     }, 1000);
   };
 
-  const confirmHeight = () => {
-    if (!validateHeight()) return;
-    setPhase('ready');
-  };
 
   const beginScan = async () => {
     if (!cameraRef.current) return;
@@ -320,88 +311,55 @@ export default function Scanner() {
               <Text style={styles.errorText}>{heightError}</Text>
             ) : null}
 
-            <TouchableOpacity
-              style={[styles.startButton, !userHeight && styles.startButtonDisabled]}
-              onPress={confirmHeight}
-              disabled={!userHeight}
-            >
-              <Ionicons name="arrow-forward-outline" size={22} color={colors.text} style={{ marginRight: 8 }} />
-              <Text style={styles.startButtonText}>Continue</Text>
-            </TouchableOpacity>
-
-            <Text style={styles.hint}>
-              You can adjust this later if needed
+            <Text style={[styles.setupTitle, { fontSize: typography.lg, marginTop: spacing.xl }]}>Number of Images</Text>
+            <Text style={styles.setupSubtitle}>
+              More images = higher quality but longer scan. 150 is recommended.
             </Text>
+
+            <View style={styles.inputContainer}>
+              <TextInput
+                style={[styles.heightInput, imageCountError ? styles.inputError : null]}
+                placeholder="150"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="numeric"
+                value={imageCount ? String(imageCount) : ''}
+                onChangeText={(text) => {
+                  const cleaned = text.replace(/[^0-9]/g, '');
+                  if (!cleaned) {
+                    setImageCount(0);
+                    setImageCountError('');
+                  } else {
+                    const num = parseInt(cleaned, 10);
+                    setImageCount(num);
+                    if (num < 1 || num > 300) {
+                      setImageCountError('Enter a value between 1 and 300');
+                    } else {
+                      setImageCountError('');
+                    }
+                  }
+                }}
+                maxLength={3}
+              />
+              <Text style={styles.unitLabel}>images</Text>
+            </View>
+
+            {imageCountError ? (
+              <Text style={styles.errorText}>{imageCountError}</Text>
+            ) : null}
+
+            <TouchableOpacity
+              style={[styles.startButton, (!userHeight || !imageCount || imageCount < 1 || imageCount > 300) && styles.startButtonDisabled]}
+              onPress={startCountdown}
+              disabled={!userHeight || !imageCount || imageCount < 1 || imageCount > 300}
+            >
+              <Ionicons name="scan-outline" size={22} color={colors.text} style={{ marginRight: 8 }} />
+              <Text style={styles.startButtonText}>Start Scan</Text>
+            </TouchableOpacity>
           </View>
         </ScrollView>
       </SafeAreaView>
     </KeyboardAvoidingView>
   );
-
-  const renderReadyPhase = () => {
-    const estimatedSeconds = Math.ceil((imageCount * 45) / 1000);
-    const estimatedMinutes = Math.ceil(estimatedSeconds / 60);
-    
-    return (
-      <View style={styles.setupContainer}>
-        <View style={styles.setupCard}>
-          <Ionicons name="scan-outline" size={48} color={colors.primary} />
-          <Text style={styles.setupTitle}>Ready to Scan</Text>
-          <Text style={styles.setupSubtitle}>
-            Stand in an A-pose, keep the ArUco marker visible, and rotate slowly.
-          </Text>
-
-          {/* Image Count Configuration */}
-          <View style={styles.imageCountSection}>
-            <View style={styles.imageCountHeader}>
-              <Text style={styles.sectionLabel}>Number of Images</Text>
-              <Text style={styles.imageCountValue}>{imageCount}</Text>
-            </View>
-            
-            <Slider
-              style={styles.slider}
-              minimumValue={SCAN_CONFIG.IMAGE_COUNT.MIN}
-              maximumValue={SCAN_CONFIG.IMAGE_COUNT.MAX}
-              step={SCAN_CONFIG.IMAGE_COUNT.STEP}
-              value={imageCount}
-              onValueChange={setImageCount}
-              minimumTrackTintColor={colors.primary}
-              maximumTrackTintColor={colors.textMuted}
-              thumbTintColor={colors.primary}
-            />
-
-            <View style={styles.imageCountRange}>
-              <Text style={styles.rangeLabel}>
-                Min: {SCAN_CONFIG.IMAGE_COUNT.MIN}
-              </Text>
-              <Text style={styles.rangeLabel}>
-                Max: {SCAN_CONFIG.IMAGE_COUNT.MAX}
-              </Text>
-            </View>
-
-            <View style={styles.estimatedTimeBox}>
-              <Ionicons name="time-outline" size={16} color={colors.primary} />
-              <Text style={styles.estimatedTimeText}>
-                Estimated scan time: ~{estimatedMinutes} minute{estimatedMinutes !== 1 ? 's' : ''}
-              </Text>
-            </View>
-
-            <Text style={styles.imageCountHint}>
-              More images = higher quality but longer scan. {SCAN_CONFIG.IMAGE_COUNT.DEFAULT} is recommended.
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            style={styles.startButton}
-            onPress={startCountdown}
-          >
-            <Ionicons name="scan-outline" size={24} color={colors.text} style={{ marginRight: 8 }} />
-            <Text style={styles.startButtonText}>Start Scan</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
-  };
 
   const renderCountdownPhase = () => (
     <View style={styles.countdownOverlay}>
@@ -468,7 +426,6 @@ export default function Scanner() {
         </View>
       </SafeAreaView>
 
-      {phase === 'ready' && renderReadyPhase()}
       {phase === 'countdown' && renderCountdownPhase()}
       {phase === 'scanning' && renderScanningPhase()}
       {phase === 'uploading' && renderUploadingPhase()}
@@ -553,14 +510,6 @@ const styles = StyleSheet.create({
     width: 80,
   },
   // Setup phase styles
-  setupContainer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xl + 20,
-  },
   setupCard: {
     backgroundColor: 'rgba(0, 0, 0, 0.85)',
     borderRadius: borderRadius.xl,
@@ -756,68 +705,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     backgroundColor: colors.background,
-  },
-  // Image count styles
-  imageCountSection: {
-    marginVertical: spacing.xl,
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.md,
-    backgroundColor: 'rgba(0, 0, 0, 0.2)',
-    borderRadius: borderRadius.lg,
-    borderWidth: 1,
-    borderColor: colors.primary + '40',
-  },
-  imageCountHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.md,
-  },
-  sectionLabel: {
-    color: colors.textSecondary,
-    fontSize: typography.sm,
-    fontWeight: typography.semibold,
-    textTransform: 'uppercase',
-  },
-  imageCountValue: {
-    color: colors.primary,
-    fontSize: typography.xl,
-    fontWeight: typography.bold,
-  },
-  slider: {
-    width: '100%',
-    height: 40,
-    marginVertical: spacing.md,
-  },
-  imageCountRange: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.xs,
-    marginBottom: spacing.lg,
-  },
-  rangeLabel: {
-    color: colors.textMuted,
-    fontSize: typography.xs,
-  },
-  estimatedTimeBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.primary + '10',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: borderRadius.md,
-    marginBottom: spacing.md,
-    gap: spacing.sm,
-  },
-  estimatedTimeText: {
-    color: colors.textSecondary,
-    fontSize: typography.sm,
-    flex: 1,
-  },
-  imageCountHint: {
-    color: colors.textMuted,
-    fontSize: typography.xs,
-    fontStyle: 'italic',
-    textAlign: 'center',
   },
 });

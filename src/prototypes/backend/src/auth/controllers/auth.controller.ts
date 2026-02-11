@@ -13,7 +13,6 @@ import {
 } from '@nestjs/common';
 import { AuthService } from '../services/auth.service';
 import { RegisterDto } from '../dto/register.dto';
-import { RegisterTailorDto, RegisterTailorResponseDto } from '../dto/register-tailor.dto';
 import { LoginDto, GoogleLoginDto, AppleLoginDto, RefreshTokenDto } from '../dto/login.dto';
 import { RequestPasswordResetDto, ResetPasswordDto } from '../dto/reset-password.dto';
 import { ChangePasswordDto } from '../dto/change-password.dto';
@@ -40,28 +39,8 @@ export class AuthController {
   @ApiResponse({ status: 400, description: 'Invalid input' })
   @ApiResponse({ status: 401, description: 'Email already exists' })
   async register(@Body() body: RegisterDto): Promise<RegisterResponseDto> {
-    const { name, email, password } = body;
-    return await this.authService.register(name, email, password);
-  }
-
-  // -------------------------------------------------
-  // REGISTER TAILOR (PENDING APPROVAL)
-  // -------------------------------------------------
-  @Post('register-tailor')
-  @ApiOperation({
-    summary: 'Register a new tailor account',
-    description: 'Register as a tailor. Account will be pending admin approval before allowing login.',
-  })
-  @ApiResponse({
-    status: 201,
-    description: 'Tailor registered and pending approval',
-    type: RegisterTailorResponseDto,
-  })
-  @ApiResponse({ status: 400, description: 'Invalid input' })
-  @ApiResponse({ status: 401, description: 'Email already exists' })
-  async registerTailor(@Body() body: RegisterTailorDto): Promise<RegisterTailorResponseDto> {
-    const { name, email, password, ...tailorDetails } = body;
-    return await this.authService.registerTailor(name, email, password, tailorDetails);
+    const { name, email, password, role } = body;
+    return await this.authService.register(name, email, password, role);
   }
 
   // -------------------------------------------------
