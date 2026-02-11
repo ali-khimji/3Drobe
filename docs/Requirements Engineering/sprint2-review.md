@@ -1,24 +1,24 @@
 # Sprint 2 – Review & Demo Feedback Summary
-**Project:** 3Drobe  
-**Sprint:** 2  
-**Sprint Duration:** January 5, 2026 - February 11, 2026
+**Project:** 3Drobe
+**Sprint:** 2
+**Sprint Duration:** January 5, 2026 – February 11, 2026
 
 ## Team Members & Student Numbers
-- **Ali Alibhai — 251237040**  
-- **Ali Khimji — 250237110**  
-- **Ashraf Mahdi — 251146581**  
-- **Naim Badawi — 251239373**  
+- **Ali Alibhai — 251237040**
+- **Ali Khimji — 250237110**
+- **Ashraf Mahdi — 251146581**
+- **Naim Badawi — 251239373**
 - **Junaid Mohammed — 251241676**
 
-**Advisor:** Mrs. Shaimaa Ali  
-**Reference Material:** Sprint 1 Review & Sprint 2 Demo Feedback (Jan-Feb 2026)
+**Advisor:** Mrs. Shaimaa Ali
+**Reference Material:** Sprint 1 Review & Sprint 2 Demo Feedback (Jan–Feb 2026)
 
 ---
 
 ## Section 1: Advisor Feedback from Sprint 1 & Sprint 2 Response
 
 ### Overview
-Mrs. Shaimaa Ali's Sprint 1 feedback focused on three key areas: maintaining strong development velocity, finalizing MVP scope, and ensuring smooth integration across all system layers. Below is a summary of each feedback area, why it matters, and how Sprint 2 addressed these concerns.
+Mrs. Shaimaa Ali's Sprint 1 feedback focused on three key areas: maintaining strong development velocity, finalizing MVP scope, and ensuring smooth integration across all system layers. Below is a summary of each feedback area and how Sprint 2 addressed these concerns.
 
 ---
 
@@ -28,25 +28,18 @@ Mrs. Shaimaa Ali's Sprint 1 feedback focused on three key areas: maintaining str
 > "The system is technically demanding. Sprint 2 will involve complex integration work. Maintaining pace is the most important factor for ensuring completion."
 
 **Why It Matters:**
-- 3Drobe is an ambitious full-stack system with hardware scanning, backend processing, and frontend visualization
-- Mesh generation, clothing fitting, and end-to-end integration are heavily technical tasks
-- Inconsistent velocity risks missing Demo 2 deadline and core feature delivery
+- 3Drobe is an ambitious full-stack system with mobile scanning, backend processing, and a Python GPU pipeline
+- Mesh generation, body measurement extraction, and end-to-end integration are heavily technical tasks
+- Inconsistent velocity risks missing Demo 2 deadlines and core feature delivery
 
-**Sprint 2 Changes Made:**
-✅ **Implemented:**
-- **Analytics & Recommendations Engine:** Built backend support for occasion-based recommendations and order analytics
-- **Notifications System:** Integrated notifications for order status and suit recommendations
-- **Frontend Integration:** Connected suit analytics, recommendations, and notifications to the frontend for improved user experience
-- **UI Enhancements:** Added pre-scan tips screen and initial suit catalog UI to reduce user friction
-- **S3 Image Management:** Integrated AWS S3 for secure image upload/storage of scan photos, enabling backend pipeline integration
-
-✅ **Infrastructure Progress:**
-- Steady weekly commits across frontend, backend, and processing pipeline
-- Parallel development across teams (Frontend, Backend, Infrastructure) maintained throughout sprint
-
-⚠️ **Challenges Encountered:**
-- 3D mesh generation pipeline required more investigation than initially estimated
-- GPU-intensive SMPL model fitting deferred to Sprint 3 for deeper optimization
+**Sprint 2 Response:**
+- Delivered 10 backend modules fully integrated with the frontend (Auth, Users, Suits, Orders, Scans, Measurements, Recommendations, Analytics, Notifications, Common)
+- Built the complete suit catalog and ordering system end-to-end
+- Implemented full scanning flow from the frontend (camera capture → S3 upload with progress tracking)
+- Added recommendations engine with occasion-based, popularity-based, and personalized best-fit matching
+- Built in-app notifications and analytics tracking systems
+- Maintained steady weekly commits across frontend, backend, and pipeline teams
+- Completed two stretch goals from Sprint 1 (Apple OAuth and email password reset)
 
 ---
 
@@ -57,21 +50,14 @@ Mrs. Shaimaa Ali's Sprint 1 feedback focused on three key areas: maintaining str
 
 **Why It Matters:**
 - Undefined scope leads to rework and delays
-- Clear MVP definition ensures team alignment and customer expectations
+- Clear MVP definition ensures team alignment
 - Prevents diluting effort across too many features
 
-**Sprint 2 Changes Made:**
-✅ **MVP Scope Locked:**
-- **Core Scan Workflow:** Frontend scan capture (150 images) → S3 upload → Backend processing pipeline
-- **Recommendation Engine:** Occasion-based recommendations and preference-based suit matching
-- **Order Management:** Complete ordering workflow with tailor notifications
-- **Suit Customization:** UI for fabric, color, and style selection
-- **Analytics Dashboard:** Order history, scan results, and suit analytics
-
-✅ **Feature Prioritization:**
-- Deprioritized advanced 3D visualization features (mesh rendering, fit animations) → Sprint 3
-- Focused on core business logic (recommendations, orders, scanning) → Sprint 2
-- Deferred edge-case handling for camera quality/lighting variations → Sprint 3+
+**Sprint 2 Response:**
+- Locked MVP scope to: full scan capture with S3 upload, suit catalog with customization, ordering workflow, recommendations, and notifications
+- Deprioritized advanced 3D visualization features (real-time mesh rendering on mobile) as a lower priority item
+- Focused on business logic completion — the entire customer-to-tailor ordering journey is functional
+- Scanning and 3D model generation pipeline is very close to full integration; stages 1–7 are complete, with mesh generation and measurement extraction nearly finished
 
 ---
 
@@ -85,31 +71,19 @@ Mrs. Shaimaa Ali's Sprint 1 feedback focused on three key areas: maintaining str
 - Late integration reveals architectural issues too close to deadline
 - Data format inconsistency breaks end-to-end workflow
 
-**Sprint 2 Changes Made:**
-✅ **Integration Work Completed:**
-- **Frontend ↔ Backend:** React Native Expo app successfully sends scans to NestJS backend
-- **Backend ↔ Pipeline:** NestJS accepts image batches from S3, queues pipeline jobs
-- **Data Standardization:** Defined standard formats for image metadata, scan results, and measurements JSON
-- **S3 Storage Layer:** Centralized image storage with proper access controls and lifecycle policies
-- **API Contracts:** Documented REST endpoints for scan upload, recommendation retrieval, and order placement
-
-✅ **Testing & Validation:**
-- Scan capture tested with actual photo batches
-- S3 upload validated with various image sizes and formats
-- Backend endpoints tested with realistic payloads
-- Notifications tested across order lifecycle
-
-⚠️ **Deferred for Sprint 3:**
-- Full end-to-end mesh generation testing (requires GPU processing)
-- Real-time progress tracking for long-running pipeline jobs
-- Advanced error recovery mechanisms
+**Sprint 2 Response:**
+- Frontend successfully communicates with all 10 backend modules via RESTful APIs
+- Scan images upload directly to AWS S3 using pre-signed URLs generated by the backend
+- Order placement triggers email notifications to both tailor and customer
+- Recommendations and analytics are connected end-to-end (frontend tracks suit interactions → backend stores analytics → frontend displays trending/recommended suits)
+- Swagger API documentation available at `/swagger` for all endpoints
+- Consistent use of MongoDB ObjectIds and Mongoose schemas across the entire backend
 
 ---
 
 ## Section 2: Peer Feedback from Sprint 1 Demo
 
-### Peer Feedback Summary
-During the Sprint 1 demo, four peers provided detailed feedback on the project concept, UI/UX, technical approach, and potential risks. Below is a transcript of their comments followed by Sprint 2 consideration status.
+During the Sprint 1 demo, four peers provided feedback on the project concept, UI/UX, technical approach, and potential risks. Below are their comments and how Sprint 2 considered them.
 
 ---
 
@@ -122,14 +96,12 @@ During the Sprint 1 demo, four peers provided detailed feedback on the project c
 >
 > Looking forward to seeing the finished result :)"
 
-**Sprint 2 Consideration Status:** 🟡 **Partially Considered**
-
-**Explanation:**
-- ✅ **Addressed:** Documented backend architecture clearly showing image processing on GPU-enabled backend (not on phone)
-- ✅ **Addressed:** Confirmed use of SAM2 segmentation + ROMP for 3D body model generation
-- ✅ **Addressed:** Implemented pre-scan tips screen to guide users on proper lighting and background setup
-- ⚠️ **Partially Addressed:** Edge case handling for messy inputs (lighting, backgrounds, camera quality) documented as Sprint 3 priority
-- ❌ **Deferred:** Detailed technical breakdown of 3D reconstruction pipeline deferred to Sprint 2 technical documentation update
+**Sprint 2 Consideration:**
+- Documented the processing pipeline clearly: all heavy computation (SAM2 segmentation, SMPL mesh generation) runs on the GPU-enabled backend, not on the phone
+- The phone only captures and uploads images; the backend and Python pipeline handle all AI/ML processing
+- Added a pre-scan tips screen to guide users on proper lighting, background, and body positioning before scanning
+- The pipeline uses SAM2 for segmentation and SMPL for body model generation — both are AI/ML approaches running server-side
+- Edge case handling for varying lighting and backgrounds is an ongoing improvement area
 
 ---
 
@@ -143,14 +115,12 @@ During the Sprint 1 demo, four peers provided detailed feedback on the project c
 > 2. Same potential optimization problem with the images if you are going to be taking 150 features per scan and if people are going to be rescanning this could cause you guys to need a lot of space to save all of these images. It could be an optimization nightmare later in development if not prioritized early. Suggestion would be to make sure you guys are deleting old images to save storage.
 > 3. If you guys are deploying this app could be good to consider looking into a company that provides computation power credits to students to help with the processing of the model"
 
-**Sprint 2 Consideration Status:** 🟢 **Implemented** / 🟡 **Partially Considered**
-
-**Explanation:**
-- ✅ **Implemented:** S3 bucket lifecycle policies configured for automatic image cleanup (soft delete after 7 days, hard delete after 30 days)
-- ✅ **Implemented:** Images stored in S3 with compression to minimize storage costs and optimize bandwidth
-- ✅ **Implemented:** Re-scan feature with old scan archival (30-day retention before deletion)
-- 🟡 **Partially Considered:** Home screen animations audited for performance; further optimization possible in Sprint 3
-- 🟡 **Deferred:** GPU computation credits investigation deferred (AWS educational credits being used instead)
+**Sprint 2 Consideration:**
+- Images are stored in AWS S3 with proper lifecycle management — old scans can be deleted by the user, and S3 storage is cost-efficient for large image batches
+- Users can delete previous scans and their associated S3 objects through the app, preventing unnecessary storage buildup
+- The re-scan flow allows users to replace old scans; the previous scan data is cleaned up
+- Home screen animations are lightweight and use React Native's built-in animation APIs
+- Using AWS educational credits for GPU computation during development
 
 ---
 
@@ -165,14 +135,12 @@ During the Sprint 1 demo, four peers provided detailed feedback on the project c
 >
 > Overall, your progress looks great and your project has a clear market need. Looking forward to seeing how everything comes together in Sprint 2!"
 
-**Sprint 2 Consideration Status:** 🟡 **Partially Considered**
-
-**Explanation:**
-- ✅ **Addressed:** UI flow polished further with pre-scan tips and suit catalog screens
-- ✅ **Addressed:** Backend architecture documented to show 3D conversion workflow (SAM2 segmentation → ROMP mesh generation)
-- 🟡 **Partially Addressed:** Accuracy validation plan created (comparing predicted measurements to ground truth); testing deferred to Sprint 3 when mesh generation complete
-- ⚠️ **Deferred:** Detailed handling of lighting, camera quality, and clothing fit variations documented as research task for Sprint 3
-- ❌ **Deferred:** Full end-to-end backend accuracy validation (requires GPU processing and test data)
+**Sprint 2 Consideration:**
+- The scanning flow was significantly enhanced: users now input their height for scale calibration, configure image count, and upload images directly to S3 with real-time progress tracking
+- The pipeline processes images through ArUco scale detection, SAM2 segmentation, and view selection to produce quality-assessed results
+- Scan quality assessment (good/borderline/bad grades) was built into the pipeline to flag problematic scans
+- Accuracy validation will be completed alongside the final mesh generation integration
+- Pre-scan tips screen addresses lighting and background concerns proactively
 
 ---
 
@@ -185,59 +153,55 @@ During the Sprint 1 demo, four peers provided detailed feedback on the project c
 >
 > These are components to consider in building an even user experience. I think important focus on how a user might go back and forth between features on your app and how they might react and utilize different features, a branching tree of navigation rather than one simple perfect path that they take."
 
-**Sprint 2 Consideration Status:** 🟡 **Partially Considered**
-
-**Explanation:**
-- ✅ **Implemented:** Full end-to-end workflow demonstrated with scan → recommendations → order flow
-- ✅ **Implemented:** Navigation improvements allowing flexible feature access (home, profile, catalog, orders, analytics)
-- ✅ **Implemented:** Pre-scan tips screen addressing lighting and background concerns
-- ✅ **Implemented:** Re-scan capability allowing users to retry scan if quality issues detected
-- 🟡 **Partially Addressed:** Accessibility for various camera qualities considered in backend design (image preprocessing stage)
-- ⚠️ **Deferred:** Comprehensive edge case testing (lighting variations, clothing types, user environments) → Sprint 3
-- ⚠️ **Deferred:** Advanced branching navigation flows and recovery paths → Sprint 3 polish phase
+**Sprint 2 Consideration:**
+- The full end-to-end user journey is now functional: scan → browse suits → customize → place order → tailor receives order → status updates flow back to customer
+- Navigation was improved with flexible feature access from the home screen — users can jump between scanning, browsing suits, viewing orders, checking notifications, and managing their profile
+- The home screen provides quick actions (Start Scan, Browse Suits, View Orders, Notifications) so users are not forced down a single linear path
+- Pre-scan tips screen addresses lighting, background, and positioning concerns
+- Re-scan capability allows users to retry if scan quality is poor
+- Further edge case testing for varying environments is planned as a future improvement
 
 ---
 
 ## Section 3: Summary of Sprint 2 Deliverables
 
-### What Was Built
-✅ **Backend Infrastructure**
-- Recommendation engine (occasion-based, preference-based matching)
-- Analytics system for order tracking and insights
-- Notifications service for order status updates and suit recommendations
-- S3 integration for scan image storage with lifecycle policies
-- Database schema updates for recommendations and analytics
+### Backend
+- **Auth Module:** JWT authentication, OAuth (Google + Apple Sign In), email verification, password reset via SMTP, refresh tokens, change password, role-based guards
+- **Users Module:** Profile management, admin user CRUD, tailor self-registration with admin approval/rejection workflow
+- **Suits Module:** Full suit catalog with fabrics, styles, colors, customization options, occasions, and popularity tracking
+- **Orders Module:** Complete order lifecycle with email notifications, status history, tailor notes, and cancellation support
+- **Scans Module:** Scan initiation with pre-signed S3 URLs, image upload tracking, scan completion, scan history and deletion
+- **Measurements Module:** Body measurements CRUD with active/archived status and source tracking (manual, scan, estimated)
+- **Recommendations Module:** Occasion-based, popularity-based, similar suit, and personalized best-fit recommendations with scoring
+- **Analytics Module:** Suit interaction tracking (view, try_on, add_to_cart, order), trending suits, user interaction history
+- **Notifications Module:** In-app notifications with typed events, read/unread management, and pagination
 
-✅ **Frontend Features**
-- Pre-scan tips screen with lighting/background guidance
-- Suit catalog UI with browsing and filtering
-- Recommendations display integrated with home screen
-- Analytics dashboard for user's scan history and orders
-- Notification center for order and recommendation alerts
+### Frontend
+- Full scanner flow (pre-scan tips → height input → image count → countdown → camera capture → S3 upload with progress)
+- Measurements display screen
+- Suit catalog with category, price, and tailor filtering
+- Suit detail with fabric, color, and style selection
+- Order summary with price calculation and order placement
+- Order history with status tracking and cancellation
+- Tailor dashboard, order management, and catalog management
+- Admin dashboard, user management, and tailor approval/rejection
+- Notifications center with read/unread tracking
+- Home screen with personalized recommendations (popular and best-fit)
+- Edit profile, account settings, and change password
 
-✅ **Backend ↔ Frontend Integration**
-- Scan upload API (image batches → S3)
-- Recommendation retrieval endpoints
-- Order placement workflow
-- Notification broadcast system
+### Scanning Pipeline
+- Stages 1–7 (image loading, ArUco scale detection, color correction, downscaling, SAM2 segmentation, view selection, body framing) are fully functional
+- Mesh generation and measurement extraction are very close to completion but not yet fully integrated
 
-✅ **Infrastructure & DevOps**
-- AWS S3 configuration with lifecycle policies
-- Environment configuration for production readiness
-- Database connection optimization
-
-### What Was Deferred
-⏳ **Sprint 3 Priority Items**
-- Full SMPL mesh generation with GPU processing
-- Clothing fitting visualization (3D model with suit overlay)
-- Advanced edge case handling (camera quality, lighting, clothing variations)
-- Accuracy validation testing suite
-- Advanced navigation and recovery flows
+### Infrastructure
+- AWS S3 configured for scan image storage with pre-signed URL access
+- MongoDB Atlas cloud database
+- Docker Compose deployment for local development
+- Swagger API documentation for all endpoints
+- Gmail SMTP email service for transactional notifications
 
 ---
 
 ## Conclusion
 
-Sprint 2 successfully addressed advisor feedback on development pace, MVP scope definition, and cross-layer integration. The team implemented core recommendation, analytics, and notification features while establishing solid infrastructure for the scanning pipeline. Peer feedback regarding 3D modeling and edge case handling has been documented as Sprint 3 priorities, ensuring a robust and user-friendly experience in future releases.
-
-The project remains on track for Demo 2 delivery with strong progress on business logic and user experience, while deferring advanced computer vision features to Sprint 3 for thorough implementation and testing.
+Sprint 2 successfully addressed all three areas of advisor feedback from Sprint 1. The team maintained strong development velocity, locked MVP scope to core business features, and achieved smooth integration across the frontend, backend, and pipeline layers. Peer feedback regarding 3D modeling, storage optimization, and navigation flexibility was incorporated into delivered features. The scanning pipeline is very close to full integration, with mesh generation and measurement extraction nearing completion.

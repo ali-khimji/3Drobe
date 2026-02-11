@@ -3,258 +3,176 @@
 **Last Updated:** February 2026 (Post Sprint 2)
 
 ## Overview
-This document describes the updated 3Drobe architecture after Sprint 2 implementation. The system maintains the three-layer design while integrating new backend services for recommendations, analytics, and notifications.
+
+This document describes the updated 3Drobe architecture after Sprint 2 implementation. The system maintains the three-layer design established in Sprint 1 while integrating new backend services for recommendations, analytics, notifications, and full scan-to-order integration.
 
 ---
 
 ## Architecture Layers
 
-### Layer 1: Frontend (React Native/Expo)
-**Components:**
-- **Authentication Screens** → Sign up, Sign in, Profile setup, Password reset
-- **Scanning Module** → Guided scan UI with voice + on-screen instructions, 150-photo rotation workflow
-- **Browsing & Discovery** → Suit catalog, recommendations engine, style gallery
-- **Customization UI** → Style toggle, fabric/material selection, color & pattern picker
-- **Order Management** → Order placement, status tracking, saved looks
-- **Analytics Dashboard** → Scan history, order analytics, recommendations history
-- **Notifications Center** → Order alerts, suit recommendations, tailor messages
+### Layer 1: Frontend (React Native / Expo)
+
+The frontend is a cross-platform mobile application built with React Native and Expo, supporting iOS, Android, and Web.
+
+**Sprint 2 Additions:**
+- Pre-scan tips screen with lighting and background guidance
+- Full scanner flow with height input, image count configuration, countdown, and S3 upload with progress tracking
+- Measurements display screen showing extracted body measurements
+- Suit catalog with category, price, and tailor filtering
+- Suit detail screen with fabric, color, and style selection
+- Order summary with price calculation and order placement
+- Order history with status tracking and cancellation
+- Tailor dashboard with active/completed order stats and quick actions
+- Tailor order management with status updates, notes, and delivery estimates
+- Tailor catalog management (create, edit, toggle, delete suits)
+- Admin dashboard with user/tailor statistics
+- Admin user management (suspend, activate, delete)
+- Admin tailor management (approve/reject pending tailors)
+- Notifications center with read/unread tracking
+- Personalized suit recommendations on home screen (popular and best-fit)
+- Edit profile and account settings screens
+- Change password functionality
 
 **Technology Stack:**
-- React Native (Expo) for iOS/Android/Web
-- TypeScript for type safety
-- Redux/Context API for state management
-- React Navigation for routing
-
-**Key Sprint 2 Additions:**
-✅ Pre-scan tips screen (lighting/background guidance)  
-✅ Suit catalog UI with filtering  
-✅ Recommendations display (occasion-based, preference-based)  
-✅ Analytics dashboard  
-✅ Notifications center  
-✅ Style toggle & customization screens  
+- React Native (Expo) for iOS, Android, and Web
+- TypeScript
+- React Navigation (Stack Navigator)
+- React Context API for auth state management
+- AsyncStorage for token persistence
+- Expo Camera for scan image capture
 
 ---
 
-### Layer 2: Backend API (NestJS + TypeScript)
+### Layer 2: Backend API (NestJS + MongoDB)
+
+The backend is a RESTful API built with NestJS and TypeScript, using MongoDB Atlas as the primary database and Mongoose as the ODM.
+
 **Modules:**
-- **Authentication** → JWT tokens, OAuth (Google), password reset, session management
-- **User Management** → Profile CRUD, role-based access (Customer, Tailor, Admin)
-- **Scanning** → Image upload (chunked), scan metadata, scan history
-- **Recommendations Engine** → Occasion-based matching, preference-based suggestions, confidence scoring
-- **Order Management** → Order creation, status tracking, order history
-- **Catalog Management** → Suit inventory, fabric/color options, tailor catalog
-- **Analytics** → Order metrics, scan statistics, user behavior tracking
-- **Notifications** → Email service, push notifications, notification queue
-- **Tailor Tools** → Measurements dashboard, order management, inventory
+- **Auth** — JWT authentication, OAuth (Google + Apple Sign In), email verification, password reset via SMTP, refresh tokens, role-based guards (Admin, Tailor, JWT)
+- **Users** — Profile CRUD, admin user management, tailor approval/rejection workflow, style preferences
+- **Scans** — Scan initiation with pre-signed S3 URLs, image upload tracking, scan completion trigger, scan history and deletion
+- **Measurements** — Body measurements CRUD with active/archived status, manual and scan-derived sources
+- **Suits** — Suit catalog with fabrics, styles, colors, customization options, occasions, and popularity tracking
+- **Orders** — Full order lifecycle (pending → confirmed → in-progress → ready → completed → cancelled), email notifications to tailor and customer, tailor notes, status history
+- **Recommendations** — Occasion-based, popularity-based, similar suit matching, and personalized best-fit recommendations with scoring and reasoning
+- **Analytics** — Suit interaction tracking (view, try_on, add_to_cart, order), trending suits by recent activity, user interaction history
+- **Notifications** — In-app notifications (new_order, order_update, scan_complete, reminder, system), read/unread management, pagination
+- **Common** — AWS S3 service for pre-signed URL generation and object management
 
 **Technology Stack:**
 - NestJS framework with TypeScript
-- PostgreSQL for relational data
-- Redis for caching & job queues (Bull)
-- AWS S3 for image storage
-- JWT for authentication
-- TypeORM for database ORM
-
-**Key Sprint 2 Additions:**
-✅ Recommendations module (occasion & preference-based)  
-✅ Analytics module (order/scan tracking)  
-✅ Notifications system (email + push)  
-✅ S3 integration with signed URLs  
-✅ Image lifecycle management (cleanup jobs)  
-✅ Enhanced tailor dashboard  
-✅ API rate limiting & auth checks  
+- MongoDB Atlas (cloud-hosted database)
+- Mongoose ODM
+- AWS S3 for image and scan storage
+- JWT for authentication with refresh token support
+- Nodemailer with Gmail SMTP for email notifications
+- Swagger/OpenAPI for API documentation
+- bcrypt for password hashing
 
 ---
 
 ### Layer 3: Processing Pipeline (Python + GPU)
+
+The Python scanning pipeline processes captured images to extract body measurements and generate 3D body models.
+
 **Pipeline Stages:**
-1. **Image Loading** → Load 150+ rotation photos from S3
-2. **Scale Detection** → ArUco marker detection for real-world sizing
-3. **Color Correction** → RGB standardization across varying lighting
-4. **Downscaling** → Image resolution optimization
-5. **Segmentation** → SAM2 GPU-based body segmentation
-6. **View Selection** → Choose optimal body frames
-7. **Body Framing** → Automatic cropping and normalization
-8. **Mesh Generation** → ROMP/SMPL 3D body model (deferred to Sprint 3)
-9. **Suit Fitting** → Clothing fit visualization (deferred to Sprint 3)
+1. **Image Loading** — Load rotation photos from S3 storage
+2. **ArUco Scale Detection** — Detect ArUco markers for real-world sizing calibration
+3. **RGB Color Correction** — Standardize colors across varying lighting conditions
+4. **Downscaling** — Optimize image resolution for processing
+5. **SAM2 Segmentation** — GPU-based body segmentation using Meta's SAM2 model
+6. **View Selection** — Select optimal body frames from the rotation sequence
+7. **Body Framing** — Automatic cropping and normalization
+8. **Mesh Generation** — SMPL-based 3D body model generation (very close to completion)
+9. **Measurement Extraction** — Extract body measurements from the generated mesh
 
 **Technology Stack:**
-- Python 3.9+
+- Python 3.10
 - PyTorch for deep learning
-- SAM2 segmentation model
-- ROMP body model (planned)
+- SAM2 for body segmentation (GPU mode) / GrabCut fallback (CPU mode)
 - OpenCV for image processing
-- AWS EC2/Lambda for GPU compute
+- SMPL body model for mesh generation
 
-**Key Sprint 2 Status:**
-⚠️ Stages 1-7 working end-to-end  
-⏳ Stages 8-9 deferred to Sprint 3 with detailed requirements  
+**Sprint 2 Status:**
+- Stages 1–7 are fully functional and tested end-to-end
+- Stages 8–9 are very close to completion but not yet fully integrated with the backend API
 
 ---
 
-## Data Flow Architecture
+## Data Flow
 
-### End-to-End User Journey (Sprint 2 Complete)
+### End-to-End User Journey
 
 ```
 1. USER SCANS
-   └─> React Native (Expo) captures 150 images
-       └─> Frontend displays pre-scan tips
-       └─> Camera captures rotation sequence
-       └─> Uploads to NestJS backend
+   └─> Expo app captures ~150 rotation images
+       └─> User enters height for scale calibration
+       └─> Pre-scan tips guide lighting and background setup
+       └─> Camera captures rotation sequence with countdown
 
-2. BACKEND PROCESSES
-   └─> Image validation & metadata extraction
-   └─> Chunked upload to S3 with signed URLs
-   └─> Scan record created in PostgreSQL
-   └─> Bull job queued for pipeline processing
-   └─> User notified of processing start
+2. IMAGES UPLOADED
+   └─> Backend generates pre-signed S3 URLs
+   └─> Frontend uploads images directly to S3 with progress tracking
+   └─> Scan record created in MongoDB
+   └─> Scan marked as uploaded upon completion
 
-3. PROCESSING PIPELINE
+3. PIPELINE PROCESSES (stages 1–7 working)
    └─> Images downloaded from S3
    └─> ArUco scale detection (real-world sizing)
    └─> Color correction & downscaling
    └─> SAM2 segmentation (GPU)
    └─> View selection & body framing
-   └─> [DEFERRED] ROMP mesh generation
-   └─> [DEFERRED] Suit fitting
+   └─> Mesh generation & measurement extraction (near completion)
 
 4. RESULTS STORED
-   └─> Measurements JSON saved to DB
-   └─> [DEFERRED] Mesh OBJ saved to S3
-   └─> Scan marked complete in PostgreSQL
-   └─> [DEFERRED] Notification sent to user
+   └─> Measurements saved to MongoDB
+   └─> Scan marked complete
+   └─> Notification sent to user
 
-5. USER BROWSES RECOMMENDATIONS
-   └─> Frontend requests /api/recommendations
-   └─> Backend applies occasion/preference filters
-   └─> Returns ranked suit suggestions
-   └─> Frontend displays with confidence scores
+5. USER BROWSES SUITS
+   └─> Suit catalog with filtering (category, price, tailor)
+   └─> Personalized recommendations (occasion, popularity, best-fit)
+   └─> Suit detail with fabric, color, and style selection
+   └─> Analytics tracked for trending and interaction history
 
 6. USER PLACES ORDER
-   └─> Frontend sends /api/orders POST
-   └─> Backend validates measurements & catalog items
-   └─> Order created with status "Pending"
-   └─> Notification queued to tailor
-   └─> Analytics logged (order, items, customer)
-   └─> User receives confirmation
+   └─> Order created with selected suit, customizations, and measurements
+   └─> Email notification sent to tailor
+   └─> Email confirmation sent to customer
+   └─> Order appears in tailor dashboard
 
-7. TAILOR RECEIVES ORDER
-   └─> Tailor dashboard updated real-time
-   └─> Structured measurements displayed
-   └─> Email notification sent
-   └─> Push notification sent (if enabled)
+7. TAILOR MANAGES ORDER
+   └─> Tailor views order details with customer measurements
+   └─> Tailor updates order status (confirmed → in-progress → ready → completed)
+   └─> Customer receives status update emails
+   └─> In-app notifications delivered
 ```
 
 ---
 
-## Integration Points (Sprint 2)
+## Infrastructure
 
-### Frontend ↔ Backend
-
-| Endpoint | Method | Purpose | Status |
-|---|---|---|---|
-| `/api/auth/signup` | POST | User registration | ✅ Sprint 1 |
-| `/api/auth/login` | POST | User login | ✅ Sprint 1 |
-| `/api/auth/refresh` | POST | Token refresh | ✅ Sprint 1 |
-| `/api/users/profile` | GET/PUT | Profile CRUD | ✅ Sprint 1 |
-| `/api/scans/upload` | POST | Image batch upload | ✅ Sprint 2 |
-| `/api/scans/{id}` | GET | Scan details & status | ✅ Sprint 2 |
-| `/api/recommendations` | GET | Suit recommendations | ✅ Sprint 2 |
-| `/api/catalog` | GET | Browse catalog | ✅ Sprint 1 |
-| `/api/orders` | POST/GET | Create/view orders | ✅ Sprint 2 |
-| `/api/analytics/dashboard` | GET | User analytics | ✅ Sprint 2 |
-| `/api/notifications` | GET | Notification feed | ✅ Sprint 2 |
-| `/api/tailor/orders` | GET | Tailor order view | ✅ Sprint 2 |
-| `/api/tailor/catalog` | POST/PUT | Suit management | ✅ Sprint 2 |
-
-### Backend ↔ Pipeline
-
-| Interface | Protocol | Purpose | Status |
-|---|---|---|---|
-| Image Upload | AWS S3 API | Store scan photos | ✅ Sprint 2 |
-| Job Queue | Bull (Redis) | Pipeline job dispatch | ⚠️ Partial Sprint 2 |
-| Measurements Output | REST/DB write | Store computed measurements | ✅ Sprint 2 |
-| Mesh Output | S3 + DB | Store 3D model (deferred) | ⏳ Sprint 3 |
-| Status Updates | WebSocket (optional) | Real-time progress | ⏳ Sprint 3 |
+- **Database:** MongoDB Atlas (cloud-hosted, no local database required)
+- **Image Storage:** AWS S3 with pre-signed URLs for secure direct upload
+- **Email:** Gmail SMTP via Nodemailer for transactional emails
+- **Deployment:** Docker Compose for local development (frontend + backend containers)
+- **API Documentation:** Swagger UI at `/swagger` endpoint
 
 ---
 
-## Infrastructure (AWS) — Sprint 2
+## Security
 
-### Compute
-- **NestJS Backend:** EC2 t3.medium + Auto Scaling Group
-- **Python Pipeline:** EC2 g4dn.xlarge (GPU) + queued job distribution
-- **Redis Cache:** ElastiCache (1 GB)
-
-### Storage
-- **Images:** S3 bucket with private access (signed URLs)
-- **CDN Assets:** S3 bucket with CloudFront
-- **Database:** RDS PostgreSQL (db.t3.small, Multi-AZ)
-- **Backups:** S3 lifecycle policies (7-30 day retention)
-
-### Networking
-- **VPC:** Custom VPC with public/private subnets
-- **Security Groups:** Restrictive inbound rules (TLS 1.2+ only)
-- **Load Balancer:** Application Load Balancer (planned for Sprint 3)
-
----
-
-## Security Considerations — Sprint 2
-
-✅ **Implemented:**
-- JWT authentication with secure refresh tokens
-- Password hashing (bcrypt)
-- S3 encryption at rest (AES-256)
-- TLS 1.2+ for all network traffic
+- JWT authentication with configurable expiration and refresh tokens
+- Password hashing with bcrypt
+- S3 pre-signed URLs for time-limited image access
+- Role-based access control with dedicated guards (AdminGuard, TailorGuard, JwtAuthGuard)
 - CORS policy enforcement
-- Rate limiting on public endpoints
-
-⚠️ **In Progress:**
-- Audit logging for tailor actions
-- Data encryption for sensitive fields (measurements)
-- MFA support (planned)
-
----
-
-## Performance Targets
-
-| Metric | Target | Sprint 2 Status |
-|---|---|---|
-| API Response Time | ≤800ms P95 | ✅ Met |
-| Image Upload | ≤5s for 150 images | ✅ Chunked upload working |
-| Recommendations retrieval | ≤500ms | ✅ Met |
-| Scan processing | 3-5 min P95 | ⚠️ GPU time varies |
-| Notification delivery | <5s | ✅ Met |
-| Dashboard load | ≤2s | ✅ Met |
-
----
-
-## Scalability & Future Extensions
-
-The architecture is designed to support:
-- **Multiple clothing types:** Beyond suits (dresses, shirts, pants)
-- **Advanced recommendations:** Body-shape based matching (Sprint 3)
-- **Real-time features:** WebSocket for live order updates (Sprint 3)
-- **Mobile app scaling:** Load balancer + horizontal scaling of API servers
-- **GPU scaling:** Job queue distribution across multiple GPU instances
-
----
-
-## Known Limitations & Sprint 3 Items
-
-⏳ **Deferred to Sprint 3:**
-- 3D mesh generation with ROMP
-- Clothing fit visualization (3D model + suit overlay)
-- Real-time progress tracking for pipeline jobs
-- Advanced error recovery mechanisms
-- Body-shape based recommendations
-- Mobile 3D rendering optimization
+- Email verification required for new accounts
 
 ---
 
 ## Diagram Reference
 
 ![Sprint 1 Architecture Diagram](Sprint_1_High_Level_Architecture_Diagram.png)
-*Note: PNG diagram to be updated post-Sprint 2 with new services (Recommendations, Analytics, Notifications)*
 
+*The Sprint 2 architecture maintains the same three-layer structure with additional backend modules (Recommendations, Analytics, Notifications) and full S3 integration for scan image storage.*

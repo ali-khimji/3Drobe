@@ -1,0 +1,33 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ../prototypes/backend
+      dockerfile: Dockerfile
+    container_name: 3drobe-backend
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+    env_file:
+      - ../prototypes/backend/.env
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:3000 || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ../prototypes/frontend
+      dockerfile: Dockerfile.web
+    container_name: 3drobe-frontend
+    ports:
+      - "19006:19006"
+    environment:
+      - EXPO_PUBLIC_API_URL=http://localhost:3000
+    depends_on:
+      - backend
+    restart: unless-stopped

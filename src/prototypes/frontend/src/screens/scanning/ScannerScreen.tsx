@@ -21,7 +21,6 @@ import { RootStackParamList } from "../../navigation/types";
 import { colors, spacing, typography, borderRadius } from "../../styles/theme";
 import { showAlert } from "../../utils/platform";
 import { performScanUpload, UploadProgress } from "../../services/scanService";
-import { SCAN_CONFIG } from "../../config/scanConfig";
 
 type ScannerNavigationProp = StackNavigationProp<RootStackParamList, 'Scanner'>;
 
@@ -37,7 +36,8 @@ export default function Scanner() {
   const [phase, setPhase] = useState<ScanPhase>('setup');
   const [userHeight, setUserHeight] = useState('');
   const [heightError, setHeightError] = useState('');
-  const [imageCount, setImageCount] = useState<number>(SCAN_CONFIG.IMAGE_COUNT.DEFAULT);
+  const [imageCount, setImageCount] = useState<number>(150);
+  const [imageCountError, setImageCountError] = useState('');
 
   // Scanning state
   const [countdown, setCountdown] = useState<number>(0);
@@ -313,33 +313,44 @@ export default function Scanner() {
 
             <Text style={[styles.setupTitle, { fontSize: typography.lg, marginTop: spacing.xl }]}>Number of Images</Text>
             <Text style={styles.setupSubtitle}>
-              More images = higher quality but longer scan. {SCAN_CONFIG.IMAGE_COUNT.DEFAULT} is recommended.
+              More images = higher quality but longer scan. 150 is recommended.
             </Text>
 
             <View style={styles.inputContainer}>
               <TextInput
-                style={styles.heightInput}
-                placeholder={String(SCAN_CONFIG.IMAGE_COUNT.DEFAULT)}
+                style={[styles.heightInput, imageCountError ? styles.inputError : null]}
+                placeholder="150"
                 placeholderTextColor={colors.textMuted}
                 keyboardType="numeric"
-                value={String(imageCount)}
+                value={imageCount ? String(imageCount) : ''}
                 onChangeText={(text) => {
-                  const num = parseInt(text.replace(/[^0-9]/g, ''), 10);
-                  if (!text || isNaN(num)) {
+                  const cleaned = text.replace(/[^0-9]/g, '');
+                  if (!cleaned) {
                     setImageCount(0);
+                    setImageCountError('');
                   } else {
-                    setImageCount(Math.min(num, SCAN_CONFIG.IMAGE_COUNT.MAX));
+                    const num = parseInt(cleaned, 10);
+                    setImageCount(num);
+                    if (num < 1 || num > 300) {
+                      setImageCountError('Enter a value between 1 and 300');
+                    } else {
+                      setImageCountError('');
+                    }
                   }
                 }}
                 maxLength={3}
               />
-              <Text style={styles.unitLabel}>imgs</Text>
+              <Text style={styles.unitLabel}>images</Text>
             </View>
 
+            {imageCountError ? (
+              <Text style={styles.errorText}>{imageCountError}</Text>
+            ) : null}
+
             <TouchableOpacity
-              style={[styles.startButton, !userHeight && styles.startButtonDisabled]}
+              style={[styles.startButton, (!userHeight || !imageCount || imageCount < 1 || imageCount > 300) && styles.startButtonDisabled]}
               onPress={startCountdown}
-              disabled={!userHeight}
+              disabled={!userHeight || !imageCount || imageCount < 1 || imageCount > 300}
             >
               <Ionicons name="scan-outline" size={22} color={colors.text} style={{ marginRight: 8 }} />
               <Text style={styles.startButtonText}>Start Scan</Text>
@@ -499,14 +510,6 @@ const styles = StyleSheet.create({
     width: 80,
   },
   // Setup phase styles
-  setupContainer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xl + 20,
-  },
   setupCard: {
     backgroundColor: 'rgba(0, 0, 0, 0.85)',
     borderRadius: borderRadius.xl,

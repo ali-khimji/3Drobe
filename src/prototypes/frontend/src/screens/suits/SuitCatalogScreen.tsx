@@ -560,8 +560,8 @@ const styles = StyleSheet.create({
     marginRight: spacing.sm,
   },
   filterChipActive: {
-    borderColor: colors.accent,
-    backgroundColor: colors.accent,
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
   },
   filterChipText: {
     color: colors.textSecondary,
@@ -569,7 +569,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   filterChipTextActive: {
-    color: colors.background,
+    color: '#fff',
   },
   emptyContainer: {
     flex: 1,
