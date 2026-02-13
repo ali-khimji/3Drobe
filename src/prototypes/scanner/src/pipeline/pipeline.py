@@ -5,6 +5,14 @@ from pathlib import Path
 from typing import Literal
 import json
 
+from .body_model_fitting import fit_body_model_romp, RompConfig
+from .mesh_normalization import normalize_mesh_to_height, MeshNormalizationResult
+from .mesh_measurements import (
+    measure_body_circumferences_from_mesh,
+    MeshMeasurementsResult,
+)
+from .validators import validate_mesh_outputs, ValidationResult
+
 from .image_loader import load_images_from_dir
 from .segmentation import segment_persons
 from .scan_quality import evaluate_scan_quality, ScanQualityMetrics
@@ -19,7 +27,6 @@ try:
     from .segmentation_sam2 import segment_persons_sam2, Sam2Config  # type: ignore
     _HAS_SAM2 = True
 except ImportError:
-    # If SAM2 or its deps are not installed, we silently fall back to GrabCut
     _HAS_SAM2 = False
 
 
@@ -34,7 +41,6 @@ class ScanConfig:
     scale_type: ScaleType
     output_dir: Path
     user_height_cm: float
-    # choose which segmentation backend to use
     seg_backend: SegBackend = "grabcut"  # "grabcut" or "sam2"
 
 
@@ -112,7 +118,7 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
     )
     print(f"[pipeline] Selected frame indices: {view_sel.selected_indices}")
 
-    # For now scale estimation still uses all masks.
+    # 5) Scale estimation
     scale_est: ScaleEstimationResult | None = None
     if config.scale_type == "aruco" and config.user_height_cm > 0:
         try:
@@ -134,22 +140,97 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
         except Exception as e:
             print(f"[pipeline] WARNING: scale estimation failed: {e}")
     else:
-        print(
-            "[pipeline] Scale estimation skipped "
-            "(no user height or unsupported scale type)"
-        )
+        print("[pipeline] Scale estimation skipped (no user height or unsupported scale type)")
 
-    # 5) Prepare output directory
+    # 6) Prepare output directory
     output_dir = Path(config.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
     mesh_path = output_dir / f"{config.scan_id}_mesh.obj"
+    normalized_mesh_path = output_dir / f"{config.scan_id}_mesh_normalized.obj"
     measurements_path = output_dir / f"{config.scan_id}_results.json"
 
-    # Placeholder mesh
-    mesh_path.write_text("# placeholder mesh; real SMPL mesh will be saved here\n")
+    # 6.5) Body model fitting (ROMP)
+    selected_images = [images[i] for i in view_sel.selected_indices]
+    fit_result = fit_body_model_romp(
+        images=selected_images,
+        output_mesh_path=mesh_path,
+        config=RompConfig(use_gpu=(config.seg_backend == "sam2")),
+    )
 
-    # 6) Diagnostics JSON
+    if fit_result.status != "success" or fit_result.mesh_path is None:
+        mesh_path.write_text("# placeholder mesh; body model fitting failed\n")
+        print("[pipeline] WARNING: body model fitting failed")
+        for w in fit_result.warnings:
+            print(f"[pipeline]   - {w}")
+    else:
+        print(f"[pipeline] Wrote ROMP mesh to: {fit_result.mesh_path}")
+
+    # 6.6) Mesh normalization to user height (mm)
+    mesh_norm_result: MeshNormalizationResult | None = None
+    if (
+        fit_result.status == "success"
+        and fit_result.mesh_path is not None
+        and scale_est is not None
+        and mesh_path.exists()
+    ):
+        mesh_norm_result = normalize_mesh_to_height(
+            input_obj_path=mesh_path,
+            output_obj_path=normalized_mesh_path,
+            target_height_mm=scale_est.user_height_mm,
+        )
+
+        if mesh_norm_result.status == "success" and mesh_norm_result.normalized_mesh_path is not None:
+            print(f"[pipeline] Wrote normalized mesh to: {normalized_mesh_path}")
+        else:
+            print("[pipeline] WARNING: mesh normalization failed")
+            for w in (mesh_norm_result.warnings if mesh_norm_result else []):
+                print(f"[pipeline]   - {w}")
+    else:
+        print("[pipeline] Mesh normalization skipped (fit or scale missing)")
+
+    final_mesh_path = (
+        normalized_mesh_path
+        if (mesh_norm_result is not None and mesh_norm_result.status == "success")
+        else mesh_path
+    )
+
+    # 6.7) Mesh measurements (only if we have a normalized mesh)
+    mesh_meas_result: MeshMeasurementsResult | None = None
+    if final_mesh_path.exists() and final_mesh_path == normalized_mesh_path:
+        mesh_meas_result = measure_body_circumferences_from_mesh(
+            obj_path=final_mesh_path,
+            debug_dir=output_dir / "mesh_meas_debug",
+        )
+
+        if mesh_meas_result.status != "success":
+            print("[pipeline] WARNING: mesh measurements failed")
+            for w in mesh_meas_result.warnings:
+                print(f"[pipeline]   - {w}")
+        else:
+            mm = mesh_meas_result.measurements_mm or {}
+            print(
+                "[pipeline] Mesh measurements (mm): "
+                f"chest={mm.get('chest_circumference_mm')}, "
+                f"waist={mm.get('waist_circumference_mm')}, "
+                f"hips={mm.get('hips_circumference_mm')}"
+            )
+    else:
+        print("[pipeline] Mesh measurements skipped (no normalized mesh available)")
+
+    # 6.8) Validation (scale + measurement sanity)
+    validation: ValidationResult | None = None
+    if scale_est is not None:
+        validation = validate_mesh_outputs(
+            user_height_mm=scale_est.user_height_mm,
+            mesh_normalization_extra=(None if mesh_norm_result is None else mesh_norm_result.extra),
+            mesh_measurements_mm=(None if mesh_meas_result is None else mesh_meas_result.measurements_mm),
+        )
+        print(f"[pipeline] Validation status: {validation.status}")
+        for w in validation.warnings:
+            print(f"[pipeline]   - {w}")
+
+    # 7) Diagnostics JSON
     if scale_est is not None:
         scale_dict = {
             "user_height_mm": scale_est.user_height_mm,
@@ -167,6 +248,26 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
         if quality.is_acceptable()
         else "Pipeline completed; scan quality issues detected"
     )
+
+    mesh_meas_block = None
+    if mesh_meas_result is not None:
+        mm = mesh_meas_result.measurements_mm
+        cm = None if mm is None else {k.replace("_mm", "_cm"): (v / 10.0) for k, v in mm.items()}
+        mesh_meas_block = {
+            "status": mesh_meas_result.status,
+            "warnings": mesh_meas_result.warnings,
+            "extra": mesh_meas_result.extra,
+            "measurements_mm": mm,
+            "measurements_cm": cm,
+        }
+
+    validation_block = None
+    if validation is not None:
+        validation_block = {
+            "status": validation.status,
+            "warnings": validation.warnings,
+            "extra": validation.extra,
+        }
 
     result_json = {
         "scan_id": config.scan_id,
@@ -192,26 +293,41 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
             "frac_masks_touching_edges": quality.frac_masks_touching_edges,
         },
         "scale_estimation": scale_dict,
+        "body_model_fit": {
+            "status": fit_result.status,
+            "warnings": fit_result.warnings,
+            "extra": fit_result.extra,
+        },
+        "mesh_normalization": (
+            None if mesh_norm_result is None else {
+                "status": mesh_norm_result.status,
+                "warnings": mesh_norm_result.warnings,
+                "extra": mesh_norm_result.extra,
+                "normalized_mesh_path": str(normalized_mesh_path),
+            }
+        ),
+        "mesh_path": str(final_mesh_path),
+        "mesh_measurements": mesh_meas_block,
+        "validation": validation_block,
         "view_selection": {
             "selected_indices": view_sel.selected_indices,
             "num_selected": len(view_sel.selected_indices),
         },
         "notes": (
-            "Front half of pipeline (loading, segmentation, quality, "
-            "view selection, scale diagnostics) completed. "
-            "Body model fitting and real 3D measurements not yet integrated."
+            "Pipeline completed through segmentation, scan quality, view selection, "
+            "scale estimation, body model fitting, mesh normalization, and v1 mesh measurements."
         ),
     }
 
     measurements_path.write_text(json.dumps(result_json, indent=2))
 
-    print(f"[pipeline] Wrote mesh placeholder to: {mesh_path}")
+    print(f"[pipeline] Final mesh path: {final_mesh_path}")
     print(f"[pipeline] Wrote diagnostics to: {measurements_path}")
 
     return ScanResult(
         scan_id=config.scan_id,
         status=result_status,
-        mesh_path=mesh_path,
+        mesh_path=final_mesh_path,
         measurements_path=measurements_path,
         message=result_message,
     )
