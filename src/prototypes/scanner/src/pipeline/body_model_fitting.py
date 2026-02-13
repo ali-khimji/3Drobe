@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -33,6 +34,118 @@ def _prepare_rgb_uint8(img: np.ndarray) -> np.ndarray:
     return img
 
 
+def _build_romp_model(config: RompConfig):
+    import romp  # type: ignore
+    import torch
+
+    # Force a valid device string. Avoids the "cuda:True" bug.
+    device = "cuda" if (config.use_gpu and torch.cuda.is_available()) else "cpu"
+
+    # Newer simple-romp API requires a settings object.
+    default_settings = getattr(getattr(romp, "main", None), "default_settings", None)
+    if default_settings is not None:
+        settings = deepcopy(default_settings)
+
+        # Common configuration flags
+        if hasattr(settings, "mode"):
+            settings.mode = "image"
+        if hasattr(settings, "show"):
+            settings.show = False
+        if hasattr(settings, "render_mesh"):
+            settings.render_mesh = False
+        if hasattr(settings, "calc_smpl"):
+            settings.calc_smpl = True
+        if hasattr(settings, "show_largest"):
+            settings.show_largest = True
+
+        # These flags vary by ROMP/simple-romp version
+        if hasattr(settings, "onnx"):
+            settings.onnx = (device == "cpu")
+
+        # simple-romp expects integer GPU id (0,1,...) or -1 for CPU.
+        gpu_id = 0 if (device == "cuda") else -1
+        if hasattr(settings, "GPU"):
+            settings.GPU = gpu_id
+        if hasattr(settings, "gpu"):
+            settings.gpu = gpu_id
+        if hasattr(settings, "use_gpu"):
+            settings.use_gpu = (device == "cuda")
+
+        # Some builds accept "device" as a string (THIS is what fixes cuda:True)
+        if hasattr(settings, "device"):
+            settings.device = device
+
+        return romp.ROMP(settings)
+
+    # Backward-compatibility with older signatures.
+    try:
+        return romp.ROMP()
+    except TypeError as e:
+        raise TypeError(
+            "Failed to initialize ROMP. This build likely requires settings passed as "
+            "romp.ROMP(romp.main.default_settings)."
+        ) from e
+
+
+def _extract_mesh_from_romp_output(best: Dict[str, Any]) -> tuple[Optional[np.ndarray], Optional[np.ndarray]]:
+    verts = None
+    faces = None
+
+    for k in ("verts", "vertices", "smpl_verts"):
+        if k in best and best[k] is not None:
+            verts = best[k]
+            break
+
+    for k in ("faces", "smpl_faces"):
+        if k in best and best[k] is not None:
+            faces = best[k]
+            break
+
+    return (None if verts is None else np.asarray(verts), None if faces is None else np.asarray(faces))
+
+
+def _load_smpl_faces_fallback() -> Optional[np.ndarray]:
+    # ROMP v1 may output verts without faces. Load face topology from prepared SMPL assets.
+    candidate_paths = [
+        Path("/root/.romp/SMPL_NEUTRAL.pth"),
+        Path.home() / ".romp" / "SMPL_NEUTRAL.pth",
+        Path("/root/.romp/smpl_model_data/SMPL_NEUTRAL.pkl"),
+        Path.home() / ".romp" / "smpl_model_data" / "SMPL_NEUTRAL.pkl",
+    ]
+
+    for path in candidate_paths:
+        if not path.exists():
+            continue
+        try:
+            if path.suffix == ".pth":
+                import torch
+
+                data = torch.load(path, map_location="cpu")
+                faces = data.get("f")
+                if faces is not None:
+                    return np.asarray(faces)
+            elif path.suffix == ".pkl":
+                import pickle
+
+                with path.open("rb") as f:
+                    data = pickle.load(f, encoding="latin1")
+                faces = data.get("f")
+                if faces is not None:
+                    return np.asarray(faces)
+        except Exception:
+            continue
+
+    return None
+
+
+def _romp_smpl_help_warning() -> str:
+    return (
+        "ROMP needs SMPL model files in ~/.romp (inside Docker: /root/.romp). "
+        "Follow https://github.com/Arthur151/ROMP/blob/master/simple_romp/README.md#installation "
+        "and run the CLI command `romp.prepare_smpl -source_dir=/path/to/smpl_model_data` (not `python -m romp.prepare_smpl`)"
+    )
+
+
 def fit_body_model_romp(
     images: List[LoadedImage],
     output_mesh_path: Path,
@@ -63,28 +176,30 @@ def fit_body_model_romp(
         return BodyModelFitResult(None, "failed", ["All frames invalid"], extra)
 
     try:
-        from romp import ROMP
+        romp_model = _build_romp_model(config)
     except Exception as e:
         return BodyModelFitResult(
             None,
             "failed",
-            ["ROMP import failed", str(e)],
+            ["ROMP init failed", str(e)],
             extra,
         )
 
     try:
-        romp_model = ROMP()
-
         best = None
         best_score = -1e9
 
-        for frame in frames_rgb:
-            out = romp_model(frame)
+        for frame_rgb in frames_rgb:
+            # ROMP expects BGR input (cv2.imread convention).
+            frame_bgr = frame_rgb[:, :, ::-1]
+            out = romp_model(frame_bgr)
 
             score = 0.0
             if isinstance(out, dict):
                 if "scores" in out and out["scores"] is not None:
                     score = float(np.max(out["scores"]))
+                elif "center_confs" in out and out["center_confs"] is not None:
+                    score = float(np.max(out["center_confs"]))
 
             if score > best_score:
                 best_score = score
@@ -94,25 +209,18 @@ def fit_body_model_romp(
 
         if best is None:
             return BodyModelFitResult(None, "failed", ["ROMP returned no result"], extra)
+        if not isinstance(best, dict):
+            return BodyModelFitResult(None, "failed", [f"Unexpected ROMP output type: {type(best)}"], extra)
 
-        verts = None
-        faces = None
+        verts_np, faces_np = _extract_mesh_from_romp_output(best)
 
-        for k in ("verts", "vertices", "smpl_verts"):
-            if k in best and best[k] is not None:
-                verts = best[k]
-                break
+        if verts_np is not None and faces_np is None:
+            faces_np = _load_smpl_faces_fallback()
 
-        for k in ("faces", "smpl_faces"):
-            if k in best and best[k] is not None:
-                faces = best[k]
-                break
-
-        if verts is None or faces is None:
-            return BodyModelFitResult(None, "failed", ["No verts/faces found"], extra)
-
-        verts_np = np.asarray(verts)
-        faces_np = np.asarray(faces)
+        if verts_np is None or faces_np is None:
+            # Common if SMPL files were not prepared in ~/.romp.
+            warnings.append(_romp_smpl_help_warning())
+            return BodyModelFitResult(None, "failed", ["No verts/faces found", *warnings], extra)
 
         if verts_np.ndim == 3:
             verts_np = verts_np[0]
@@ -121,7 +229,6 @@ def fit_body_model_romp(
 
         write_obj(output_mesh_path, verts_np, faces_np)
 
-        # --- JOINT EXTRACTION ---
         joints = None
         for k in ("joints", "smpl_joints", "joints3d", "kp_3d", "kps3d", "keypoints_3d"):
             if k in best and best[k] is not None:
@@ -142,4 +249,12 @@ def fit_body_model_romp(
         )
 
     except Exception as e:
-        return BodyModelFitResult(None, "failed", [str(e)], extra)
+        message = str(e)
+        if "prepare SMPL model files" in message or "SMPL" in message:
+            return BodyModelFitResult(
+                None,
+                "failed",
+                [message, _romp_smpl_help_warning()],
+                extra,
+            )
+        return BodyModelFitResult(None, "failed", [message], extra)

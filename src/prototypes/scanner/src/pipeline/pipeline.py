@@ -11,6 +11,10 @@ from .mesh_measurements import (
     measure_body_circumferences_from_mesh,
     MeshMeasurementsResult,
 )
+from .smpl_landmark_measurements import (
+    compute_tailor_measurements_from_mesh_and_joints,
+    TailorMeasurementsResult,
+)
 from .validators import validate_mesh_outputs, ValidationResult
 
 from .image_loader import load_images_from_dir
@@ -155,7 +159,8 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
     fit_result = fit_body_model_romp(
         images=selected_images,
         output_mesh_path=mesh_path,
-        config=RompConfig(use_gpu=(config.seg_backend == "sam2")),
+        config=RompConfig(use_gpu=True),
+
     )
 
     if fit_result.status != "success" or fit_result.mesh_path is None:
@@ -218,6 +223,41 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
     else:
         print("[pipeline] Mesh measurements skipped (no normalized mesh available)")
 
+    # 6.75) Tailor measurements (expanded set)
+    tailor_meas_result: TailorMeasurementsResult | None = None
+    if final_mesh_path.exists() and final_mesh_path == normalized_mesh_path:
+        try:
+            romp_joints_xyz = fit_result.extra.get("romp_joints_xyz")
+            scale_factor = None
+            if mesh_norm_result is not None:
+                scale_factor = mesh_norm_result.extra.get("scale_factor")
+
+            tailor_meas_result = compute_tailor_measurements_from_mesh_and_joints(
+                normalized_obj_path=final_mesh_path,
+                romp_joints_xyz=romp_joints_xyz,
+                scale_factor_mesh_units_to_mm=scale_factor,
+                debug_dir=output_dir / "tailor_meas_debug",
+            )
+
+            if tailor_meas_result.status != "success":
+                print("[pipeline] WARNING: tailor measurements failed")
+                for w in tailor_meas_result.warnings:
+                    print(f"[pipeline]   - {w}")
+            else:
+                tmm = tailor_meas_result.measurements_mm or {}
+                print(
+                    "[pipeline] Tailor measurements (mm): "
+                    f"shoulder={tmm.get('shoulder_width_mm')}, "
+                    f"sleeve={tmm.get('sleeve_length_mm')}, "
+                    f"chest={tmm.get('chest_circumference_mm')}, "
+                    f"waist={tmm.get('waist_circumference_mm')}, "
+                    f"hips={tmm.get('hips_circumference_mm')}"
+                )
+        except Exception as e:
+            print(f"[pipeline] WARNING: tailor measurements failed: {e}")
+    else:
+        print("[pipeline] Tailor measurements skipped (no normalized mesh available)")
+
     # 6.8) Validation (scale + measurement sanity)
     validation: ValidationResult | None = None
     if scale_est is not None:
@@ -269,6 +309,39 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
             "extra": validation.extra,
         }
 
+    tailor_meas_block = None
+    if tailor_meas_result is not None:
+        tmm = tailor_meas_result.measurements_mm
+        tcm = None if tmm is None else {k.replace("_mm", "_cm"): (v / 10.0) for k, v in tmm.items()}
+        tailor_meas_block = {
+            "status": tailor_meas_result.status,
+            "warnings": tailor_meas_result.warnings,
+            "extra": tailor_meas_result.extra,
+            "measurements_mm": tmm,
+            "measurements_cm": tcm,
+        }
+
+    requested_meas = None
+    if tailor_meas_result is not None and tailor_meas_result.measurements_mm is not None:
+        t = tailor_meas_result.measurements_mm
+        requested_meas = {
+            "height_mm": t.get("height_mm"),
+            "jacket_length_mm": t.get("jacket_length_mm"),
+            "sleeve_length_mm": t.get("sleeve_length_mm"),
+            "shoulder_mm": t.get("shoulder_width_mm"),
+            "collar_mm": t.get("collar_circumference_mm"),
+            "chest_mm": t.get("chest_circumference_mm"),
+            "stomach_mm": t.get("stomach_circumference_mm"),
+            "waist_mm": t.get("waist_circumference_mm"),
+            "hips_mm": t.get("hips_circumference_mm"),
+            "trouser_length_mm": t.get("trouser_length_mm"),
+            "inseam_length_mm": t.get("inseam_length_mm"),
+            "fork_mm": t.get("fork_mm"),
+            "thigh_mm": t.get("thigh_circumference_mm"),
+            "knee_mm": t.get("knee_circumference_mm"),
+            "trouser_bottom_mm": t.get("trouser_bottom_circumference_mm"),
+        }
+
     result_json = {
         "scan_id": config.scan_id,
         "status": result_status,
@@ -308,6 +381,8 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
         ),
         "mesh_path": str(final_mesh_path),
         "mesh_measurements": mesh_meas_block,
+        "tailor_measurements": tailor_meas_block,
+        "requested_measurements_mm": requested_meas,
         "validation": validation_block,
         "view_selection": {
             "selected_indices": view_sel.selected_indices,

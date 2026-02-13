@@ -24,6 +24,8 @@ def measure_body_circumferences_from_mesh(
     waist_rel_y: float = 0.60,
     hips_rel_y: float = 0.50,
     slice_thickness_mm: float = 6.0,
+    min_points_per_slice: int = 10,
+    max_slice_thickness_mm: float = 24.0,
 ) -> MeshMeasurementsResult:
     warnings: list[str] = []
     extra: Dict[str, Any] = {
@@ -32,6 +34,8 @@ def measure_body_circumferences_from_mesh(
         "waist_rel_y": float(waist_rel_y),
         "hips_rel_y": float(hips_rel_y),
         "slice_thickness_mm": float(slice_thickness_mm),
+        "min_points_per_slice": int(min_points_per_slice),
+        "max_slice_thickness_mm": float(max_slice_thickness_mm),
         "method": "vertex_band_convex_hull_perimeter",
     }
 
@@ -73,9 +77,21 @@ def measure_body_circumferences_from_mesh(
         extra["waist_y_mm"] = waist_y
         extra["hips_y_mm"] = hips_y
 
-        chest_c = _band_hull_perimeter_mm(verts, chest_y, slice_thickness_mm)
-        waist_c = _band_hull_perimeter_mm(verts, waist_y, slice_thickness_mm)
-        hips_c = _band_hull_perimeter_mm(verts, hips_y, slice_thickness_mm)
+        chest_c, chest_meta = _band_hull_perimeter_mm_adaptive(
+            verts, chest_y, slice_thickness_mm, min_points_per_slice, max_slice_thickness_mm
+        )
+        waist_c, waist_meta = _band_hull_perimeter_mm_adaptive(
+            verts, waist_y, slice_thickness_mm, min_points_per_slice, max_slice_thickness_mm
+        )
+        hips_c, hips_meta = _band_hull_perimeter_mm_adaptive(
+            verts, hips_y, slice_thickness_mm, min_points_per_slice, max_slice_thickness_mm
+        )
+
+        extra["slice_meta"] = {
+            "chest": chest_meta,
+            "waist": waist_meta,
+            "hips": hips_meta,
+        }
 
         measurements: Dict[str, float] = {
             "height_mm": height_mm,
@@ -100,6 +116,13 @@ def measure_body_circumferences_from_mesh(
             if v < 400 or v > 2000:
                 warnings.append(f"{k} looks implausible: {v:.1f} mm")
 
+        for name, meta in (("chest", chest_meta), ("waist", waist_meta), ("hips", hips_meta)):
+            if meta["used_fallback"]:
+                warnings.append(
+                    f"{name} slice fallback used: thickness {meta['used_thickness_mm']:.1f} mm "
+                    f"(base {slice_thickness_mm:.1f} mm, points={meta['num_points']})"
+                )
+
         return MeshMeasurementsResult(
             status="success",
             warnings=warnings,
@@ -116,17 +139,48 @@ def measure_body_circumferences_from_mesh(
         )
 
 
-def _band_hull_perimeter_mm(verts: np.ndarray, center_y: float, thickness: float) -> float:
+def _band_points_xz(verts: np.ndarray, center_y: float, thickness: float) -> np.ndarray:
     half = 0.5 * float(thickness)
     mask = (verts[:, 1] >= (center_y - half)) & (verts[:, 1] <= (center_y + half))
-    pts = verts[mask][:, [0, 2]]  # XZ projection
+    return verts[mask][:, [0, 2]]  # XZ projection
 
-    if pts.shape[0] < 10:
-        raise RuntimeError(f"Too few points in slice band at y={center_y:.2f} (n={pts.shape[0]})")
 
-    hull = _convex_hull_2d(pts)
-    perim = _polyline_perimeter(hull, closed=True)
-    return float(perim)
+def _band_hull_perimeter_mm_adaptive(
+    verts: np.ndarray,
+    center_y: float,
+    base_thickness: float,
+    min_points: int,
+    max_thickness: float,
+) -> tuple[float, Dict[str, Any]]:
+    # Strict first, then bounded fallback widening only when needed.
+    widths = [
+        float(base_thickness),
+        float(base_thickness) * 1.5,
+        float(base_thickness) * 2.0,
+        float(max_thickness),
+    ]
+    widths = sorted({w for w in widths if w > 0.0 and w <= float(max_thickness)})
+    if not widths:
+        widths = [float(base_thickness)]
+
+    last_n = 0
+    for thickness in widths:
+        pts = _band_points_xz(verts, center_y, thickness)
+        n = int(pts.shape[0])
+        last_n = n
+        if n >= int(min_points):
+            hull = _convex_hull_2d(pts)
+            perim = _polyline_perimeter(hull, closed=True)
+            return float(perim), {
+                "used_thickness_mm": float(thickness),
+                "num_points": n,
+                "used_fallback": bool(thickness > float(base_thickness)),
+            }
+
+    raise RuntimeError(
+        f"Too few points in slice band at y={center_y:.2f} "
+        f"(n={last_n}, base={base_thickness:.1f}mm, max={max_thickness:.1f}mm)"
+    )
 
 
 def _polyline_perimeter(points: np.ndarray, closed: bool = True) -> float:

@@ -9,10 +9,16 @@ pydantic_core==2.41.5
 typing-inspection==0.4.2
 typing_extensions==4.15.0
 
-# Useful runtime deps (common needs across SAM2 + ROMP tooling)
+# Useful runtime deps
 Pillow>=10.0.0
 tqdm>=4.66.0
 PyYAML>=6.0.1
+
+# Build tools needed before some setup.py packages
+setuptools>=70.0.0
+wheel>=0.43.0
+Cython==3.2.4
+lapx>=0.5.2
 
 # PyTorch stack (CUDA 12.1 wheels, Python 3.10)
 torch==2.5.1+cu121
@@ -24,9 +30,3 @@ huggingface_hub>=0.24.0
 
 # SAM2 (Meta segmentation)
 git+https://github.com/facebookresearch/sam2.git
-
-# ROMP initializer (simple-romp)
-setuptools>=70.0.0
-cython>=3.0.0
-lapx>=0.5.2
-simple-romp==1.1.3

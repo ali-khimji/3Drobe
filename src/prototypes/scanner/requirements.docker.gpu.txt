@@ -1,0 +1,40 @@
+# =========================
+# Core
+# =========================
+annotated-types==0.7.0
+numpy==1.26.4
+opencv-contrib-python-headless==4.8.1.78
+
+pydantic==2.12.4
+pydantic_core==2.41.5
+typing-inspection==0.4.2
+typing_extensions==4.15.0
+
+# =========================
+# Runtime utilities
+# =========================
+Pillow>=10.0.0
+tqdm>=4.66.0
+PyYAML>=6.0.1
+
+# =========================
+# Scientific stack
+# =========================
+scipy>=1.11.0
+matplotlib>=3.8.0
+
+# =========================
+# MMCV ecosystem (lightweight)
+# =========================
+mmengine>=0.10.0
+mmcv-lite>=2.2.0
+
+# =========================
+# HuggingFace (SAM2 weights)
+# =========================
+huggingface_hub>=0.24.0
+
+# =========================
+# SAM2
+# =========================
+git+https://github.com/facebookresearch/sam2.git

@@ -367,7 +367,7 @@ python -m src.main <scan_id> data/scans/<folder_name> aruco <height_cm>
 Example:
 
 ```bash
-python -m src.main TestUser data/scans/AliSpin aruco 175
+python -m src.main TestUser data/scans/PersonSpinning aruco 175
 ```
 
 Outputs are placed in:
@@ -391,4 +391,4 @@ This completes the Sprint 1 scanning deliverable.
 
 ## For Detailed Setup
 
-- **Running Scanner in CMD** See `3Drobe\src\prototypes\scanner\Instructions.md`
+- **Running Scanner in CMD** See `3Drobe\src\prototypes\scanner\README.md`
