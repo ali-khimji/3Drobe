@@ -27,6 +27,7 @@ data/outputs/**
 !data/outputs/
 !data/outputs/*.obj
 !data/outputs/*.json
+!data/outputs/mesh_preview.png
 
 # Raw scan captures (usually large/private)
 data/scans/
