@@ -32,6 +32,7 @@ The scanning flow was significantly enhanced in Sprint 2:
 - Images upload directly to AWS S3 using pre-signed URLs with real-time progress tracking
 - Users can abort uploads, delete previous scans, and re-scan as needed
 - The backend tracks scan status through the full lifecycle (pending_upload → uploading → uploaded → processing → completed)
+- Python processing is aligned to pull uploaded scan images from S3 and return derived measurement outputs to backend services
 
 ### C. Authentication & Authorization Enhancements
 
@@ -66,7 +67,7 @@ Some API response structures went through iterations during the sprint, which ca
 
 ### B. Scanning Pipeline Integration Timing
 
-The 3D mesh generation and measurement extraction stages (stages 8–9 of the pipeline) are very close to completion but were not fully integrated with the backend API by sprint end. Starting the integration work earlier in the sprint would have allowed more time for end-to-end testing.
+The 3D model generation and measurement extraction stages progressed further than initially expected: model creation is now validated through third-party software, but full API/app integration wiring was not fully closed by sprint end. Starting adapter integration earlier would have allowed more end-to-end test time.
 
 ---
 
@@ -93,7 +94,7 @@ The 3D mesh generation and measurement extraction stages (stages 8–9 of the pi
 
 ### Very Close to Done
 
-- **SC-02** (3D Model Generation, 5 SP) — Pipeline stages 1–7 are fully working. Mesh generation (SMPL fitting) and measurement extraction are very close to completion but not yet fully integrated with the backend API. **Plan:** Complete integration before pre-design day.
+- **SC-02** (3D Model Generation, 5 SP) — Pipeline stages 1–7 are fully working. Model creation is now validated using third-party tooling; remaining work is integration adapters between Python outputs, backend persistence, and app-facing consumption. **Plan:** Finalize this integration as part of final project completion.
 
 ### Not Yet Complete
 
@@ -105,4 +106,4 @@ The 3D mesh generation and measurement extraction stages (stages 8–9 of the pi
 
 Sprint 2 delivered a significant amount of functionality. The entire custom suit ordering platform is now operational — customers can scan, browse, customize, and order suits, while tailors manage their catalogs and orders with full status tracking and notifications. Admin tools for user and tailor management are also complete.
 
-The team exceeded the original Sprint 2 scope by completing two stretch goals (Apple OAuth and email password reset) while delivering all planned business logic features. The scanning pipeline is very close to full integration, with only the final mesh generation and measurement extraction stages remaining. The 3D suit fitting feature (SC-05) is not yet complete and depends on the mesh generation work being finalized. Overall, the project is in a strong position with the core platform fully operational.
+The team exceeded the original Sprint 2 scope by completing two stretch goals (Apple OAuth and email password reset) while delivering all planned business logic features. The scanning pipeline is very close to full integration: S3-backed scan ingestion is complete, preprocessing stages are complete, and model creation has been validated via third-party software. The remaining gap is final integration wiring of generated model/measurement outputs into backend and mobile delivery. The 3D suit fitting feature (SC-05) is not yet complete and depends on this finalization. Overall, the project is in a strong position with the core platform fully operational.
