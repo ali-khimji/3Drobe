@@ -2,44 +2,613 @@
   "scan_id": "PersonTest",
   "status": "success",
   "scale_type": "aruco",
-  "user_height_cm": 175.0,
+  "user_height_cm": 172.7,
   "seg_backend": "sam2",
   "num_frames": 133,
   "segmented_frames": 133,
-  "frames_with_bbox": 128,
+  "frames_with_bbox": 129,
   "scan_quality": {
     "grade": "good",
     "notes": [
       "Scan looks usable"
     ],
     "num_frames": 133,
-    "num_with_bbox": 128,
-    "frac_with_bbox": 0.9624060150375939,
-    "mean_mask_coverage": 0.08406683897243108,
-    "std_mask_coverage": 0.021041485211389602,
-    "mean_bbox_area_frac": 0.21515714285714285,
+    "num_with_bbox": 129,
+    "frac_with_bbox": 0.9699248120300752,
+    "mean_mask_coverage": 0.08473190789473685,
+    "std_mask_coverage": 0.019945127580180282,
+    "mean_bbox_area_frac": 0.21722960526315788,
     "min_bbox_area_frac": 0.0,
     "max_bbox_area_frac": 0.3035333333333333,
     "num_masks_touching_edges": 0,
     "frac_masks_touching_edges": 0.0
   },
   "scale_estimation": {
-    "user_height_mm": 1750.0,
-    "marker_height_mm_mean": 3397.930908203125,
-    "marker_height_mm_std": 140.18531799316406,
+    "user_height_mm": 1727.0,
+    "marker_height_mm_mean": 3398.73583984375,
+    "marker_height_mm_std": 139.9122314453125,
     "mm_per_pixel_floor_mean": 6.995632648468018,
     "used_frames": 129
+  },
+  "body_model_fit": {
+    "status": "success",
+    "warnings": [],
+    "extra": {
+      "num_input_frames": 12,
+      "use_gpu": true,
+      "backend": "simple-romp",
+      "best_score": 0.8897870182991028,
+      "romp_joints_xyz": [
+        [
+          -0.001804256928153336,
+          -0.22347624599933624,
+          0.02821207046508789
+        ],
+        [
+          0.06699790060520172,
+          -0.13230745494365692,
+          0.04197006672620773
+        ],
+        [
+          -0.07015375792980194,
+          -0.13424962759017944,
+          0.04082939028739929
+        ],
+        [
+          -0.0031337877735495567,
+          -0.33436793088912964,
+          0.04570046067237854
+        ],
+        [
+          0.11472634971141815,
+          0.2410585731267929,
+          0.023596927523612976
+        ],
+        [
+          -0.13288511335849762,
+          0.24343383312225342,
+          0.0036329440772533417
+        ],
+        [
+          0.0012897481210529804,
+          -0.46512702107429504,
+          0.010848134756088257
+        ],
+        [
+          0.11936961114406586,
+          0.6041018962860107,
+          0.19306202232837677
+        ],
+        [
+          -0.14271649718284607,
+          0.6081753373146057,
+          0.17011208832263947
+        ],
+        [
+          0.0016590389423072338,
+          -0.5125628113746643,
+          -0.023824520409107208
+        ],
+        [
+          0.14223511517047882,
+          0.7012436985969543,
+          0.10312515497207642
+        ],
+        [
+          -0.17202728986740112,
+          0.6979452967643738,
+          0.07382778823375702
+        ],
+        [
+          -0.0045203655026853085,
+          -0.7303147912025452,
+          -0.03617282956838608
+        ],
+        [
+          0.07873964309692383,
+          -0.6401164531707764,
+          -0.023277156054973602
+        ],
+        [
+          -0.08171597123146057,
+          -0.6361303329467773,
+          -0.014546768739819527
+        ],
+        [
+          -0.0027433179784566164,
+          -0.790934681892395,
+          -0.09285485744476318
+        ],
+        [
+          0.17170292139053345,
+          -0.6578143835067749,
+          -0.00499049574136734
+        ],
+        [
+          -0.1803131252527237,
+          -0.6512228846549988,
+          0.005963772535324097
+        ],
+        [
+          0.29583650827407837,
+          -0.4479626417160034,
+          0.08933203667402267
+        ],
+        [
+          -0.30880892276763916,
+          -0.44310879707336426,
+          0.07822924107313156
+        ],
+        [
+          0.45173245668411255,
+          -0.2811155319213867,
+          -0.01113949716091156
+        ],
+        [
+          -0.4966590404510498,
+          -0.2845157980918884,
+          0.00850241631269455
+        ],
+        [
+          0.5022258758544922,
+          -0.2178327888250351,
+          -0.03949291259050369
+        ],
+        [
+          -0.5567619204521179,
+          -0.22753572463989258,
+          -0.012716183438897133
+        ],
+        [
+          -0.012680744752287865,
+          -0.84235018491745,
+          -0.20029263198375702
+        ],
+        [
+          -0.044691186398267746,
+          -0.8801730871200562,
+          -0.1625468134880066
+        ],
+        [
+          0.02166992798447609,
+          -0.8821753263473511,
+          -0.1680280566215515
+        ],
+        [
+          -0.07871824502944946,
+          -0.8602019548416138,
+          -0.06578037887811661
+        ],
+        [
+          0.06820353865623474,
+          -0.8642084002494812,
+          -0.07812772691249847
+        ],
+        [
+          0.11445073038339615,
+          0.722399115562439,
+          0.02999161183834076
+        ],
+        [
+          0.18076184391975403,
+          0.7136754989624023,
+          0.0813157856464386
+        ],
+        [
+          0.12356486916542053,
+          0.620759129524231,
+          0.2641597092151642
+        ],
+        [
+          -0.13811156153678894,
+          0.7199214696884155,
+          0.004324331879615784
+        ],
+        [
+          -0.21023544669151306,
+          0.7129322290420532,
+          0.05479595065116882
+        ],
+        [
+          -0.14229997992515564,
+          0.6336530447006226,
+          0.24113771319389343
+        ],
+        [
+          0.47739386558532715,
+          -0.23849472403526306,
+          -0.1392512023448944
+        ],
+        [
+          0.5522748827934265,
+          -0.17722508311271667,
+          -0.11905145645141602
+        ],
+        [
+          0.5706855654716492,
+          -0.15755891799926758,
+          -0.091162770986557
+        ],
+        [
+          0.5647379755973816,
+          -0.15516415238380432,
+          -0.058944135904312134
+        ],
+        [
+          0.5433332920074463,
+          -0.16006556153297424,
+          -0.01656585931777954
+        ],
+        [
+          -0.53753662109375,
+          -0.24929890036582947,
+          -0.11873358488082886
+        ],
+        [
+          -0.6192566752433777,
+          -0.1880011260509491,
+          -0.07862403988838196
+        ],
+        [
+          -0.6342830657958984,
+          -0.17135697603225708,
+          -0.04645775258541107
+        ],
+        [
+          -0.6239900588989258,
+          -0.16794395446777344,
+          -0.013158053159713745
+        ],
+        [
+          -0.5942993760108948,
+          -0.1709413230419159,
+          0.025364592671394348
+        ],
+        [
+          -0.13694527745246887,
+          -0.24707259237766266,
+          0.026036620140075684
+        ],
+        [
+          0.13397277891635895,
+          -0.24351470172405243,
+          0.017920969054102898
+        ],
+        [
+          -0.0033872313797473907,
+          -0.7324548959732056,
+          -0.04118278995156288
+        ],
+        [
+          -0.008620169945061207,
+          -0.9971478581428528,
+          -0.08408661186695099
+        ],
+        [
+          -0.0015633180737495422,
+          -0.24963849782943726,
+          0.043254122138023376
+        ],
+        [
+          -0.003045540302991867,
+          -0.6777837872505188,
+          -0.010520891286432743
+        ],
+        [
+          -0.0008690129034221172,
+          -0.4931950867176056,
+          0.02306414395570755
+        ],
+        [
+          -0.0003118738532066345,
+          -0.8106194138526917,
+          -0.1251138150691986
+        ],
+        [
+          -0.007770388387143612,
+          -0.9345644116401672,
+          -0.07311572134494781
+        ],
+        [
+          -0.16137243807315826,
+          0.553677499294281,
+          0.1810225546360016
+        ],
+        [
+          -0.12617212533950806,
+          0.1810697615146637,
+          0.0020691659301519394
+        ],
+        [
+          -0.14843593537807465,
+          -0.2579696476459503,
+          0.03794274106621742
+        ],
+        [
+          0.14426113665103912,
+          -0.2408086061477661,
+          0.048353128135204315
+        ],
+        [
+          0.12424913048744202,
+          0.2000824213027954,
+          0.02057161182165146
+        ],
+        [
+          0.12777476012706757,
+          0.5653727054595947,
+          0.20803837478160858
+        ],
+        [
+          -0.48188942670822144,
+          -0.30994924902915955,
+          -0.01704910397529602
+        ],
+        [
+          -0.33264800906181335,
+          -0.4756029546260834,
+          0.06835928559303284
+        ],
+        [
+          -0.1491689682006836,
+          -0.6780954599380493,
+          -0.002946107182651758
+        ],
+        [
+          0.14281128346920013,
+          -0.6851356625556946,
+          -0.008911343291401863
+        ],
+        [
+          0.32445406913757324,
+          -0.48459166288375854,
+          0.06538601964712143
+        ],
+        [
+          0.4478256106376648,
+          -0.30296921730041504,
+          -0.019164806231856346
+        ],
+        [
+          -0.0013993717730045319,
+          -0.730944812297821,
+          -0.03122766874730587
+        ],
+        [
+          -0.003723105415701866,
+          -0.915439248085022,
+          -0.08368267118930817
+        ],
+        [
+          -0.0015633217990398407,
+          -0.24963849782943726,
+          0.043254122138023376
+        ],
+        [
+          -0.0008690133690834045,
+          -0.4931950867176056,
+          0.02306414395570755
+        ],
+        [
+          -0.0003118738532066345,
+          -0.8106194734573364,
+          -0.1251138150691986
+        ]
+      ]
+    }
+  },
+  "mesh_normalization": {
+    "status": "success",
+    "warnings": [],
+    "extra": {
+      "target_height_mm": 1727.0,
+      "raw_y_min": -0.9971479773521423,
+      "raw_y_max": 0.7340580224990845,
+      "raw_height_units": 1.7312059998512268,
+      "scale_factor": 997.5704798553215,
+      "normalized_height_mm": 1727.0
+    },
+    "normalized_mesh_path": "data/outputs/PersonTest_mesh_normalized.obj"
+  },
+  "mesh_path": "data/outputs/PersonTest_mesh_normalized.obj",
+  "mesh_measurements": {
+    "status": "success",
+    "warnings": [
+      "chest slice fallback used: thickness 12.0 mm (base 6.0 mm, points=14)",
+      "waist slice fallback used: thickness 12.0 mm (base 6.0 mm, points=14)"
+    ],
+    "extra": {
+      "obj_path": "data/outputs/PersonTest_mesh_normalized.obj",
+      "chest_rel_y": 0.75,
+      "waist_rel_y": 0.6,
+      "hips_rel_y": 0.5,
+      "slice_thickness_mm": 6.0,
+      "min_points_per_slice": 10,
+      "max_slice_thickness_mm": 24.0,
+      "method": "vertex_band_convex_hull_perimeter",
+      "y_min": -994.7254028320312,
+      "y_max": 732.2745971679688,
+      "height_mm": 1727.0,
+      "chest_y_mm": 300.52459716796875,
+      "waist_y_mm": 41.474597167968795,
+      "hips_y_mm": -131.22540283203125,
+      "slice_meta": {
+        "chest": {
+          "used_thickness_mm": 12.0,
+          "num_points": 14,
+          "used_fallback": true
+        },
+        "waist": {
+          "used_thickness_mm": 12.0,
+          "num_points": 14,
+          "used_fallback": true
+        },
+        "hips": {
+          "used_thickness_mm": 6.0,
+          "num_points": 11,
+          "used_fallback": false
+        }
+      }
+    },
+    "measurements_mm": {
+      "height_mm": 1727.0,
+      "chest_circumference_mm": 890.4762028914564,
+      "waist_circumference_mm": 879.5949448578526,
+      "hips_circumference_mm": 936.0604745882291
+    },
+    "measurements_cm": {
+      "height_cm": 172.7,
+      "chest_circumference_cm": 89.04762028914564,
+      "waist_circumference_cm": 87.95949448578526,
+      "hips_circumference_cm": 93.60604745882291
+    }
+  },
+  "tailor_measurements": {
+    "status": "success",
+    "warnings": [
+      "chest slice fallback used: thickness 12.0 mm (points=14)",
+      "stomach slice fallback used: thickness 12.0 mm (points=11)",
+      "waist slice fallback used: thickness 12.0 mm (points=14)",
+      "collar slice fallback used: thickness 16.0 mm (points=12)",
+      "thigh_circumference_mm localized slice fallback used: thickness 16.0 mm (points=10)",
+      "knee_circumference_mm localized slice fallback used: thickness 16.0 mm (points=10)",
+      "trouser_bottom_circumference_mm localized slice fallback used: thickness 16.0 mm (points=11)",
+      "Inseam exceeded trouser length; swapped values to enforce invariant."
+    ],
+    "extra": {
+      "slice_meta": {
+        "chest": {
+          "used_thickness_mm": 12.0,
+          "num_points": 14,
+          "used_fallback": true
+        },
+        "stomach": {
+          "used_thickness_mm": 12.0,
+          "num_points": 11,
+          "used_fallback": true
+        },
+        "waist": {
+          "used_thickness_mm": 12.0,
+          "num_points": 14,
+          "used_fallback": true
+        },
+        "hips": {
+          "used_thickness_mm": 8.0,
+          "num_points": 17,
+          "used_fallback": false
+        },
+        "thigh": {
+          "used_thickness_mm": 8.0,
+          "num_points": 33,
+          "used_fallback": false
+        },
+        "knee": {
+          "used_thickness_mm": 8.0,
+          "num_points": 50,
+          "used_fallback": false
+        },
+        "trouser_bottom": {
+          "used_thickness_mm": 8.0,
+          "num_points": 42,
+          "used_fallback": false
+        },
+        "collar": {
+          "used_thickness_mm": 16.0,
+          "num_points": 12,
+          "used_fallback": true
+        },
+        "thigh_circumference_mm_localized": {
+          "used_thickness_mm": 16.0,
+          "num_points": 10,
+          "used_fallback": true
+        },
+        "knee_circumference_mm_localized": {
+          "used_thickness_mm": 16.0,
+          "num_points": 10,
+          "used_fallback": true
+        },
+        "trouser_bottom_circumference_mm_localized": {
+          "used_thickness_mm": 16.0,
+          "num_points": 11,
+          "used_fallback": true
+        },
+        "collar_circumference_mm_localized": {
+          "used_thickness_mm": 8.0,
+          "num_points": 12,
+          "used_fallback": false
+        }
+      }
+    },
+    "measurements_mm": {
+      "height_mm": 1727.0,
+      "chest_circumference_mm": 890.4761962890625,
+      "stomach_circumference_mm": 758.54248046875,
+      "waist_circumference_mm": 879.594970703125,
+      "hips_circumference_mm": 983.6511840820312,
+      "thigh_circumference_mm": 560.942138671875,
+      "knee_circumference_mm": 341.157470703125,
+      "trouser_bottom_circumference_mm": 259.6392822265625,
+      "collar_circumference_mm": 683.0681762695312,
+      "shoulder_width_mm": 351.39233020493873,
+      "sleeve_length_mm": 509.65644046088596,
+      "trouser_length_mm": 877.4880896946638,
+      "inseam_length_mm": 775.6384014918779,
+      "jacket_length_mm": 894.5861289683802,
+      "fork_mm": 101.84968820278596
+    },
+    "measurements_cm": {
+      "height_cm": 172.7,
+      "chest_circumference_cm": 89.04761962890625,
+      "stomach_circumference_cm": 75.854248046875,
+      "waist_circumference_cm": 87.9594970703125,
+      "hips_circumference_cm": 98.36511840820313,
+      "thigh_circumference_cm": 56.0942138671875,
+      "knee_circumference_cm": 34.1157470703125,
+      "trouser_bottom_circumference_cm": 25.96392822265625,
+      "collar_circumference_cm": 68.30681762695312,
+      "shoulder_width_cm": 35.139233020493876,
+      "sleeve_length_cm": 50.9656440460886,
+      "trouser_length_cm": 87.74880896946638,
+      "inseam_length_cm": 77.56384014918778,
+      "jacket_length_cm": 89.45861289683802,
+      "fork_cm": 10.184968820278595
+    }
+  },
+  "requested_measurements_mm": {
+    "height_mm": 1727.0,
+    "jacket_length_mm": 894.5861289683802,
+    "sleeve_length_mm": 509.65644046088596,
+    "shoulder_mm": 351.39233020493873,
+    "collar_mm": 683.0681762695312,
+    "chest_mm": 890.4761962890625,
+    "stomach_mm": 758.54248046875,
+    "waist_mm": 879.594970703125,
+    "hips_mm": 983.6511840820312,
+    "trouser_length_mm": 877.4880896946638,
+    "inseam_length_mm": 775.6384014918779,
+    "fork_mm": 101.84968820278596,
+    "thigh_mm": 560.942138671875,
+    "knee_mm": 341.157470703125,
+    "trouser_bottom_mm": 259.6392822265625
+  },
+  "validation": {
+    "status": "pass",
+    "warnings": [],
+    "extra": {
+      "normalized_height_mm": 1727.0,
+      "height_diff_mm": 0.0
+    }
   },
   "view_selection": {
     "selected_indices": [
       0,
       11,
       23,
-      37,
+      35,
       48,
-      60,
+      59,
       75,
-      87,
+      86,
       98,
       109,
       121,
@@ -47,5 +616,5 @@
     ],
     "num_selected": 12
   },
-  "notes": "Front half of pipeline (loading, segmentation, quality, view selection, scale diagnostics) completed. Body model fitting and real 3D measurements not yet integrated."
+  "notes": "Pipeline completed through segmentation, scan quality, view selection, scale estimation, body model fitting, mesh normalization, and v1 mesh measurements."
 }

@@ -1,184 +1,176 @@
-# 3Drobe Scanner – Setup & Usage Guide (GPU + SAM2 + ROMP)
+# 3Drobe Scanner Documentation (Docker + GPU)
 
-This guide explains how to fully set up the 3Drobe scanning backend using:
+This document is the canonical setup + run guide for the scanner.
 
-- Python **3.10**
-- CUDA-enabled PyTorch
-- SAM2 segmentation
-- ROMP body mesh model
+## Scope
 
-It includes environment creation, dependency installation, GPU validation, and pipeline execution.
+This guide covers:
+- Local Windows setup (PowerShell + Docker)
+- AWS/Linux setup (linked runbook)
+- ROMP/SMPL model preparation
+- Full pipeline run command
+- Known errors and fixes
+- Measurement calibration plan for clothing effects
 
----
+## Current Pipeline Status
 
-## 1. Navigate to the Scanner Directory
+Working end-to-end:
+- SAM2 segmentation on CUDA
+- ROMP body fit in Docker
+- Mesh normalization to user height
+- Mesh + tailor measurement output in JSON
 
-Open CMD and go to the scanner folder:
+Known accuracy gaps:
+- Collar and some linear garment measures can drift
+- Clothing type (baggy vs tight) materially changes circumference estimates
 
-```cmd
-cd "path to project\src\prototypes\scanner"
+## Required Inputs and Assets
+
+### Input frames
+- Folder of spin sequence images (example: `data/scans/PersonSpinning`)
+
+### Required models
+1. ROMP weights
+- Auto-downloaded into `/root/.romp/ROMP.pkl` on first use
+
+2. SMPL files (manual)
+- `SMPL_NEUTRAL.pkl`
+- `SMPL_MALE.pkl`
+- `SMPL_FEMALE.pkl`
+
+Place on host at:
+- `.romp/smpl_model_data`
+
+Mounted to container at:
+- `/root/.romp/smpl_model_data`
+
+This repo also includes local copies at:
+- `data/models/smpl/SMPL_NEUTRAL.pkl`
+- `data/models/smpl/SMPL_MALE.pkl`
+- `data/models/smpl/SMPL_FEMALE.pkl`
+
+## Local Setup (Windows PowerShell)
+
+Run from:
+
+```powershell
+cd "C:\Users\Ali Alibhai\Documents\GitHub\3Drobe\src\prototypes\scanner"
 ```
 
----
+### 1) Build image
 
-## 2. Remove Previous Virtual Environment
-
-If an old virtual environment exists, remove it:
-
-```cmd
-deactivate
-rmdir /s /q .venv
-pip cache purge
+```powershell
+docker compose --progress=plain build
 ```
 
----
+### 2) Prepare ROMP/SMPL folder
 
-## 3. Create a Fresh Virtual Environment (Python 3.10)
-
-Create a new virtual environment using Python 3.10:
-
-```cmd
-py -3.10 -m venv .venv
+```powershell
+New-Item -ItemType Directory -Path .romp\smpl_model_data -Force | Out-Null
 ```
 
----
+### 3) Copy SMPL files
 
-## 4. Activate the Virtual Environment
-
-Activate the venv in CMD:
-
-```cmd
-.venv\Scripts\activate
+```powershell
+Copy-Item data\models\smpl\SMPL_NEUTRAL.pkl .romp\smpl_model_data\SMPL_NEUTRAL.pkl -Force
+Copy-Item data\models\smpl\SMPL_MALE.pkl .romp\smpl_model_data\SMPL_MALE.pkl -Force
+Copy-Item data\models\smpl\SMPL_FEMALE.pkl .romp\smpl_model_data\SMPL_FEMALE.pkl -Force
 ```
 
-You should now see something like:
+### 4) Verify files
 
-```text
-(.venv) C:\...\src\prototypes\scanner>
+```powershell
+Get-ChildItem .romp\smpl_model_data
+docker compose run --rm scanner ls -lah /root/.romp/smpl_model_data
 ```
 
-Verify that the environment is using Python 3.10:
+### 5) Pack SMPL for ROMP
 
-```cmd
-python --version
+```powershell
+docker compose run --rm scanner romp.prepare_smpl -source_dir /root/.romp/smpl_model_data
 ```
 
-Expected:
+Expected generated files in `/root/.romp`:
+- `SMPL_NEUTRAL.pth`
+- `SMPLA_NEUTRAL.pth`
 
-```text
-Python 3.10.x
+### 6) Run pipeline
+
+```powershell
+docker compose run --rm scanner python -m src.main PersonTest data/scans/PersonSpinning aruco 172.7 --seg-backend sam2 --output-dir data/outputs
 ```
 
----
+## Output Files
 
-## 5. Install Dependencies
+Main outputs:
+- `data/outputs/<scan_id>_mesh.obj`
+- `data/outputs/<scan_id>_mesh_normalized.obj`
+- `data/outputs/<scan_id>_results.json`
 
-Use the existing `requirements.txt` file from the repository:
+Debug outputs:
+- `data/outputs/image_debug/`
+- `data/outputs/seg_debug_sam2/`
+- `data/outputs/views_debug/`
+- `data/outputs/scale_debug/`
+- `data/outputs/mesh_meas_debug/`
+- `data/outputs/tailor_meas_debug/`
 
-```cmd
-pip install -r requirements.txt
+## View Mesh
+
+### Render PNG from Docker (no local matplotlib needed)
+
+```powershell
+docker compose run --rm scanner python src/scripts/view_mesh.py --mesh data/outputs/PersonTest_mesh_normalized.obj --save data/outputs/mesh_preview.png --no-show
 ```
 
-This installs PyTorch (GPU build), SAM2, and all other necessary libraries.
+## Clothing Calibration Plan (Next Phase)
 
----
+Goal: reduce measurement bias from clothing.
 
-## 6. Verify GPU Support (Required)
+Plan:
+1. Use same sample person and same capture environment.
+2. Capture two scan sets:
+- `compression/briefs` (baseline reference)
+- `clothed` (everyday fit; baggy allowed)
+3. Collect ground-truth tape measurements for both sessions (or reuse stable body measurements where applicable).
+4. Run pipeline on both sets and compute per-measure error vs ground truth.
+5. Compute clothing deltas:
+- `delta = clothed_prediction - compression_prediction`
+6. Build correction model by clothing mode.
 
-Check that PyTorch can see your GPU:
+Proposed user option (to implement):
+- `--clothing-mode compression`
+- `--clothing-mode fitted`
+- `--clothing-mode baggy`
 
-```cmd
-python -c "import torch; print('CUDA available:', torch.cuda.is_available()); print('GPU:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'None')"
-```
+Correction strategy:
+- Start with per-measure additive offsets per clothing mode.
+- Upgrade to scale-aware offsets (function of chest/hip/body size) after enough samples.
 
-Expected output on an RTX 2060 machine:
+Validation criteria:
+- Compare MAE per measure before/after correction.
+- Keep corrected values physically plausible.
+- Log whether correction was applied in output JSON.
 
-```text
-CUDA available: True
-GPU: NVIDIA GeForce RTX 2060
-```
+## Known Errors and Fixes
 
-If `CUDA available` is `False`, fix the Python/venv setup or reinstall the GPU-enabled PyTorch build.
+### `No module named romp.prepare_smpl`
+Use `romp.prepare_smpl` CLI directly.
+Do not use `python -m romp.prepare_smpl`.
 
----
+### `FileNotFoundError ... SMPL_NEUTRAL.pkl`
+Missing/wrongly named SMPL file in `.romp/smpl_model_data`.
 
-## 7. Prepare Your Scan Input Folder
+### `Invalid device string: 'cuda:True'`
+Fixed in code by mapping ROMP GPU setting to integer index (`0`/`-1`).
 
-Place your input images here:
+### `No verts/faces found`
+Fixed with face-topology fallback from prepared SMPL assets.
 
-```text
-"path to project"\src\prototypes\data\scans\<scan_name>\
-```
+### Sparse slice failures
+Mitigated with strict-first adaptive slice widening + localized slices for lower body.
 
-Example directory layout:
+## AWS
 
-```text
-data/scans/PersonSpinning/
-    frame_0001.jpg
-    frame_0002.jpg
-    frame_0003.jpg
-    ...
-```
-
-You should have **150+ rotation frames** of the person spinning.
-
----
-
-## 8. Run the Full 3Drobe Pipeline (SAM2 + ROMP)
-
-Use the following command:
-
-```cmd
-python -m src.main PersonTest data/scans/PersonSpinning aruco 175 --seg-backend sam2 --output-dir data/outputs
-```
-
-### Parameters
-
-- `PersonTest` – Scan ID / output prefix  
-- `data/scans/PersonSpinning` – Folder containing the rotation images  
-- `aruco` – Scale mode using user height + ArUco markers  
-- `175` – User height in centimeters  
-- `--seg-backend sam2` – Use SAM2 for segmentation (GPU accelerated)  
-- `--output-dir data/outputs` – Directory where outputs are saved  
-
----
-
-## 9. Output Files Generated
-
-Outputs are written under:
-
-```text
-data/outputs/
-```
-
-You will see:
-
-### Main Outputs
-
-- `<scan_id>_mesh.obj` – ROMP body mesh  
-- `<scan_id>_results.json` – Metadata and diagnostics  
-
-### Debug Folders
-
-- `image_debug/` – Processed/resized input images  
-- `seg_debug_sam2/` – SAM2 segmentation masks  
-- `views_debug/` – Selected multi-view images  
-- `scale_debug/` – ArUco scale visualizations  
-
----
-
-## 10. General Scan Command Template
-
-To run any scan:
-
-```cmd
-python -m src.main <scan_id> <images_dir> aruco <height_cm> --seg-backend sam2 --output-dir data/outputs
-```
-
-Where:
-
-- `<scan_id>` – Name to identify this scan (used in output filenames)  
-- `<images_dir>` – Folder containing the captured rotation frames  
-- `<height_cm>` – User height in centimeters  
-
-This completes the setup and usage guide for the 3Drobe scanner with GPU, SAM2 segmentation, and ROMP.
+Use detailed guide:
+- `AWS_SETUP.md`
