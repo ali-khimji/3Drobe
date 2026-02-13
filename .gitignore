@@ -159,7 +159,9 @@ __pycache__/
 *.pyd
 
 # Scanner outputs (meshes, measurements)
-scanner/data/outputs/
+src/prototypes/scanner/data/outputs/
+# Keep only the model preview image tracked
+!src/prototypes/scanner/data/outputs/mesh_preview.png
 
 # Raw scan images (large files) — REMOVE THIS if you want test images committed
 scanner/data/scans/

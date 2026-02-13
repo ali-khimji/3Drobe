@@ -32,7 +32,7 @@ The scanning flow was significantly enhanced in Sprint 2:
 - Images upload directly to AWS S3 using pre-signed URLs with real-time progress tracking
 - Users can abort uploads, delete previous scans, and re-scan as needed
 - The backend tracks scan status through the full lifecycle (pending_upload → uploading → uploaded → processing → completed)
-- Python processing is aligned to pull uploaded scan images from S3 and return derived measurement outputs to backend services
+- Python processing is aligned to pull uploaded scan images from S3; scanner runtime now generates mesh/model + measurement outputs in standalone execution
 
 ### C. Authentication & Authorization Enhancements
 
@@ -67,7 +67,7 @@ Some API response structures went through iterations during the sprint, which ca
 
 ### B. Scanning Pipeline Integration Timing
 
-The 3D model generation and measurement extraction stages progressed further than initially expected: model creation is now validated through third-party software, but full API/app integration wiring was not fully closed by sprint end. Starting adapter integration earlier would have allowed more end-to-end test time.
+The scanner pipeline is essentially complete in standalone operation (including model/measurement output generation), but full API/app integration wiring was not fully closed by sprint end. Starting adapter integration earlier would have allowed more end-to-end test time.
 
 ---
 
@@ -94,11 +94,11 @@ The 3D model generation and measurement extraction stages progressed further tha
 
 ### Very Close to Done
 
-- **SC-02** (3D Model Generation, 5 SP) — Pipeline stages 1–7 are fully working. Model creation is now validated using third-party tooling; remaining work is integration adapters between Python outputs, backend persistence, and app-facing consumption. **Plan:** Finalize this integration as part of final project completion.
+- **SC-02 (Integration Portion)** (3D Model Generation, 5 SP) — Scanner generation is functionally complete in standalone execution; remaining work is integration adapters between Python outputs, backend persistence, and app-facing consumption. **Plan:** Finalize this integration as part of final project completion.
 
 ### Not Yet Complete
 
-- **SC-05** (3D Suit Fitting on User Model, 8 SP) — Depends on SC-02 mesh generation completion. Suit asset fitting on the 3D body model is not yet complete.
+- **SC-05** (3D Suit Fitting on User Model, 8 SP) — Depends on SC-02 integration completion and third-party suit model asset integration. Suit fitting on the generated 3D body model is not yet complete.
 
 ---
 
@@ -106,4 +106,4 @@ The 3D model generation and measurement extraction stages progressed further tha
 
 Sprint 2 delivered a significant amount of functionality. The entire custom suit ordering platform is now operational — customers can scan, browse, customize, and order suits, while tailors manage their catalogs and orders with full status tracking and notifications. Admin tools for user and tailor management are also complete.
 
-The team exceeded the original Sprint 2 scope by completing two stretch goals (Apple OAuth and email password reset) while delivering all planned business logic features. The scanning pipeline is very close to full integration: S3-backed scan ingestion is complete, preprocessing stages are complete, and model creation has been validated via third-party software. The remaining gap is final integration wiring of generated model/measurement outputs into backend and mobile delivery. The 3D suit fitting feature (SC-05) is not yet complete and depends on this finalization. Overall, the project is in a strong position with the core platform fully operational.
+The team exceeded the original Sprint 2 scope by completing two stretch goals (Apple OAuth and email password reset) while delivering all planned business logic features. The scanning pipeline is essentially complete in standalone execution: S3-backed scan ingestion flow is complete and scanner output generation is working. The remaining gap is final integration wiring of generated model/measurement outputs into backend and mobile delivery. The 3D suit fitting feature (SC-05) is not yet complete and depends on this finalization plus third-party suit model integration. Overall, the project is in a strong position with the core platform fully operational.
