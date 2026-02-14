@@ -1,0 +1,44 @@
+# Scanner-specific gitignore
+# Path scope: src/prototypes/scanner/
+
+# Python envs and caches
+.venv/
+venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local editor/system noise
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Runtime outputs and debug artifacts
+# Ignore everything under outputs by default...
+data/outputs/**
+# ...but keep top-level OBJ/JSON deliverables versioned.
+!data/outputs/
+!data/outputs/*.obj
+!data/outputs/*.json
+!data/outputs/mesh_preview.png
+
+# Raw scan captures (usually large/private)
+data/scans/
+
+# Local model/cache dir mounted into container
+.romp/
+
+# Large model binaries (do not commit)
+data/models/**
+
+# Optional local logs/temp
+*.log
+tmp/
+temp/
