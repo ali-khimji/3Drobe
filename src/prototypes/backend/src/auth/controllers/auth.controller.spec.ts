@@ -53,7 +53,7 @@ describe('AuthController', () => {
       authService.register.mockResolvedValue(result);
 
       expect(await controller.register(dto)).toEqual(result);
-      expect(authService.register).toHaveBeenCalledWith('John', 'a@b.com', 'ValidPass123!');
+      expect(authService.register).toHaveBeenCalledWith('John', 'a@b.com', 'ValidPass123!', undefined);
     });
 
     it('should throw UnauthorizedException if email exists', async () => {

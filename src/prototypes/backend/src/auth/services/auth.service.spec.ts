@@ -52,6 +52,7 @@ describe('AuthService', () => {
 
   beforeEach(async () => {
     process.env.GOOGLE_CLIENT_ID = 'test-google-client';
+    process.env.APPLE_CLIENT_ID = 'test-apple-client';
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -100,6 +101,24 @@ describe('AuthService', () => {
     await expect(service.register('Ash', 'test@example.com', 'ValidPass123!')).rejects.toThrow(UnauthorizedException);
   });
 
+  it('register() should return requiresApproval for tailor role', async () => {
+    usersService.findByEmail.mockResolvedValue(null);
+    (bcrypt.hash as jest.Mock).mockResolvedValue('hashed');
+    usersService.create.mockResolvedValue({
+      _id: '1',
+      name: 'Tailor',
+      email: 't@b.com',
+      password: 'hashed',
+      role: 'tailor',
+      save: jest.fn().mockResolvedValue(undefined),
+    });
+
+    const result = await service.register('Tailor', 't@b.com', 'ValidPass123!', 'tailor');
+
+    expect(result).toHaveProperty('requiresApproval', true);
+    expect(result.message).toContain('tailor account will be reviewed');
+  });
+
   it('login() should throw on invalid email', async () => {
     usersService.findByEmail.mockResolvedValue(null);
     await expect(service.login('x@example.com', 'pass')).rejects.toThrow(UnauthorizedException);
@@ -118,6 +137,7 @@ describe('AuthService', () => {
       password: 'hashed', 
       name: 'Ash',
       role: 'customer',
+      accountStatus: 'active',
       isEmailVerified: true,
       lastLogin: new Date(),
       save: jest.fn().mockResolvedValue(undefined)
@@ -263,6 +283,38 @@ describe('AuthService', () => {
       await expect(service.login('a@b.com', 'ValidPass123!')).rejects.toThrow(UnauthorizedException);
     });
 
+    it('should throw UnauthorizedException if account is pending', async () => {
+      const mockUser = {
+        _id: '123',
+        email: 'a@b.com',
+        password: 'hashed',
+        name: 'Ash',
+        role: 'tailor',
+        accountStatus: 'pending',
+        isEmailVerified: true,
+      };
+      usersService.findByEmail.mockResolvedValue(mockUser);
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+
+      await expect(service.login('a@b.com', 'ValidPass123!')).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should throw UnauthorizedException if account is suspended', async () => {
+      const mockUser = {
+        _id: '123',
+        email: 'a@b.com',
+        password: 'hashed',
+        name: 'Ash',
+        role: 'customer',
+        accountStatus: 'suspended',
+        isEmailVerified: true,
+      };
+      usersService.findByEmail.mockResolvedValue(mockUser);
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+
+      await expect(service.login('a@b.com', 'ValidPass123!')).rejects.toThrow(UnauthorizedException);
+    });
+
     it('should return token with refresh when rememberMe is true', async () => {
       const mockUser = { 
         _id: '123', 
@@ -270,6 +322,7 @@ describe('AuthService', () => {
         password: 'hashed', 
         name: 'Ash',
         role: 'customer',
+        accountStatus: 'active',
         isEmailVerified: true,
         lastLogin: new Date(),
         save: jest.fn().mockResolvedValue(undefined)
@@ -288,14 +341,24 @@ describe('AuthService', () => {
   // APPLE LOGIN
   // -----------------------------------------
   describe('loginWithApple', () => {
+    beforeEach(() => {
+      // Mock the private verifyAppleToken method
+      jest.spyOn(service as any, 'verifyAppleToken').mockResolvedValue(null);
+    });
+
     it('should throw if payload is missing', async () => {
-      mockVerifyIdToken.mockResolvedValue({ getPayload: () => null });
+      (service as any).verifyAppleToken.mockResolvedValueOnce({
+        sub: null,
+        email: null,
+      });
       await expect(service.loginWithApple('badtoken')).rejects.toThrow(UnauthorizedException);
     });
 
     it('should create user if not found', async () => {
-      const payload = { sub: 'appleid', email: 'a@b.com', name: 'Ash' };
-      mockVerifyIdToken.mockResolvedValue({ getPayload: () => payload });
+      (service as any).verifyAppleToken.mockResolvedValueOnce({
+        sub: 'appleid',
+        email: 'a@b.com',
+      });
       usersService.findByAppleId.mockResolvedValue(null);
       usersService.findByEmail.mockResolvedValue(null);
       usersService.create.mockResolvedValue({ 
@@ -318,8 +381,10 @@ describe('AuthService', () => {
     });
 
     it('should link Apple account to existing user by email', async () => {
-      const payload = { sub: 'appleid', email: 'a@b.com' };
-      mockVerifyIdToken.mockResolvedValue({ getPayload: () => payload });
+      (service as any).verifyAppleToken.mockResolvedValueOnce({
+        sub: 'appleid',
+        email: 'a@b.com',
+      });
       usersService.findByAppleId.mockResolvedValue(null);
       const existingUser = { _id: '1', name: 'Ash', email: 'a@b.com', role: 'customer' };
       usersService.findByEmail.mockResolvedValue(existingUser);
@@ -332,7 +397,10 @@ describe('AuthService', () => {
     });
 
     it('should return token if user exists by Apple ID', async () => {
-      const payload = { sub: 'appleid', email: 'a@b.com' };
+      (service as any).verifyAppleToken.mockResolvedValueOnce({
+        sub: 'appleid',
+        email: 'a@b.com',
+      });
       const mockUser = { 
         _id: '1', 
         name: 'Ash', 
@@ -341,7 +409,6 @@ describe('AuthService', () => {
         lastLogin: new Date(),
         save: jest.fn().mockResolvedValue(undefined)
       };
-      mockVerifyIdToken.mockResolvedValue({ getPayload: () => payload });
       usersService.findByAppleId.mockResolvedValue(mockUser);
       jwtService.sign.mockReturnValue('jwt');
 
@@ -498,6 +565,78 @@ describe('AuthService', () => {
       usersService.findOne.mockResolvedValue(mockUser);
 
       await expect(service.resetPassword('valid-token', 'NewPass123!')).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  // -----------------------------------------
+  // SEND TAILOR ACCOUNT EMAIL
+  // -----------------------------------------
+  describe('sendTailorAccountEmail', () => {
+    it('should delegate to email service', async () => {
+      emailService.sendTailorAccountEmail.mockResolvedValue(true);
+
+      const result = await service.sendTailorAccountEmail('t@b.com', 'pass123', 'Admin');
+
+      expect(emailService.sendTailorAccountEmail).toHaveBeenCalledWith('t@b.com', 'pass123', 'Admin');
+      expect(result).toBe(true);
+    });
+  });
+
+  // -----------------------------------------
+  // CHANGE PASSWORD
+  // -----------------------------------------
+  describe('changePassword', () => {
+    it('should change password successfully', async () => {
+      const mockUser = {
+        _id: '1',
+        password: 'old-hash',
+        save: jest.fn().mockResolvedValue(undefined),
+      };
+      usersService.findById.mockResolvedValue(mockUser);
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+      (bcrypt.hash as jest.Mock).mockResolvedValue('new-hash');
+
+      const result = await service.changePassword('1', 'oldPass', 'newPass');
+
+      expect(result.message).toBe('Password has been changed successfully.');
+      expect(mockUser.password).toBe('new-hash');
+      expect(mockUser.save).toHaveBeenCalled();
+    });
+
+    it('should throw UnauthorizedException if user not found', async () => {
+      usersService.findById.mockResolvedValue(null);
+
+      await expect(service.changePassword('1', 'old', 'new')).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should throw BadRequestException if user has no password (OAuth user)', async () => {
+      usersService.findById.mockResolvedValue({ _id: '1', password: null });
+
+      await expect(service.changePassword('1', 'old', 'new')).rejects.toThrow(BadRequestException);
+    });
+
+    it('should throw UnauthorizedException if old password is incorrect', async () => {
+      usersService.findById.mockResolvedValue({ _id: '1', password: 'hash' });
+      (bcrypt.compare as jest.Mock).mockResolvedValue(false);
+
+      await expect(service.changePassword('1', 'wrong', 'new')).rejects.toThrow(UnauthorizedException);
+    });
+  });
+
+  // -----------------------------------------
+  // GOOGLE LOGIN ERROR HANDLING
+  // -----------------------------------------
+  describe('loginWithGoogle() error handling', () => {
+    it('should throw UnauthorizedException on Google error', async () => {
+      mockVerifyIdToken.mockRejectedValue(new Error('Network error'));
+
+      await expect(service.loginWithGoogle('bad-token')).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should throw UnauthorizedException if Google payload has no email', async () => {
+      mockVerifyIdToken.mockResolvedValue({ getPayload: () => ({ sub: 'id', email: null }) });
+
+      await expect(service.loginWithGoogle('token')).rejects.toThrow(UnauthorizedException);
     });
   });
 });
