@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { TailorGuard } from './tailor.guard';
+import { JwtAuthGuard } from './jwt-auth.guard';
 import { Reflector } from '@nestjs/core';
 
 describe('TailorGuard', () => {
@@ -24,26 +25,10 @@ describe('TailorGuard', () => {
     }).compile();
 
     guard = module.get<TailorGuard>(TailorGuard);
-    
-    // Mock the parent canActivate to always return true (assume JWT is valid)
-    jest.spyOn(guard, 'canActivate').mockImplementation(async (context: ExecutionContext) => {
-      const request = context.switchToHttp().getRequest();
-      const user = request.user;
-      
-      if (!user) {
-        return false;
-      }
-      
-      if (user.role !== 'tailor') {
-        throw new ForbiddenException('Access denied. Tailor privileges required.');
-      }
-      
-      return true;
-    });
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    jest.restoreAllMocks();
   });
 
   it('should be defined', () => {
@@ -51,24 +36,54 @@ describe('TailorGuard', () => {
   });
 
   it('should allow tailor users', async () => {
+    jest.spyOn(JwtAuthGuard.prototype, 'canActivate').mockResolvedValue(true);
+
     const context = mockExecutionContext({ _id: '1', role: 'tailor' });
     const result = await guard.canActivate(context);
     expect(result).toBe(true);
   });
 
-  it('should deny customer users', async () => {
+  it('should deny customer users with ForbiddenException', async () => {
+    jest.spyOn(JwtAuthGuard.prototype, 'canActivate').mockResolvedValue(true);
+
     const context = mockExecutionContext({ _id: '1', role: 'customer' });
     await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
+    await expect(guard.canActivate(context)).rejects.toThrow('Access denied. Tailor privileges required.');
   });
 
-  it('should deny admin users', async () => {
+  it('should deny admin users with ForbiddenException', async () => {
+    jest.spyOn(JwtAuthGuard.prototype, 'canActivate').mockResolvedValue(true);
+
     const context = mockExecutionContext({ _id: '1', role: 'admin' });
     await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
   });
 
-  it('should return false if no user', async () => {
-    const context = mockExecutionContext(null);
+  it('should return false if parent authentication fails', async () => {
+    jest.spyOn(JwtAuthGuard.prototype, 'canActivate').mockResolvedValue(false);
+
+    const context = mockExecutionContext({ _id: '1', role: 'tailor' });
     const result = await guard.canActivate(context);
     expect(result).toBe(false);
+  });
+
+  it('should deny when user object is null', async () => {
+    jest.spyOn(JwtAuthGuard.prototype, 'canActivate').mockResolvedValue(true);
+
+    const context = mockExecutionContext(null);
+    await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
+  });
+
+  it('should deny when user object is undefined', async () => {
+    jest.spyOn(JwtAuthGuard.prototype, 'canActivate').mockResolvedValue(true);
+
+    const context = mockExecutionContext(undefined);
+    await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
+  });
+
+  it('should deny when user has no role property', async () => {
+    jest.spyOn(JwtAuthGuard.prototype, 'canActivate').mockResolvedValue(true);
+
+    const context = mockExecutionContext({ _id: '1' });
+    await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
   });
 });

@@ -4,6 +4,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEV_API_OVERRIDE } from '../../devConfig';
 
 export const getBaseUrl = () => {
+  const envBaseUrl = process.env.API_BASE_URL;
+  if (envBaseUrl && envBaseUrl.trim().length > 0) {
+    return envBaseUrl;
+  }
+
   if (DEV_API_OVERRIDE && DEV_API_OVERRIDE.trim().length > 0) {
     return DEV_API_OVERRIDE; // ngrok or staging
   }
@@ -236,7 +241,7 @@ export const authService = {
 
   async refreshToken(refreshToken: string): Promise<AuthResult<AuthResponse>> {
     try {
-      const res = await fetchWithTimeout(`${getBaseUrl()}/auth/refresh-token`, {
+      const res = await fetchWithTimeout(`${getBaseUrl()}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken }),

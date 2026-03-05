@@ -1,14 +1,138 @@
-# System Test Cases — 3Drobe Backend
+# System Test Cases
 
-**Project:** 3Drobe – Custom Suit Ordering Platform  
-**Version:** 2.0  
-**Date:** March 4, 2026  
-**Total Test Cases:** 385  
-**Test Suites:** 25
+### Test Case ID: TC-01
+**Title:** Customer Onboarding & Authentication
+**Pre-conditions:** Test device loaded with Expo app. Database contains no user with the test email.
+**Steps:**
+1. Launch the application and select "Sign Up".
+2. Fill in the name, a unique test email, and password. Tap "Register".
+3. Wait for UI redirect to registration confirmation. Log in using the same credentials on the login screen.
+**Expected Result:** System successfully registers the customer, creates a JWT session on login, and redirects to the Home Screen.
+**Actual Result (Phase 5):** Pass. JWT token issued correctly, UI routes to Home.
+**Non-Functional Check:** Unauthorized login/invalid credentials return secure error responses (no sensitive info leakage).
+**Acceptance Check:** Journey completed end-to-end in demo environment with no blocker.
+**Backend Coverage Link:** Auth service/controller cases TC-01-01..38 and TC-02-01..24.
 
 ---
 
-## TC-01: Auth Service
+### Test Case ID: TC-02
+**Title:** 3D Body Scanning & Measurement Extraction
+**Pre-conditions:** User is authenticated. Scanner Python API is active. Local lighting is adequate.
+**Steps:**
+1. Navigate to the "Scan" tab and initiate "Start Scan".
+2. Follow prompts to capture front-facing and side-facing images. Grant camera permissions.
+3. Tap "Submit" and remain on the Preview3D loading screen.
+**Expected Result:** Photos upload successfully via pre-signed S3 links. Status changes sequentially from "Uploading" -> "Processing" -> "Scan Complete!". 3D object renders and specific tailor measurements (chest, inseam, etc.) calculate from the model. 
+**Actual Result (Phase 5):** Initial Run Fail, Re-run Pass after routing fix (`navigate` -> `replace`) to prevent broken back-navigation while processing.
+**Non-Functional Check:** Usability check for loading states, retry/failure messaging, and safe navigation behavior during async processing.
+**Acceptance Check:** Completed scan produces stable measurements and display-ready results in target demo flow.
+**Backend Coverage Link:** Scans service/controller cases TC-13-01..32.
+
+---
+
+### Test Case ID: TC-03
+**Title:** Browsing Catalog & Suit Personalization
+**Pre-conditions:** Customer is authenticated. DB contains at least 1 active Suit listing.
+**Steps:**
+1. Navigate to the "Browse" tab. Scroll down to view the Suit Catalog.
+2. Select a Suit card to view details.
+3. Toggle different personalization options (Fabric, Color/Style) in the view.
+**Expected Result:** Dynamic re-calculation of the display limits, visual changes, and real-time pricing updates happen smoothly without lagging.
+**Actual Result (Phase 5):** Pass. React Native state updates reflect accurately per user tap.
+**Non-Functional Check:** Basic performance check confirms no blocking lag during option toggles in demo conditions.
+**Acceptance Check:** Suit discovery/customization flow is demo-ready for customer role.
+**Backend Coverage Link:** Suits service/controller cases TC-07-01..07 and TC-08-01..07.
+
+---
+
+### Test Case ID: TC-04
+**Title:** Order Placement & Measurement Application
+**Pre-conditions:** User is authenticated, has previously generated measurements from TC-02, and is viewing a Suit detail screen.
+**Steps:**
+1. On the customized Suit screen, tap "Place Order".
+2. Verify the shipping form rendering and enter sample delivery data. 
+3. Confirm order placement. Navigate to "My Orders" tab.
+**Expected Result:** The order confirms. The system automatically associates the customer's *latest* scan measurements with the newly created Order document. Status defaults to "Pending".
+**Actual Result (Phase 5):** Pass. DB captures order properly mapped with measurements included.
+**Non-Functional Check:** Error paths return controlled messages for invalid suit/order input without app crash.
+**Acceptance Check:** Customer can place and later retrieve order details successfully.
+**Backend Coverage Link:** Orders service/controller cases TC-05-01..12 and TC-06-01..29.
+
+---
+
+### Test Case ID: TC-05
+**Title:** Tailor Order Fulfillment & Role Security
+**Pre-conditions:** TC-04 order exists. A different user with an admin-approved 'Tailor' role is logged in.
+**Steps:**
+1. Tailor user accesses the Tailor Dashboard ("Orders"). 
+2. Select the order created by the customer in TC-04.
+3. Change the order status from "Pending" to "In Progress". Save changes.
+4. *Non-Functional Security Check*: Intercept the Tailor's JWT token. Use Postman to send a GET request to `/users/admin/all` (which is Admin-exclusive).
+**Expected Result:** Tailor successfully updates order status and email/notification fires. The non-functional postman request must gracefully block the tailor via `403 Forbidden`.
+**Actual Result (Phase 5):** Pass. Role guards restrict the tailor efficiently while letting intended fulfillment actions proceed.
+**Acceptance Check:** Tailor workflow is demo-ready with secure access boundaries.
+**Backend Coverage Link:** Users/orders guard and controller cases including TC-04-03..07 and role-protected auth/order endpoints.
+
+---
+
+### Test Case ID: TC-06
+**Title:** Admin Governance & Operational Control
+**Pre-conditions:** Admin account is active. System has pending tailor registrations and existing users/orders.
+**Steps:**
+1. Log in as admin and open user management.
+2. Approve one pending tailor and reject another.
+3. Suspend and then reactivate a selected user account.
+4. Open admin orders listing and verify pagination/filtering.
+**Expected Result:** Admin-only actions succeed, account status transitions apply correctly, and non-admin attempts are blocked by role guards.
+**Actual Result (Phase 5):** Pass. Admin governance operations complete and restrictions behave correctly.
+**Non-Functional Check:** Basic security validation confirms admin endpoints remain inaccessible to non-admin roles.
+**Acceptance Check:** Admin control path is acceptable for final demo and hand-in.
+**Backend Coverage Link:** Users controller admin cases TC-04-03..05 and orders admin cases TC-06-27..29.
+
+---
+
+### Test Case ID: TC-07
+**Title:** Backend Automated Regression & Acceptance Gate
+**Pre-conditions:** Backend dependencies installed; test environment/mocks configured.
+**Steps:**
+1. Run `npm run test:cov` in backend project.
+2. Confirm all suites execute and collect coverage metrics.
+3. Review critical modules for pass/fail and known uncovered lines.
+**Expected Result:** All suites pass with no failures and coverage remains at release target levels.
+**Actual Result (Phase 5):** Pass. 25 suites passed, 405 tests passed, 0 failures, Statement 97.18%, Function 97.6%.
+**Acceptance Check:** Backend quality gate passes and is acceptable for final demo/hand-in.
+**Backend Coverage Link:** Full backend suites across auth, users, orders, suits, measurements, analytics, notifications, recommendations, scans, guards, config, and common services.
+
+---
+
+### Test Case ID: TC-08
+**Title:** Frontend-Backend API Integration Gate
+**Pre-conditions:** Docker is running. Test ports 3000 and 27018 are available. Frontend dependencies installed.
+**Steps:**
+1. From repository root, run: `docker compose -f docker-compose.ci.yml up -d --build`.
+2. Wait for backend health (`http://localhost:3000/swagger`).
+3. From `src/prototypes/frontend`, run: `API_BASE_URL=http://localhost:3000 TEST_MONGO_URI=mongodb://localhost:27018/3drobe_test TEST_MONGO_DB=3drobe_test npm run test:integration`.
+4. Verify the 4 critical integration flows pass: auth/session refresh, order placement, scan lifecycle, and admin/tailor auth boundary.
+5. Cleanup with: `docker compose -f docker-compose.ci.yml down -v`.
+**Expected Result:** Integration suite passes with no failures against live backend + test DB stack.
+**Actual Result (Phase 5):** Pass after backend/environment stabilization. 4/4 integration tests passed.
+**Acceptance Check:** Frontend API client behavior is validated against real backend endpoints before sign-off.
+**Backend Coverage Link:** Auth (`/auth/*`), users (`/users/*`), orders (`/orders/*`), scans (`/scans/*`) via frontend service layer integration.
+
+---
+
+## How These Tests Run (Current)
+
+- **Manual journey tests (TC-01 to TC-06):** Executed on app clients and recorded in `Test_Execution_Log.md`.
+- **Backend regression gate (TC-07):** Run in `src/prototypes/backend` via `npm run test:cov`.
+- **Frontend integration gate (TC-08):** Run in `src/prototypes/frontend` via `npm run test:integration` against stack from `docker-compose.ci.yml`.
+- **CI automation:** `.github/workflows/frontend-integration.yml` runs TC-08 automatically on qualifying pushes or workflow_dispatch.
+
+---
+
+## Appendix A: Full Backend Detailed Test Matrix (Merged)
+
+### TC-01: Auth Service
 
 | ID | Test Case | Expected Result | Priority |
 |----|-----------|----------------|----------|
@@ -51,28 +175,36 @@
 | TC-01-37 | Change password – OAuth user (no password) | Throws BadRequestException | Medium |
 | TC-01-38 | Change password – wrong old password | Throws UnauthorizedException | Medium |
 
----
-
-## TC-02: Auth Controller
+### TC-02: Auth Controller
 
 | ID | Test Case | Expected Result | Priority |
 |----|-----------|----------------|----------|
 | TC-02-01 | POST /auth/register – valid | Returns registration result | High |
-| TC-02-02 | POST /auth/register – tailor role | Returns tailor result with approval note | High |
+| TC-02-02 | POST /auth/register – email exists | Throws UnauthorizedException | High |
 | TC-02-03 | POST /auth/login – valid | Returns JWT token | High |
-| TC-02-04 | POST /auth/login – invalid | Returns error | High |
-| TC-02-05 | GET /auth/verify-email/:token | Verifies email | High |
-| TC-02-06 | POST /auth/google-login | Google OAuth flow | High |
-| TC-02-07 | POST /auth/apple-login | Apple OAuth flow | High |
-| TC-02-08 | POST /auth/refresh-token | Returns new access token | Medium |
-| TC-02-09 | POST /auth/logout | Revokes session | Medium |
-| TC-02-10 | POST /auth/forgot-password | Sends reset email | Medium |
-| TC-02-11 | POST /auth/reset-password | Resets password | Medium |
-| TC-02-12 | POST /auth/change-password | Changes password (authenticated) | Medium |
+| TC-02-04 | POST /auth/login – rememberMe | Returns access + refresh token | Medium |
+| TC-02-05 | POST /auth/login – invalid credentials | Throws UnauthorizedException | High |
+| TC-02-06 | POST /auth/login – unverified email | Throws UnauthorizedException | Medium |
+| TC-02-07 | GET /auth/verify-email – valid token | Serves verification HTML page | High |
+| TC-02-08 | GET /auth/verify-email – invalid token | Returns 400 JSON error | Medium |
+| TC-02-09 | POST /auth/login/google – valid | Returns AuthResponse | High |
+| TC-02-10 | POST /auth/login/google – invalid token | Throws UnauthorizedException | Medium |
+| TC-02-11 | POST /auth/login/apple – with fullName | Returns AuthResponse | High |
+| TC-02-12 | POST /auth/login/apple – without fullName | Returns AuthResponse | Medium |
+| TC-02-13 | POST /auth/login/apple – invalid token | Throws UnauthorizedException | Medium |
+| TC-02-14 | POST /auth/refresh – valid | Returns new tokens | Medium |
+| TC-02-15 | POST /auth/refresh – invalid | Throws UnauthorizedException | Medium |
+| TC-02-16 | POST /auth/request-password-reset – existing | Returns success message | Medium |
+| TC-02-17 | POST /auth/request-password-reset – non-existing | Returns same message (security) | Medium |
+| TC-02-18 | POST /auth/reset-password – valid token | Resets password | Medium |
+| TC-02-19 | POST /auth/reset-password – invalid token | Throws BadRequestException | Medium |
+| TC-02-20 | POST /auth/logout | Revokes session | Medium |
+| TC-02-21 | POST /auth/change-password – valid | Changes password | Medium |
+| TC-02-22 | POST /auth/change-password – wrong old password | Throws UnauthorizedException | Medium |
+| TC-02-23 | POST /auth/change-password – OAuth user | Throws BadRequestException | Medium |
+| TC-02-24 | GET /auth/reset-password – serve page | Serves reset password HTML page | Low |
 
----
-
-## TC-03: Users Service
+### TC-03: Users Service
 
 | ID | Test Case | Expected Result | Priority |
 |----|-----------|----------------|----------|
@@ -93,9 +225,7 @@
 | TC-03-15 | Update user preferences (upsert) | Creates/updates preferences | Medium |
 | TC-03-16 | Update preferences – failure | Throws NotFoundException | Low |
 
----
-
-## TC-04: Users Controller
+### TC-04: Users Controller
 
 | ID | Test Case | Expected Result | Priority |
 |----|-----------|----------------|----------|
@@ -107,9 +237,7 @@
 | TC-04-06 | GET /users/me/preferences | Returns user preferences | Medium |
 | TC-04-07 | PATCH /users/me/preferences | Updates user preferences | Medium |
 
----
-
-## TC-05: Orders Service
+### TC-05: Orders Service
 
 | ID | Test Case | Expected Result | Priority |
 |----|-----------|----------------|----------|
@@ -126,9 +254,7 @@
 | TC-05-11 | Get order stats (populated) | Returns stats with totals/averages | Medium |
 | TC-05-12 | Get order stats (empty) | Returns zero stats | Low |
 
----
-
-## TC-06: Orders Controller
+### TC-06: Orders Controller
 
 | ID | Test Case | Expected Result | Priority |
 |----|-----------|----------------|----------|
@@ -162,9 +288,7 @@
 | TC-06-28 | GET /orders/admin/all?status=pending | Filters by status | Medium |
 | TC-06-29 | GET /orders/admin/all – pagination | Handles page + limit params | Medium |
 
----
-
-## TC-07: Suits Service
+### TC-07: Suits Service
 
 | ID | Test Case | Expected Result | Priority |
 |----|-----------|----------------|----------|
@@ -176,9 +300,7 @@
 | TC-07-06 | Deactivate suit | Sets isActive=false | Medium |
 | TC-07-07 | Increment order count | Increases count by 1 | Low |
 
----
-
-## TC-08: Suits Controller
+### TC-08: Suits Controller
 
 | ID | Test Case | Expected Result | Priority |
 |----|-----------|----------------|----------|
@@ -190,9 +312,7 @@
 | TC-08-06 | DELETE /suits/:id – deactivate | Soft-deletes suit | Medium |
 | TC-08-07 | GET /suits/tailor/my-suits | Returns tailor's suits | Medium |
 
----
-
-## TC-09: Measurements Service & Controller
+### TC-09: Measurements Service & Controller
 
 | ID | Test Case | Expected Result | Priority |
 |----|-----------|----------------|----------|
@@ -206,9 +326,7 @@
 | TC-09-08 | Controller: PATCH /measurements/:id | Updates measurement | Medium |
 | TC-09-09 | Controller: DELETE /measurements/:id | Deletes measurement | Medium |
 
----
-
-## TC-10: Analytics Service & Controller
+### TC-10: Analytics Service & Controller
 
 | ID | Test Case | Expected Result | Priority |
 |----|-----------|----------------|----------|
@@ -227,9 +345,7 @@
 | TC-10-13 | Controller: GET /analytics/trending | Returns trending suits | Medium |
 | TC-10-14 | Controller: GET /analytics/my-interactions | Returns user history | Medium |
 
----
-
-## TC-11: Notifications Service & Controller
+### TC-11: Notifications Service & Controller
 
 | ID | Test Case | Expected Result | Priority |
 |----|-----------|----------------|----------|
@@ -251,9 +367,7 @@
 | TC-11-16 | Controller: DELETE /notifications/:id | Deletes notification | Medium |
 | TC-11-17 | Controller: Invalid ID format | Throws BadRequestException | Low |
 
----
-
-## TC-12: Recommendations Service & Controller
+### TC-12: Recommendations Service & Controller
 
 | ID | Test Case | Expected Result | Priority |
 |----|-----------|----------------|----------|
@@ -274,32 +388,49 @@
 | TC-12-15 | Controller: GET /recommendations/similar/:suitId | Returns similar suits | Medium |
 | TC-12-16 | Controller: GET /recommendations/best-fit | Returns best-fit for user | Medium |
 
----
-
-## TC-13: Scans Service & Controller
+### TC-13: Scans Service & Controller
 
 | ID | Test Case | Expected Result | Priority |
 |----|-----------|----------------|----------|
 | TC-13-01 | Initiate scan | Creates scan + pre-signed URLs | High |
-| TC-13-02 | Complete scan upload – valid | Updates status to uploaded | High |
-| TC-13-03 | Complete scan upload – wrong status | Throws BadRequestException | Medium |
-| TC-13-04 | Complete scan upload – wrong image count | Throws BadRequestException | Medium |
-| TC-13-05 | Get scan by ID – owner | Returns scan | Medium |
-| TC-13-06 | Get scan by ID – not owner | Throws ForbiddenException | Medium |
-| TC-13-07 | Get user scans | Returns user's scans | Medium |
-| TC-13-08 | Get active scan | Returns in-progress scan | Medium |
-| TC-13-09 | Delete scan – with S3 cleanup | Deletes scan + S3 objects | Medium |
-| TC-13-10 | Update scan results | Updates measurements/model | Medium |
-| TC-13-11 | Controller: POST /scans/initiate | Initiates scan | High |
-| TC-13-12 | Controller: PATCH /scans/:id/complete | Completes upload | High |
-| TC-13-13 | Controller: GET /scans/my-scans | Returns user's scans | Medium |
-| TC-13-14 | Controller: GET /scans/active | Returns active scan | Medium |
-| TC-13-15 | Controller: GET /scans/:id | Returns specific scan | Medium |
-| TC-13-16 | Controller: DELETE /scans/:id | Deletes scan | Medium |
+| TC-13-02 | Initiate scan – default image count | Defaults to 150 images | Medium |
+| TC-13-03 | Complete scan upload – valid | Updates status to uploaded | High |
+| TC-13-04 | Complete scan upload – wrong status | Throws BadRequestException | Medium |
+| TC-13-05 | Complete scan upload – insufficient images | Throws BadRequestException | Medium |
+| TC-13-06 | Complete scan upload – not found | Throws NotFoundException | Medium |
+| TC-13-07 | Complete scan upload – not owner | Throws ForbiddenException | Medium |
+| TC-13-08 | Get scan by ID – owner | Returns scan DTO | Medium |
+| TC-13-09 | Get scan by ID – not found | Throws NotFoundException | Medium |
+| TC-13-10 | Get scan by ID – not owner | Throws ForbiddenException | Medium |
+| TC-13-11 | Get scan by ID – invalid ID format | Throws BadRequestException | Low |
+| TC-13-12 | Get user scans | Returns user's scans sorted by date | Medium |
+| TC-13-13 | Get active scan – exists | Returns most recent completed scan | Medium |
+| TC-13-14 | Get active scan – none | Returns null | Low |
+| TC-13-15 | Delete scan – with S3 cleanup | Deletes images, mesh, results from S3 + DB | Medium |
+| TC-13-16 | Delete scan – S3 failure non-fatal | Continues deletion even if S3 fails | Medium |
+| TC-13-17 | Delete scan – no image keys | Skips S3 image deletion | Low |
+| TC-13-18 | Delete scan – mesh S3 failure non-fatal | Deletes results even if mesh delete fails | Low |
+| TC-13-19 | Update scan results – completed | Updates status, mesh, results, measurements | Medium |
+| TC-13-20 | Update scan results – with processingResults | Stores full pipeline diagnostics | Medium |
+| TC-13-21 | Update scan results – failed | Sets error status and message | Medium |
+| TC-13-22 | Update scan results – not found | Throws NotFoundException | Medium |
+| TC-13-23 | toResponseDto – scanQuality mapping | Maps processingResults.scanQuality to response | Medium |
+| TC-13-24 | toResponseDto – measurements mapping | Maps all measurement fields to response | Medium |
+| TC-13-25 | toResponseDto – meshUrl generation | Generates signed URL for completed scan with meshKey | High |
+| TC-13-26 | toResponseDto – no meshUrl for non-completed | Does not generate URL for processing scan | Medium |
+| TC-13-27 | toResponseDto – errorMessage | Includes error message in response | Medium |
+| TC-13-28 | toResponseDto – completedAt | Includes processingCompletedAt as completedAt | Low |
+| TC-13-29 | toResponseDto – minimal fields | Excludes optional fields when not present | Low |
+| TC-13-30 | Controller: POST /scans/initiate | Initiates scan | High |
+| TC-13-31 | Controller: POST /scans/:id/complete | Completes upload | High |
+| TC-13-32 | Controller: GET /scans/my-scans | Returns user's scans with total | Medium |
+| TC-13-33 | Controller: GET /scans/my-scans – empty | Returns empty list with total 0 | Low |
+| TC-13-34 | Controller: GET /scans/active | Returns active scan | Medium |
+| TC-13-35 | Controller: GET /scans/active – none | Returns null | Low |
+| TC-13-36 | Controller: GET /scans/:id | Returns specific scan | Medium |
+| TC-13-37 | Controller: DELETE /scans/:id | Deletes scan | Medium |
 
----
-
-## TC-14: Email & S3 Services
+### TC-14: Email & S3 Services
 
 | ID | Test Case | Expected Result | Priority |
 |----|-----------|----------------|----------|
@@ -321,25 +452,43 @@
 | TC-14-16 | S3: Generate avatar key | Returns formatted key | Low |
 | TC-14-17 | S3: Get public URL | Returns HTTPS URL | Low |
 
----
-
-## TC-15: Guards & Utilities
+### TC-15: Guards & Utilities
 
 | ID | Test Case | Expected Result | Priority |
 |----|-----------|----------------|----------|
-| TC-15-01 | AdminGuard – admin user | canActivate returns true | High |
-| TC-15-02 | AdminGuard – non-admin | canActivate returns false | High |
-| TC-15-03 | AdminGuard – no user | canActivate returns false | Medium |
-| TC-15-04 | TailorGuard – tailor user | canActivate returns true | High |
-| TC-15-05 | TailorGuard – non-tailor | canActivate returns false | High |
-| TC-15-06 | TailorGuard – no user | canActivate returns false | Medium |
-| TC-15-07 | JwtAuthGuard – valid token | Allows access | High |
-| TC-15-08 | JwtStrategy – valid payload | Returns user payload | High |
-| TC-15-09 | OptionalJwtAuthGuard – user present | Returns user | Medium |
-| TC-15-10 | OptionalJwtAuthGuard – null user | Returns null | Medium |
-| TC-15-11 | OptionalJwtAuthGuard – error | Throws error | Low |
-| TC-15-12 | Email order util – tailor email | Sends order email to tailor | Medium |
-| TC-15-13 | Email order util – customer email | Sends order email to customer | Medium |
-| TC-15-14 | Email order util – status update | Sends status change email | Medium |
-| TC-15-15 | Email order util – with tailor notes | Includes notes in email | Low |
-| TC-15-16 | Email order util – with delivery date | Includes date in email | Low |
+| TC-15-01 | AdminGuard – admin user (real impl) | canActivate returns true via super + role check | High |
+| TC-15-02 | AdminGuard – customer user | Throws ForbiddenException with admin message | High |
+| TC-15-03 | AdminGuard – tailor user | Throws ForbiddenException | High |
+| TC-15-04 | AdminGuard – parent auth fails | canActivate returns false | Medium |
+| TC-15-05 | AdminGuard – null user | Throws ForbiddenException | Medium |
+| TC-15-06 | AdminGuard – undefined user | Throws ForbiddenException | Medium |
+| TC-15-07 | AdminGuard – no role property | Throws ForbiddenException | Low |
+| TC-15-08 | TailorGuard – tailor user (real impl) | canActivate returns true via super + role check | High |
+| TC-15-09 | TailorGuard – customer user | Throws ForbiddenException with tailor message | High |
+| TC-15-10 | TailorGuard – admin user | Throws ForbiddenException | High |
+| TC-15-11 | TailorGuard – parent auth fails | canActivate returns false | Medium |
+| TC-15-12 | TailorGuard – null user | Throws ForbiddenException | Medium |
+| TC-15-13 | TailorGuard – undefined user | Throws ForbiddenException | Medium |
+| TC-15-14 | TailorGuard – no role property | Throws ForbiddenException | Low |
+| TC-15-15 | JwtAuthGuard – valid token | Allows access | High |
+| TC-15-16 | JwtStrategy – valid payload | Returns user payload | High |
+| TC-15-17 | OptionalJwtAuthGuard – user present | Returns user | Medium |
+| TC-15-18 | OptionalJwtAuthGuard – null user | Returns null | Medium |
+| TC-15-19 | OptionalJwtAuthGuard – error | Throws error | Low |
+| TC-15-20 | Email order util – tailor email | Sends order email to tailor | Medium |
+| TC-15-21 | Email order util – customer email | Sends order email to customer | Medium |
+| TC-15-22 | Email order util – status update | Sends status change email | Medium |
+| TC-15-23 | Email order util – with tailor notes | Includes notes in email | Low |
+| TC-15-24 | Email order util – with delivery date | Includes date in email | Low |
+
+---
+
+## Sign-Off
+
+| Role | Name | Student Number | Date | Signature |
+|------|------|----------------|------|-----------|
+| Team Member | Ali Alibhai | 251237040 | March 5, 2026 | ✓ |
+| Team Member | Ali Khimji | 250237110 | March 5, 2026 | ✓ |
+| Team Member | Ashraf Mahdi | 251146581 | March 5, 2026 | ✓ |
+| Tester | Naim Badawi | 251239373 | March 5, 2026 | ✓ |
+| Tester | Junaid Mohammed | 251241676 | March 5, 2026 | ✓ |

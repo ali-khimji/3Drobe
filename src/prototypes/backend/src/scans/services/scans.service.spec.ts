@@ -344,5 +344,259 @@ describe('ScansService', () => {
       expect(scan.status).toBe('failed');
       expect(scan.errorMessage).toBe('Processing failed');
     });
+
+    it('should update scan with processingResults and resultsKey', async () => {
+      const scan = {
+        ...mockScan,
+        save: jest.fn().mockResolvedValue(undefined),
+      };
+      mockScanModel.findById.mockResolvedValue(scan);
+
+      const processingResults = {
+        scanQuality: { grade: 'good', notes: [], numFrames: 120, fracWithBbox: 0.95, meanMaskCoverage: 0.88 },
+      };
+
+      await service.updateScanResults(mockScanId, {
+        status: 'completed',
+        meshKey: 'mesh.obj',
+        resultsKey: 'results.json',
+        processingResults,
+        measurements: { height: 180, chest: 100, waist: 80 },
+      });
+
+      expect(scan.status).toBe('completed');
+      expect(scan.meshKey).toBe('mesh.obj');
+      expect(scan.resultsKey).toBe('results.json');
+      expect(scan.processingResults).toEqual(processingResults);
+      expect(scan.measurements).toEqual({ height: 180, chest: 100, waist: 80 });
+      expect(scan.processingCompletedAt).toBeInstanceOf(Date);
+    });
+  });
+
+  describe('toResponseDto (via getScanById)', () => {
+    it('should include scanQuality when processingResults has it', async () => {
+      const scan = {
+        ...mockScan,
+        _id: { toString: () => mockScanId },
+        userId: { toString: () => mockUserId },
+        status: 'completed',
+        processingResults: {
+          scanQuality: {
+            grade: 'good',
+            notes: ['High quality scan'],
+            numFrames: 120,
+            fracWithBbox: 0.95,
+            meanMaskCoverage: 0.88,
+          },
+        },
+        measurements: null,
+        meshKey: null,
+        errorMessage: null,
+        processingCompletedAt: null,
+        toObject: function () { return this; },
+      };
+      mockScanModel.findById.mockResolvedValue(scan);
+
+      const result = await service.getScanById(mockUserId, mockScanId);
+
+      expect(result.scanQuality).toEqual({
+        grade: 'good',
+        notes: ['High quality scan'],
+        numFrames: 120,
+        fracWithBbox: 0.95,
+        meanMaskCoverage: 0.88,
+      });
+    });
+
+    it('should include measurements when present', async () => {
+      const scan = {
+        ...mockScan,
+        _id: { toString: () => mockScanId },
+        userId: { toString: () => mockUserId },
+        status: 'completed',
+        processingResults: null,
+        measurements: {
+          height: 180,
+          chest: 100,
+          waist: 80,
+          hips: 95,
+          shoulders: 45,
+          sleeveLength: 65,
+          inseam: 80,
+          neck: 38,
+          armLength: 60,
+        },
+        meshKey: null,
+        errorMessage: null,
+        processingCompletedAt: null,
+        toObject: function () { return this; },
+      };
+      mockScanModel.findById.mockResolvedValue(scan);
+
+      const result = await service.getScanById(mockUserId, mockScanId);
+
+      expect(result.measurements).toEqual({
+        height: 180,
+        chest: 100,
+        waist: 80,
+        hips: 95,
+        shoulders: 45,
+        sleeveLength: 65,
+        inseam: 80,
+        neck: 38,
+        armLength: 60,
+      });
+    });
+
+    it('should generate signed meshUrl for completed scan with meshKey', async () => {
+      const scan = {
+        ...mockScan,
+        _id: { toString: () => mockScanId },
+        userId: { toString: () => mockUserId },
+        status: 'completed',
+        meshKey: 'scans/user/scan/mesh.obj',
+        processingResults: null,
+        measurements: null,
+        errorMessage: null,
+        processingCompletedAt: null,
+        toObject: function () { return this; },
+      };
+      mockScanModel.findById.mockResolvedValue(scan);
+
+      const result = await service.getScanById(mockUserId, mockScanId);
+
+      expect(result.meshUrl).toBe('https://s3.example.com/download');
+      expect(mockS3Service.getSignedDownloadUrl).toHaveBeenCalledWith({
+        key: 'scans/user/scan/mesh.obj',
+      });
+    });
+
+    it('should not generate meshUrl for non-completed scan even with meshKey', async () => {
+      const scan = {
+        ...mockScan,
+        _id: { toString: () => mockScanId },
+        userId: { toString: () => mockUserId },
+        status: 'processing',
+        meshKey: 'scans/user/scan/mesh.obj',
+        processingResults: null,
+        measurements: null,
+        errorMessage: null,
+        processingCompletedAt: null,
+        toObject: function () { return this; },
+      };
+      mockScanModel.findById.mockResolvedValue(scan);
+
+      const result = await service.getScanById(mockUserId, mockScanId);
+
+      expect(result.meshUrl).toBeUndefined();
+      expect(mockS3Service.getSignedDownloadUrl).not.toHaveBeenCalled();
+    });
+
+    it('should include errorMessage when present', async () => {
+      const scan = {
+        ...mockScan,
+        _id: { toString: () => mockScanId },
+        userId: { toString: () => mockUserId },
+        status: 'failed',
+        processingResults: null,
+        measurements: null,
+        meshKey: null,
+        errorMessage: 'Pipeline crashed',
+        processingCompletedAt: null,
+        toObject: function () { return this; },
+      };
+      mockScanModel.findById.mockResolvedValue(scan);
+
+      const result = await service.getScanById(mockUserId, mockScanId);
+
+      expect(result.errorMessage).toBe('Pipeline crashed');
+    });
+
+    it('should include completedAt when processingCompletedAt is set', async () => {
+      const completedDate = new Date('2026-03-01');
+      const scan = {
+        ...mockScan,
+        _id: { toString: () => mockScanId },
+        userId: { toString: () => mockUserId },
+        status: 'completed',
+        processingResults: null,
+        measurements: null,
+        meshKey: null,
+        errorMessage: null,
+        processingCompletedAt: completedDate,
+        toObject: function () { return this; },
+      };
+      mockScanModel.findById.mockResolvedValue(scan);
+
+      const result = await service.getScanById(mockUserId, mockScanId);
+
+      expect(result.completedAt).toEqual(completedDate);
+    });
+
+    it('should not include optional fields when not present', async () => {
+      const scan = {
+        ...mockScan,
+        _id: { toString: () => mockScanId },
+        userId: { toString: () => mockUserId },
+        status: 'uploading',
+        processingResults: null,
+        measurements: null,
+        meshKey: null,
+        errorMessage: null,
+        processingCompletedAt: null,
+        toObject: function () { return this; },
+      };
+      mockScanModel.findById.mockResolvedValue(scan);
+
+      const result = await service.getScanById(mockUserId, mockScanId);
+
+      expect(result.scanQuality).toBeUndefined();
+      expect(result.measurements).toBeUndefined();
+      expect(result.meshUrl).toBeUndefined();
+      expect(result.errorMessage).toBeUndefined();
+      expect(result.completedAt).toBeUndefined();
+    });
+  });
+
+  describe('deleteScan - additional coverage', () => {
+    it('should skip S3 deletion when no imageKeys', async () => {
+      const scan = {
+        ...mockScan,
+        _id: new Types.ObjectId(mockScanId),
+        userId: { toString: () => mockUserId },
+        imageKeys: [],
+        meshKey: null,
+        resultsKey: null,
+      };
+      mockScanModel.findById.mockResolvedValue(scan);
+      mockScanModel.deleteOne.mockResolvedValue({ deletedCount: 1 });
+
+      await service.deleteScan(mockUserId, mockScanId);
+
+      expect(mockS3Service.deleteObjects).not.toHaveBeenCalled();
+      expect(mockS3Service.deleteObject).not.toHaveBeenCalled();
+      expect(mockScanModel.deleteOne).toHaveBeenCalled();
+    });
+
+    it('should continue deleting even when mesh S3 deletion fails', async () => {
+      const scan = {
+        ...mockScan,
+        _id: new Types.ObjectId(mockScanId),
+        userId: { toString: () => mockUserId },
+        imageKeys: [],
+        meshKey: 'mesh-key',
+        resultsKey: 'results-key',
+      };
+      mockScanModel.findById.mockResolvedValue(scan);
+      mockS3Service.deleteObject
+        .mockRejectedValueOnce(new Error('Mesh delete failed'))
+        .mockResolvedValueOnce(undefined);
+      mockScanModel.deleteOne.mockResolvedValue({ deletedCount: 1 });
+
+      await service.deleteScan(mockUserId, mockScanId);
+
+      expect(mockS3Service.deleteObject).toHaveBeenCalledTimes(2);
+      expect(mockScanModel.deleteOne).toHaveBeenCalled();
+    });
   });
 });
