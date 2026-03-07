@@ -14,6 +14,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography, borderRadius } from '../../styles/theme';
 import { getScanById, Scan, pollScanStatus } from "../../services/scanService";
+import ModelViewer from '../../components/ModelViewer';
 
 type Preview3DRouteParams = {
   scanId?: string;
@@ -34,6 +35,7 @@ export default function Preview3D() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isPolling, setIsPolling] = useState(false);
+  const [scrollEnabled, setScrollEnabled] = useState(true);
   const isMountedRef = useRef(true);
   const pollAbortRef = useRef<AbortController | null>(null);
 
@@ -175,34 +177,27 @@ export default function Preview3D() {
   };
 
   const renderMeasurements = () => {
-    if (!scan?.measurements) return null;
-
-    const measurements = [
-      { label: 'Height', value: scan.measurements.height, unit: 'cm' },
-      { label: 'Chest', value: scan.measurements.chest, unit: 'cm' },
-      { label: 'Waist', value: scan.measurements.waist, unit: 'cm' },
-      { label: 'Hips', value: scan.measurements.hips, unit: 'cm' },
-      { label: 'Shoulders', value: scan.measurements.shoulders, unit: 'cm' },
-      { label: 'Inseam', value: scan.measurements.inseam, unit: 'cm' },
-      { label: 'Neck', value: scan.measurements.neck, unit: 'cm' },
-    ].filter(m => m.value !== undefined);
-
-    if (measurements.length === 0) return null;
+    if (scan?.status !== 'completed') return null;
 
     return (
-      <View style={styles.measurementsContainer}>
-        <Text style={styles.measurementsTitle}>Your Measurements</Text>
-        <View style={styles.measurementsGrid}>
-          {measurements.map((m, index) => (
-            <View key={index} style={styles.measurementItem}>
-              <Text style={styles.measurementValue}>
-                {m.value?.toFixed(1)} {m.unit}
-              </Text>
-              <Text style={styles.measurementLabel}>{m.label}</Text>
-            </View>
-          ))}
+      <TouchableOpacity
+        style={styles.measurementsCard}
+        activeOpacity={0.8}
+        onPress={() => (navigation as any).navigate('Measurements')}
+      >
+        <View style={styles.measurementsCardRow}>
+          <Ionicons name="body-outline" size={24} color={colors.primary} />
+          <View style={styles.measurementsCardText}>
+            <Text style={styles.measurementsTitle}>Your Measurements</Text>
+            <Text style={styles.measurementsSubtitle}>
+              {scan?.measurements
+                ? 'Tap to view all your body measurements'
+                : 'Measurements are being processed'}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
         </View>
-      </View>
+      </TouchableOpacity>
     );
   };
 
@@ -216,12 +211,16 @@ export default function Preview3D() {
     >
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => navigation.goBack()}
-          >
-            <Ionicons name="arrow-back" size={24} color={colors.primary} />
-          </TouchableOpacity>
+          {scan?.status === 'completed' || scan?.status === 'failed' || error ? (
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={() => navigation.goBack()}
+            >
+              <Ionicons name="arrow-back" size={24} color={colors.primary} />
+            </TouchableOpacity>
+          ) : (
+            <View style={{ width: 40 }} />
+          )}
           <Text style={styles.headerTitle}>Scan Results</Text>
           <View style={{ width: 40 }} />
         </View>
@@ -229,6 +228,7 @@ export default function Preview3D() {
         <ScrollView
           style={styles.scrollView}
           contentContainerStyle={styles.content}
+          scrollEnabled={scrollEnabled}
         >
           {loading ? (
             <View style={styles.loadingContainer}>
@@ -245,53 +245,36 @@ export default function Preview3D() {
             </View>
           ) : (
             <>
-              {/* Status Card */}
-              <View style={[styles.statusCard, { borderColor: statusInfo.color }]}>
-                {isProcessing ? (
-                  <ActivityIndicator size="large" color={statusInfo.color} />
-                ) : (
-                  <Ionicons name={statusInfo.icon} size={60} color={statusInfo.color} />
-                )}
-                <Text style={styles.statusTitle}>{statusInfo.title}</Text>
-                <Text style={styles.statusSubtitle}>{statusInfo.subtitle}</Text>
-
-                {scan?.scanQuality && (
-                  <View style={[
-                    styles.qualityBadge,
-                    { backgroundColor: scan.scanQuality.grade === 'good' ? colors.success : scan.scanQuality.grade === 'borderline' ? colors.warning : colors.error }
-                  ]}>
-                    <Text style={styles.qualityBadgeText}>
-                      {scan.scanQuality.grade.toUpperCase()} QUALITY
-                    </Text>
-                  </View>
-                )}
-              </View>
-
-              {/* Measurements */}
-              {renderMeasurements()}
-
-              {/* Quality Notes */}
-              {scan?.scanQuality?.notes && scan.scanQuality.notes.length > 0 && (
-                <View style={styles.notesContainer}>
-                  <Text style={styles.notesTitle}>Quality Notes</Text>
-                  {scan.scanQuality.notes.map((note, index) => (
-                    <View key={index} style={styles.noteItem}>
-                      <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
-                      <Text style={styles.noteText}>{note}</Text>
-                    </View>
-                  ))}
+              {/* Processing / Failed status - only show when not completed */}
+              {scan?.status !== 'completed' && (
+                <View style={[styles.statusCard, { borderColor: statusInfo.color }]}>
+                  {isProcessing ? (
+                    <ActivityIndicator size="large" color={statusInfo.color} />
+                  ) : (
+                    <Ionicons name={statusInfo.icon} size={60} color={statusInfo.color} />
+                  )}
+                  <Text style={styles.statusTitle}>{statusInfo.title}</Text>
+                  <Text style={styles.statusSubtitle}>{statusInfo.subtitle}</Text>
                 </View>
               )}
 
+              {/* 3D Model Viewer — shown first for completed scans */}
+              {scan?.status === 'completed' && scan.meshUrl && (
+                <View style={styles.modelContainer}>
+                  <Text style={styles.modelTitle}>Your 3D Body Model</Text>
+                  <ModelViewer
+                    meshUrl={scan.meshUrl}
+                    height={420}
+                    onGestureActive={(active) => setScrollEnabled(!active)}
+                  />
+                </View>
+              )}
+
+              {/* Measurements — below model */}
+              {renderMeasurements()}
+
               {/* Action Buttons */}
               <View style={styles.buttonContainer}>
-                {scan?.status === 'completed' && scan.meshUrl && (
-                  <TouchableOpacity style={styles.primaryButton}>
-                    <Ionicons name="cube-outline" size={20} color={colors.text} />
-                    <Text style={styles.primaryButtonText}>View 3D Model</Text>
-                  </TouchableOpacity>
-                )}
-
                 {scan?.status === 'failed' && (
                   <TouchableOpacity
                     style={styles.primaryButton}
@@ -300,6 +283,12 @@ export default function Preview3D() {
                     <Ionicons name="refresh-outline" size={20} color={colors.text} />
                     <Text style={styles.primaryButtonText}>Try Again</Text>
                   </TouchableOpacity>
+                )}
+
+                {isProcessing && (
+                  <Text style={styles.waitHint}>
+                    Please wait while your 3D model is being generated...
+                  </Text>
                 )}
 
                 <TouchableOpacity
@@ -417,40 +406,32 @@ const styles = StyleSheet.create({
     fontSize: typography.xs,
     fontWeight: typography.bold,
   },
-  measurementsContainer: {
+  measurementsCard: {
     backgroundColor: colors.surface,
     borderRadius: borderRadius.xl,
     padding: spacing.lg,
     marginBottom: spacing.xl,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
   },
-  measurementsTitle: {
-    fontSize: typography.lg,
-    fontWeight: typography.bold,
-    color: colors.text,
-    marginBottom: spacing.md,
-  },
-  measurementsGrid: {
+  measurementsCardRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-  },
-  measurementItem: {
-    width: '48%',
-    backgroundColor: colors.background,
-    borderRadius: borderRadius.md,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
     alignItems: 'center',
   },
-  measurementValue: {
-    fontSize: typography.lg,
-    fontWeight: typography.bold,
-    color: colors.primary,
+  measurementsCardText: {
+    flex: 1,
+    marginLeft: spacing.md,
+    marginRight: spacing.sm,
   },
-  measurementLabel: {
+  measurementsTitle: {
+    fontSize: typography.md,
+    fontWeight: typography.bold,
+    color: colors.text,
+  },
+  measurementsSubtitle: {
     fontSize: typography.sm,
     color: colors.textSecondary,
-    marginTop: spacing.xs,
+    marginTop: 2,
   },
   notesContainer: {
     backgroundColor: colors.surface,
@@ -474,6 +455,24 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: typography.sm,
     color: colors.textSecondary,
+  },
+  modelContainer: {
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.xl,
+    padding: spacing.lg,
+    marginBottom: spacing.xl,
+    overflow: 'hidden',
+  },
+  modelTitle: {
+    fontSize: typography.lg,
+    fontWeight: typography.bold,
+    color: colors.text,
+    marginBottom: spacing.xs,
+  },
+  modelHint: {
+    fontSize: typography.sm,
+    color: colors.textSecondary,
+    marginBottom: spacing.md,
   },
   buttonContainer: {
     gap: spacing.md,
@@ -504,5 +503,11 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: typography.md,
     fontWeight: typography.semibold,
+  },
+  waitHint: {
+    fontSize: typography.sm,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    marginBottom: spacing.xs,
   },
 });

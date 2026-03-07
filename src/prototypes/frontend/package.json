@@ -27,8 +27,10 @@
     "expo-crypto": "^15.0.7",
     "expo-dev-client": "^6.0.18",
     "expo-device": "^8.0.9",
+    "expo-gl": "~16.0.10",
     "expo-linear-gradient": "~15.0.7",
     "expo-speech": "~14.0.7",
+    "expo-three": "^8.0.0",
     "expo-web-browser": "^15.0.9",
     "lottie-ios": "4.5.0",
     "lottie-react": "^2.4.1",
@@ -40,7 +42,8 @@
     "react-native-reanimated": "~4.1.1",
     "react-native-safe-area-context": "^5.6.2",
     "react-native-screens": "~4.16.0",
-    "react-native-web": "^0.21.2"
+    "react-native-web": "^0.21.2",
+    "three": "^0.166.1"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
@@ -58,6 +61,7 @@
     "@types/jest": "^29.5.13",
     "@types/react": "~19.1.10",
     "@types/react-test-renderer": "^19.1.0",
+    "@types/three": "^0.183.1",
     "babel-loader": "^10.0.0",
     "babel-plugin-react-native-web": "^0.21.2",
     "baseline-browser-mapping": "^2.9.18",
