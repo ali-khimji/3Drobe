@@ -241,6 +241,22 @@ export class ScansService {
       }
     }
 
+    if (scan.bodyMeshKey && scan.bodyMeshKey !== scan.meshKey) {
+      try {
+        await this.s3Service.deleteObject(scan.bodyMeshKey);
+      } catch (error) {
+        this.logger.error(`Failed to delete body mesh from S3`, error);
+      }
+    }
+
+    if (scan.fittedSuitKey) {
+      try {
+        await this.s3Service.deleteObject(scan.fittedSuitKey);
+      } catch (error) {
+        this.logger.error(`Failed to delete fitted suit from S3`, error);
+      }
+    }
+
     if (scan.resultsKey) {
       try {
         await this.s3Service.deleteObject(scan.resultsKey);
@@ -359,9 +375,12 @@ export class ScansService {
     await this.updateScanResults(scanId, {
       status: 'completed',
       meshKey: dto.mesh_s3_key,
+      bodyMeshKey: dto.body_mesh_s3_key || dto.mesh_s3_key,
+      fittedSuitKey: dto.fitted_suit_s3_key,
       resultsKey: dto.results_s3_key,
       processingResults,
       measurements,
+      fitMeta: dto.fit_meta,
     });
 
     // If scanner deleted source images, clear the references
@@ -419,9 +438,12 @@ export class ScansService {
     results: {
       status: 'completed' | 'failed';
       meshKey?: string;
+      bodyMeshKey?: string;
+      fittedSuitKey?: string;
       resultsKey?: string;
       processingResults?: any;
       measurements?: any;
+      fitMeta?: any;
       errorMessage?: string;
     },
   ): Promise<void> {
@@ -436,6 +458,12 @@ export class ScansService {
     if (results.meshKey) {
       scan.meshKey = results.meshKey;
     }
+    if (results.bodyMeshKey) {
+      scan.bodyMeshKey = results.bodyMeshKey;
+    }
+    if (results.fittedSuitKey) {
+      scan.fittedSuitKey = results.fittedSuitKey;
+    }
     if (results.resultsKey) {
       scan.resultsKey = results.resultsKey;
     }
@@ -444,6 +472,9 @@ export class ScansService {
     }
     if (results.measurements) {
       scan.measurements = results.measurements;
+    }
+    if (results.fitMeta) {
+      scan.fitMeta = results.fitMeta;
     }
     if (results.errorMessage) {
       scan.errorMessage = results.errorMessage;
@@ -514,10 +545,33 @@ export class ScansService {
       };
     }
 
-    if (scan.meshKey && scan.status === 'completed') {
-      response.meshUrl = await this.s3Service.getSignedDownloadUrl({
-        key: scan.meshKey,
-      });
+    if (scan.status === 'completed') {
+      // bodyMeshUrl is the canonical body artifact used by the new fitting architecture.
+      const bodyMeshKey = scan.bodyMeshKey || scan.meshKey;
+      if (bodyMeshKey) {
+        response.bodyMeshUrl = await this.s3Service.getSignedDownloadUrl({
+          key: bodyMeshKey,
+        });
+      }
+
+      if (scan.fittedSuitKey) {
+        response.fittedSuitUrl = await this.s3Service.getSignedDownloadUrl({
+          key: scan.fittedSuitKey,
+        });
+      }
+
+      // Legacy compatibility for existing clients expecting `meshUrl`.
+      if (scan.meshKey) {
+        response.meshUrl = await this.s3Service.getSignedDownloadUrl({
+          key: scan.meshKey,
+        });
+      } else if (response.bodyMeshUrl) {
+        response.meshUrl = response.bodyMeshUrl;
+      }
+    }
+
+    if (scan.fitMeta) {
+      response.fitMeta = scan.fitMeta;
     }
 
     if (scan.errorMessage) {

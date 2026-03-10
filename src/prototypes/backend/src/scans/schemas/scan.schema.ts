@@ -176,7 +176,13 @@ export class Scan {
   meshKey: string; // S3 key for the generated mesh
 
   @Prop()
+  bodyMeshKey: string; // S3 key for canonical body mesh artifact
+
+  @Prop()
   resultsKey: string; // S3 key for the results JSON
+
+  @Prop()
+  fittedSuitKey: string; // S3 key for fitted suit artifact
 
   @Prop({ type: ProcessingResults })
   processingResults: ProcessingResults;
@@ -186,6 +192,9 @@ export class Scan {
 
   @Prop()
   errorMessage: string;
+
+  @Prop({ type: Object })
+  fitMeta: Record<string, any>;
 
   @Prop()
   processingStartedAt: Date;

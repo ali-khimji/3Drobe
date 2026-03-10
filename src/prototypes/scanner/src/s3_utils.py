@@ -52,23 +52,37 @@ def upload_results(
     bucket: str,
     scan_id: str,
     user_id: str,
-    mesh_path: Path,
+    body_mesh_path: Path,
     results_path: Path,
+    fitted_suit_path: Path | None = None,
 ) -> Dict[str, str]:
-    """Upload mesh OBJ and results JSON to S3.
+    """Upload body mesh, optional fitted suit, and results JSON to S3.
 
-    Returns dict with mesh_s3_key and results_s3_key.
+    Returns dict with legacy mesh key plus explicit body/suit keys.
     """
-    mesh_key = f"scans/{user_id}/{scan_id}/mesh_normalized.obj"
+    # Keep legacy mesh key name for backward compatibility with existing backend fields.
+    body_mesh_ext = body_mesh_path.suffix.lower() or ".obj"
+    body_mesh_key = f"scans/{user_id}/{scan_id}/body_mesh{body_mesh_ext}"
+    mesh_key = body_mesh_key
     results_key = f"scans/{user_id}/{scan_id}/results.json"
+    fitted_suit_key = f"scans/{user_id}/{scan_id}/fitted_suit.glb"
 
-    print(f"[s3] Uploading mesh: {mesh_path} -> s3://{bucket}/{mesh_key}")
+    print(f"[s3] Uploading body mesh: {body_mesh_path} -> s3://{bucket}/{body_mesh_key}")
     s3_client.upload_file(
-        str(mesh_path),
+        str(body_mesh_path),
         bucket,
-        mesh_key,
-        ExtraArgs={"ContentType": "model/obj"},
+        body_mesh_key,
+        ExtraArgs={"ContentType": "model/obj" if body_mesh_ext == ".obj" else "model/gltf-binary"},
     )
+
+    if fitted_suit_path is not None and fitted_suit_path.exists():
+        print(f"[s3] Uploading fitted suit: {fitted_suit_path} -> s3://{bucket}/{fitted_suit_key}")
+        s3_client.upload_file(
+            str(fitted_suit_path),
+            bucket,
+            fitted_suit_key,
+            ExtraArgs={"ContentType": "model/gltf-binary"},
+        )
 
     print(f"[s3] Uploading results: {results_path} -> s3://{bucket}/{results_key}")
     s3_client.upload_file(
@@ -79,6 +93,8 @@ def upload_results(
     )
 
     return {
+        "body_mesh_s3_key": body_mesh_key,
+        "fitted_suit_s3_key": fitted_suit_key if fitted_suit_path is not None and fitted_suit_path.exists() else "",
         "mesh_s3_key": mesh_key,
         "results_s3_key": results_key,
     }

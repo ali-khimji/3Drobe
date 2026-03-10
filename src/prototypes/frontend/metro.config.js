@@ -1,7 +1,10 @@
 const { getDefaultConfig } = require('expo/metro-config');
-const path = require('path');
 
 const config = getDefaultConfig(__dirname);
+
+if (!config.resolver.assetExts.includes('glb')) {
+  config.resolver.assetExts.push('glb');
+}
 
 // Fix expo-three importing three/examples/jsm loaders without .js extension.
 // The three package "exports" map points to extensionless paths that don't exist

@@ -26,6 +26,14 @@ export interface BodyMeasurements {
   armLength?: number;
 }
 
+export interface FitMeta {
+  status?: string;
+  solver?: string;
+  version?: string;
+  quality_score?: number | null;
+  measurement_snapshot_mm?: Record<string, number>;
+}
+
 export interface Scan {
   id: string;
   userId: string;
@@ -35,7 +43,11 @@ export interface Scan {
   uploadedImageCount: number;
   scanQuality?: ScanQuality;
   measurements?: BodyMeasurements;
+  // Legacy key kept for compatibility with old API responses.
   meshUrl?: string;
+  bodyMeshUrl?: string;
+  fittedSuitUrl?: string;
+  fitMeta?: FitMeta;
   errorMessage?: string;
   createdAt: string;
   completedAt?: string;

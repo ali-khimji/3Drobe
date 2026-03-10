@@ -15,6 +15,7 @@ from .smpl_landmark_measurements import (
     compute_tailor_measurements_from_mesh_and_joints,
     TailorMeasurementsResult,
 )
+from .suit_fitting import fit_suit_to_body_mesh, SuitFitResult
 from .validators import validate_mesh_outputs, ValidationResult
 
 from .image_loader import load_images_from_dir
@@ -152,6 +153,7 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
 
     mesh_path = output_dir / f"{config.scan_id}_mesh.obj"
     normalized_mesh_path = output_dir / f"{config.scan_id}_mesh_normalized.obj"
+    fitted_suit_path = output_dir / f"{config.scan_id}_suit_fitted.glb"
     measurements_path = output_dir / f"{config.scan_id}_results.json"
 
     # 6.5) Body model fitting (ROMP)
@@ -211,6 +213,21 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
         if (mesh_norm_result is not None and mesh_norm_result.status == "success")
         else mesh_path
     )
+
+    # 6.65) Fit garment template to the final body mesh.
+    # This currently emits a contract-stable stub artifact and metadata so backend/frontend
+    # can consume `fitted_suit` now while the real non-rigid fitter is implemented.
+    suit_fit_result: SuitFitResult = fit_suit_to_body_mesh(
+        body_mesh_path=final_mesh_path,
+        output_suit_path=fitted_suit_path,
+        measurements_mm=None,
+    )
+    if suit_fit_result.status == "success":
+        print(f"[pipeline] Wrote fitted suit to: {fitted_suit_path}")
+    else:
+        print("[pipeline] WARNING: suit fitting failed")
+        for w in suit_fit_result.warnings:
+            print(f"[pipeline]   - {w}")
 
     # 6.7) Mesh measurements (only if we have a normalized mesh)
     mesh_meas_result: MeshMeasurementsResult | None = None
@@ -392,6 +409,12 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
             }
         ),
         "mesh_path": str(final_mesh_path),
+        "fitted_suit_path": (
+            str(suit_fit_result.fitted_suit_path)
+            if suit_fit_result.fitted_suit_path is not None
+            else None
+        ),
+        "fit_meta": suit_fit_result.fit_meta,
         "mesh_measurements": mesh_meas_block,
         "tailor_measurements": tailor_meas_block,
         "requested_measurements_mm": requested_meas,
