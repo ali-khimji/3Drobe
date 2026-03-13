@@ -1,2 +1,8 @@
 {
+  "python.defaultInterpreterPath": "c:\\Users\\Ali Khimji\\Documents\\GitHub\\3Drobe\\src\\prototypes\\scanner\\.venv\\Scripts\\python.exe",
+  "python.analysis.extraPaths": [
+    "c:\\Users\\Ali Khimji\\Documents\\GitHub\\3Drobe\\src\\prototypes\\scanner",
+    "c:\\Users\\Ali Khimji\\Documents\\GitHub\\3Drobe\\src\\prototypes\\scanner\\src"
+  ],
+  "python.terminal.activateEnvironment": true
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -14,14 +14,6 @@ import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { colors } from '../styles/theme';
 
-interface BodyMeasurements {
-  height?: number;
-  chest?: number;
-  waist?: number;
-  hips?: number;
-  shoulders?: number;
-}
-
 interface ModelViewerProps {
   avatarAssetModule?: number;
   suitAssetModule?: number;
@@ -30,207 +22,15 @@ interface ModelViewerProps {
   height?: number;
   onError?: (error: string) => void;
   onGestureActive?: (active: boolean) => void;
-  measurements?: BodyMeasurements;
 }
 
 const SENSITIVITY = 0.005;
 const FRICTION = 0.9;
 const AUTO_ROTATE_SPEED = 0.003;
 const MAX_PITCH = Math.PI / 3;
+const SUIT_VIEW_SCALE = 1;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
-
-function avg(...vals: Array<number | undefined>): number | undefined {
-  const filtered = vals.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
-  if (filtered.length === 0) return undefined;
-  return filtered.reduce((sum, v) => sum + v, 0) / filtered.length;
-}
-
-function findFirstSkinnedMesh(root: THREE.Object3D): THREE.SkinnedMesh | null {
-  let found: THREE.SkinnedMesh | null = null;
-  root.traverse((child) => {
-    if (!found && (child as THREE.SkinnedMesh).isSkinnedMesh) {
-      found = child as THREE.SkinnedMesh;
-    }
-  });
-  return found;
-}
-
-type ScaleFactors = {
-  heightScale: number;
-  chestScale: number;
-  waistScale: number;
-  hipsScale: number;
-  shouldersScale: number;
-};
-
-const DEFAULT_BODY = {
-  height: 175,
-  chest: 100,
-  waist: 85,
-  hips: 100,
-  shoulders: 48,
-};
-
-const SUIT_EASE_CM = {
-  chest: 6,
-  waist: 5,
-  hips: 6,
-  shoulders: 2,
-};
-
-function getBodyFitScaleFactors(measurements?: BodyMeasurements): ScaleFactors {
-  return {
-    heightScale: clamp((measurements?.height ?? DEFAULT_BODY.height) / DEFAULT_BODY.height, 0.85, 1.2),
-    chestScale: clamp((measurements?.chest ?? DEFAULT_BODY.chest) / DEFAULT_BODY.chest, 0.85, 1.25),
-    waistScale: clamp((measurements?.waist ?? DEFAULT_BODY.waist) / DEFAULT_BODY.waist, 0.85, 1.25),
-    hipsScale: clamp((measurements?.hips ?? DEFAULT_BODY.hips) / DEFAULT_BODY.hips, 0.85, 1.25),
-    shouldersScale: clamp((measurements?.shoulders ?? DEFAULT_BODY.shoulders) / DEFAULT_BODY.shoulders, 0.85, 1.2),
-  };
-}
-
-function getSuitEaseScaleFactors(measurements?: BodyMeasurements): ScaleFactors {
-  const chest = measurements?.chest ?? DEFAULT_BODY.chest;
-  const waist = measurements?.waist ?? DEFAULT_BODY.waist;
-  const hips = measurements?.hips ?? DEFAULT_BODY.hips;
-  const shoulders = measurements?.shoulders ?? DEFAULT_BODY.shoulders;
-
-  return {
-    heightScale: 1,
-    chestScale: clamp((chest + SUIT_EASE_CM.chest) / chest, 1, 1.12),
-    waistScale: clamp((waist + SUIT_EASE_CM.waist) / waist, 1, 1.14),
-    hipsScale: clamp((hips + SUIT_EASE_CM.hips) / hips, 1, 1.12),
-    shouldersScale: clamp((shoulders + SUIT_EASE_CM.shoulders) / shoulders, 1, 1.1),
-  };
-}
-
-function applyWarpWithScaleFactors(root: THREE.Object3D, scales: ScaleFactors): void {
-  const {
-    heightScale,
-    chestScale,
-    waistScale,
-    hipsScale,
-    shouldersScale,
-  } = scales;
-
-  root.traverse((child) => {
-    const mesh = child as THREE.Mesh;
-    if (!mesh.isMesh || !mesh.geometry || !(mesh.geometry as THREE.BufferGeometry).attributes?.position) {
-      return;
-    }
-
-    const geometry = mesh.geometry as THREE.BufferGeometry;
-    geometry.computeBoundingBox();
-    const box = geometry.boundingBox;
-    if (!box) return;
-
-    const position = geometry.attributes.position as THREE.BufferAttribute;
-    const minY = box.min.y;
-    const maxY = box.max.y;
-    const minX = box.min.x;
-    const maxX = box.max.x;
-    const minZ = box.min.z;
-    const maxZ = box.max.z;
-    const centerX = (minX + maxX) * 0.5;
-    const centerZ = (minZ + maxZ) * 0.5;
-    const heightRange = Math.max(maxY - minY, 1e-5);
-
-    for (let i = 0; i < position.count; i += 1) {
-      const x = position.getX(i);
-      const y = position.getY(i);
-      const z = position.getZ(i);
-      const yNorm = clamp((y - minY) / heightRange, 0, 1);
-
-      let girthScale = hipsScale;
-      if (yNorm > 0.76) {
-        girthScale = avg(chestScale, shouldersScale) ?? chestScale;
-      } else if (yNorm > 0.58) {
-        girthScale = waistScale;
-      } else if (yNorm > 0.43) {
-        girthScale = hipsScale;
-      }
-
-      const warpedX = centerX + (x - centerX) * girthScale;
-      const warpedY = minY + (y - minY) * heightScale;
-      const warpedZ = centerZ + (z - centerZ) * girthScale;
-
-      position.setXYZ(i, warpedX, warpedY, warpedZ);
-    }
-
-    position.needsUpdate = true;
-    geometry.computeVertexNormals();
-    geometry.computeBoundingBox();
-  });
-}
-
-function applyBodyMeasurementWarp(root: THREE.Object3D, measurements?: BodyMeasurements): void {
-  applyWarpWithScaleFactors(root, getBodyFitScaleFactors(measurements));
-}
-
-function applySuitEaseWarp(root: THREE.Object3D, measurements?: BodyMeasurements): void {
-  applyWarpWithScaleFactors(root, getSuitEaseScaleFactors(measurements));
-}
-
-function alignSuitToAvatar(avatar: THREE.Object3D, suit: THREE.Object3D): void {
-  const avatarBox = new THREE.Box3().setFromObject(avatar);
-  const suitBox = new THREE.Box3().setFromObject(suit);
-
-  const avatarSize = avatarBox.getSize(new THREE.Vector3());
-  const suitSize = suitBox.getSize(new THREE.Vector3());
-
-  if (avatarSize.length() === 0 || suitSize.length() === 0) return;
-
-  const fitScaleX = avatarSize.x / Math.max(suitSize.x, 1e-5);
-  const fitScaleY = avatarSize.y / Math.max(suitSize.y, 1e-5);
-  const fitScaleZ = avatarSize.z / Math.max(suitSize.z, 1e-5);
-
-  const fitScale = new THREE.Vector3(fitScaleX, fitScaleY, fitScaleZ).multiplyScalar(0.98);
-  suit.scale.multiply(fitScale);
-
-  const updatedSuitBox = new THREE.Box3().setFromObject(suit);
-  const updatedSuitCenter = updatedSuitBox.getCenter(new THREE.Vector3());
-  const avatarCenter = avatarBox.getCenter(new THREE.Vector3());
-
-  suit.position.add(avatarCenter.sub(updatedSuitCenter));
-}
-
-function tryAttachSuitToAvatarSkeleton(avatar: THREE.Object3D, suit: THREE.Object3D): boolean {
-  const avatarSkinned = findFirstSkinnedMesh(avatar);
-  if (!avatarSkinned || !avatarSkinned.skeleton) {
-    return false;
-  }
-
-  const avatarBonesByName = new Map<string, THREE.Bone>();
-  avatarSkinned.skeleton.bones.forEach((bone) => {
-    if (bone.name) avatarBonesByName.set(bone.name, bone);
-  });
-
-  let reboundAny = false;
-  suit.traverse((child) => {
-    const suitSkinned = child as THREE.SkinnedMesh;
-    if (!suitSkinned.isSkinnedMesh || !suitSkinned.skeleton) return;
-
-    let matched = 0;
-    const remappedBones = suitSkinned.skeleton.bones.map((bone) => {
-      if (bone.name && avatarBonesByName.has(bone.name)) {
-        matched += 1;
-        return avatarBonesByName.get(bone.name) as THREE.Bone;
-      }
-      return bone;
-    });
-
-    if (matched > 0) {
-      const remappedSkeleton = new THREE.Skeleton(
-        remappedBones,
-        suitSkinned.skeleton.boneInverses,
-      );
-      suitSkinned.bind(remappedSkeleton, suitSkinned.bindMatrix);
-      reboundAny = true;
-    }
-  });
-
-  return reboundAny;
-}
 
 async function resolveAssetUri(assetModule?: number): Promise<string | null> {
   if (typeof assetModule !== 'number') {
@@ -283,7 +83,13 @@ async function loadAvatarFromSource(uri: string): Promise<THREE.Object3D> {
   return loadGltfFromUri(uri, 'avatar GLB');
 }
 
-function normalizeAvatarToViewport(avatar: THREE.Object3D): void {
+type ViewportTransform = {
+  scale: number;
+  centerOffset: THREE.Vector3;
+  liftY: number;
+};
+
+function normalizeAvatarToViewport(avatar: THREE.Object3D): ViewportTransform {
   const box = new THREE.Box3().setFromObject(avatar);
   const center = box.getCenter(new THREE.Vector3());
   const size = box.getSize(new THREE.Vector3());
@@ -295,8 +101,16 @@ function normalizeAvatarToViewport(avatar: THREE.Object3D): void {
 
   const scale = 2 / maxDim;
   avatar.scale.setScalar(scale);
-  avatar.position.sub(center.multiplyScalar(scale));
+  const centerOffset = center.multiplyScalar(scale);
+  avatar.position.sub(centerOffset);
   avatar.position.y += 0.8;
+  return { scale, centerOffset, liftY: 0.8 };
+}
+
+function applyViewportTransform(root: THREE.Object3D, transform: ViewportTransform): void {
+  root.scale.multiplyScalar(transform.scale);
+  root.position.sub(transform.centerOffset);
+  root.position.y += transform.liftY;
 }
 
 function tintMesh(root: THREE.Object3D, color: number, opacity = 1): void {
@@ -325,7 +139,6 @@ export default function ModelViewer({
   height = 400,
   onError,
   onGestureActive,
-  measurements,
 }: ModelViewerProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -338,14 +151,9 @@ export default function ModelViewer({
   const gestureCallbackRef = useRef(onGestureActive);
   gestureCallbackRef.current = onGestureActive;
 
-  const measurementSignature = useMemo(
-    () => JSON.stringify(measurements || {}),
-    [measurements],
-  );
-
   useEffect(() => {
     setSceneKey((v) => v + 1);
-  }, [avatarAssetModule, suitAssetModule, avatarUrl, suitUrl, measurementSignature]);
+  }, [avatarAssetModule, suitAssetModule, avatarUrl, suitUrl]);
 
   const panResponder = useRef(
     PanResponder.create({
@@ -413,48 +221,24 @@ export default function ModelViewer({
     scene.add(backLight);
 
     try {
-      // Prefer runtime-generated body mesh URL; fall back to bundled avatar asset.
-      const usingGeneratedBody = Boolean(avatarUrl);
       const avatarUri = avatarUrl || (await resolveAssetUri(avatarAssetModule));
       if (!avatarUri) {
         throw new Error('Missing avatar source (bodyMeshUrl or avatar asset module)');
       }
       const avatar = await loadAvatarFromSource(avatarUri);
-      // Only apply measurement morphing for the local avatar template fallback.
-      if (!usingGeneratedBody) {
-        applyBodyMeasurementWarp(avatar, measurements);
-      }
       tintMesh(avatar, 0x4aa8ff, 0.72);
-      normalizeAvatarToViewport(avatar);
+      const viewportTransform = normalizeAvatarToViewport(avatar);
       scene.add(avatar);
 
-      // Prefer fitted suit from backend; fall back to bundled suit template.
-      const usingGeneratedSuit = Boolean(suitUrl);
       const suitUri = suitUrl || (await resolveAssetUri(suitAssetModule));
       if (!suitUri) {
         throw new Error('Missing suit source (fittedSuitUrl or suit asset module)');
       }
       const suit = await loadGltfFromUri(suitUri, 'Suit_Slim.glb');
       tintMesh(suit, 0x1e2a38, 0.95);
-      alignSuitToAvatar(avatar, suit);
-      // When no fitted suit artifact is available, apply local ease-only fallback.
-      if (!usingGeneratedSuit) {
-        applySuitEaseWarp(suit, measurements);
-      }
+      applyViewportTransform(suit, viewportTransform);
+      suit.scale.multiplyScalar(SUIT_VIEW_SCALE);
       scene.add(suit);
-
-      const suitHasSkeleton = !!findFirstSkinnedMesh(suit);
-      const boundToAvatar = tryAttachSuitToAvatarSkeleton(avatar, suit);
-      if (suitHasSkeleton && !boundToAvatar) {
-        console.warn(
-          '[ModelViewer] Suit includes skinning but avatar skeleton is unavailable or incompatible. Using static fit only.',
-        );
-      }
-      if (!suitHasSkeleton) {
-        console.warn(
-          '[ModelViewer] Suit_Slim.glb has no skeleton/morph targets, so skinning-based deformation is not possible. Applying measurement-based geometric warp fallback.',
-        );
-      }
 
       setLoading(false);
 

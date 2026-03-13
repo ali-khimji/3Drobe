@@ -273,7 +273,6 @@ export default function Preview3D() {
                     // Keep local assets as migration fallback for older scans.
                     avatarAssetModule={AVATAR_BASE_ASSET}
                     suitAssetModule={SUIT_SLIM_ASSET}
-                    measurements={scan.measurements}
                     onGestureActive={(active) => setScrollEnabled(!active)}
                   />
                 </View>

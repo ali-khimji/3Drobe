@@ -152,7 +152,9 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
     output_dir.mkdir(parents=True, exist_ok=True)
 
     mesh_path = output_dir / f"{config.scan_id}_mesh.obj"
+    posed_mesh_path = output_dir / f"{config.scan_id}_mesh_posed.obj"
     normalized_mesh_path = output_dir / f"{config.scan_id}_mesh_normalized.obj"
+    posed_normalized_mesh_path = output_dir / f"{config.scan_id}_mesh_posed_normalized.obj"
     fitted_suit_path = output_dir / f"{config.scan_id}_suit_fitted.glb"
     measurements_path = output_dir / f"{config.scan_id}_results.json"
 
@@ -161,8 +163,8 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
     fit_result = fit_body_model_romp(
         images=selected_images,
         output_mesh_path=mesh_path,
+        posed_mesh_path=posed_mesh_path,
         config=RompConfig(use_gpu=True),
-
     )
 
     if fit_result.status != "success" or fit_result.mesh_path is None:
@@ -171,12 +173,15 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
         for w in fit_result.warnings:
             print(f"[pipeline]   - {w}")
     else:
-        print(f"[pipeline] Wrote ROMP mesh to: {fit_result.mesh_path}")
+        print(f"[pipeline] Wrote primary A-pose mesh to: {fit_result.mesh_path}")
+        if posed_mesh_path.exists():
+            print(f"[pipeline] Wrote posed debug mesh to: {posed_mesh_path}")
 
     # 6.6) Mesh normalization to user height (mm)
     #       Use marker-based scale when available, otherwise fall back
     #       to the user-reported height so measurements are still produced.
     mesh_norm_result: MeshNormalizationResult | None = None
+    posed_mesh_norm_result: MeshNormalizationResult | None = None
     target_height_mm: float | None = None
     if scale_est is not None:
         target_height_mm = scale_est.user_height_mm
@@ -208,32 +213,53 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
     else:
         print("[pipeline] Mesh normalization skipped (fit or scale missing)")
 
+    if (
+        fit_result.status == "success"
+        and target_height_mm is not None
+        and posed_mesh_path.exists()
+    ):
+        posed_mesh_norm_result = normalize_mesh_to_height(
+            input_obj_path=posed_mesh_path,
+            output_obj_path=posed_normalized_mesh_path,
+            target_height_mm=target_height_mm,
+        )
+
+        if (
+            posed_mesh_norm_result.status == "success"
+            and posed_mesh_norm_result.normalized_mesh_path is not None
+        ):
+            print(
+                f"[pipeline] Wrote normalized posed mesh for measurements to: {posed_normalized_mesh_path}"
+            )
+        else:
+            print("[pipeline] WARNING: posed mesh normalization failed")
+            for w in (posed_mesh_norm_result.warnings if posed_mesh_norm_result else []):
+                print(f"[pipeline]   - {w}")
+    else:
+        print("[pipeline] Posed mesh normalization skipped (fit, scale, or posed mesh missing)")
+
     final_mesh_path = (
         normalized_mesh_path
         if (mesh_norm_result is not None and mesh_norm_result.status == "success")
         else mesh_path
     )
-
-    # 6.65) Fit garment template to the final body mesh.
-    # This currently emits a contract-stable stub artifact and metadata so backend/frontend
-    # can consume `fitted_suit` now while the real non-rigid fitter is implemented.
-    suit_fit_result: SuitFitResult = fit_suit_to_body_mesh(
-        body_mesh_path=final_mesh_path,
-        output_suit_path=fitted_suit_path,
-        measurements_mm=None,
+    final_mesh_is_normalized = bool(
+        mesh_norm_result is not None and mesh_norm_result.status == "success"
     )
-    if suit_fit_result.status == "success":
-        print(f"[pipeline] Wrote fitted suit to: {fitted_suit_path}")
-    else:
-        print("[pipeline] WARNING: suit fitting failed")
-        for w in suit_fit_result.warnings:
-            print(f"[pipeline]   - {w}")
+    measurement_mesh_path = (
+        posed_normalized_mesh_path
+        if (posed_mesh_norm_result is not None and posed_mesh_norm_result.status == "success")
+        else posed_mesh_path
+    )
+    measurement_mesh_is_normalized = bool(
+        posed_mesh_norm_result is not None and posed_mesh_norm_result.status == "success"
+    )
 
-    # 6.7) Mesh measurements (only if we have a normalized mesh)
+    # 6.7) Mesh measurements from the normalized posed mesh.
     mesh_meas_result: MeshMeasurementsResult | None = None
-    if final_mesh_path.exists() and final_mesh_path == normalized_mesh_path:
+    if measurement_mesh_path.exists() and measurement_mesh_is_normalized:
         mesh_meas_result = measure_body_circumferences_from_mesh(
-            obj_path=final_mesh_path,
+            obj_path=measurement_mesh_path,
             debug_dir=output_dir / "mesh_meas_debug",
         )
 
@@ -250,19 +276,19 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
                 f"hips={mm.get('hips_circumference_mm')}"
             )
     else:
-        print("[pipeline] Mesh measurements skipped (no normalized mesh available)")
+        print("[pipeline] Mesh measurements skipped (no normalized posed mesh available)")
 
-    # 6.75) Tailor measurements (expanded set)
+    # 6.75) Tailor measurements from the normalized posed mesh + posed joints.
     tailor_meas_result: TailorMeasurementsResult | None = None
-    if final_mesh_path.exists() and final_mesh_path == normalized_mesh_path:
+    if measurement_mesh_path.exists() and measurement_mesh_is_normalized:
         try:
-            romp_joints_xyz = fit_result.extra.get("romp_joints_xyz")
+            romp_joints_xyz = fit_result.extra.get("romp_joints_xyz_posed")
             scale_factor = None
-            if mesh_norm_result is not None:
-                scale_factor = mesh_norm_result.extra.get("scale_factor")
+            if posed_mesh_norm_result is not None:
+                scale_factor = posed_mesh_norm_result.extra.get("scale_factor")
 
             tailor_meas_result = compute_tailor_measurements_from_mesh_and_joints(
-                normalized_obj_path=final_mesh_path,
+                normalized_obj_path=measurement_mesh_path,
                 romp_joints_xyz=romp_joints_xyz,
                 scale_factor_mesh_units_to_mm=scale_factor,
                 debug_dir=output_dir / "tailor_meas_debug",
@@ -285,7 +311,7 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
         except Exception as e:
             print(f"[pipeline] WARNING: tailor measurements failed: {e}")
     else:
-        print("[pipeline] Tailor measurements skipped (no normalized mesh available)")
+        print("[pipeline] Tailor measurements skipped (no normalized posed mesh available)")
 
     # 6.8) Validation (scale + measurement sanity)
     validation: ValidationResult | None = None
@@ -371,6 +397,23 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
             "trouser_bottom_mm": t.get("trouser_bottom_circumference_mm"),
         }
 
+    # 6.9) Suit fitting from the final delivered body mesh.
+    suit_fit_result: SuitFitResult | None = None
+    if final_mesh_path.exists():
+        suit_fit_result = fit_suit_to_body_mesh(
+            body_mesh_path=final_mesh_path,
+            output_suit_path=fitted_suit_path,
+            measurements_mm=requested_meas,
+        )
+        if suit_fit_result.status == "success":
+            print(f"[pipeline] Wrote fitted suit to: {fitted_suit_path}")
+        else:
+            print("[pipeline] WARNING: suit fitting failed")
+            for w in suit_fit_result.warnings:
+                print(f"[pipeline]   - {w}")
+    else:
+        print("[pipeline] Suit fitting skipped (final mesh missing)")
+
     result_json = {
         "scan_id": config.scan_id,
         "status": result_status,
@@ -408,13 +451,27 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
                 "normalized_mesh_path": str(normalized_mesh_path),
             }
         ),
+        "measurement_mesh_normalization": (
+            None if posed_mesh_norm_result is None else {
+                "status": posed_mesh_norm_result.status,
+                "warnings": posed_mesh_norm_result.warnings,
+                "extra": posed_mesh_norm_result.extra,
+                "normalized_mesh_path": str(posed_normalized_mesh_path),
+            }
+        ),
+        "mesh_pose": fit_result.extra.get("mesh_pose"),
         "mesh_path": str(final_mesh_path),
+        "posed_mesh_path": (str(posed_mesh_path) if posed_mesh_path.exists() else None),
+        "measurement_mesh_path": (
+            str(measurement_mesh_path) if measurement_mesh_path.exists() else None
+        ),
+        "measurement_mesh_pose": "posed",
         "fitted_suit_path": (
             str(suit_fit_result.fitted_suit_path)
-            if suit_fit_result.fitted_suit_path is not None
+            if suit_fit_result is not None and suit_fit_result.fitted_suit_path is not None
             else None
         ),
-        "fit_meta": suit_fit_result.fit_meta,
+        "fit_meta": (None if suit_fit_result is None else suit_fit_result.fit_meta),
         "mesh_measurements": mesh_meas_block,
         "tailor_measurements": tailor_meas_block,
         "requested_measurements_mm": requested_meas,
@@ -425,7 +482,8 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
         },
         "notes": (
             "Pipeline completed through segmentation, scan quality, view selection, "
-            "scale estimation, body model fitting, mesh normalization, and v1 mesh measurements."
+            "scale estimation, ROMP body fitting, A-pose mesh export for delivery, "
+            "posed-mesh normalization for measurement, suit fitting, and v1 mesh measurements."
         ),
     }
 

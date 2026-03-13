@@ -1,0 +1,12 @@
+{
+  "venvPath": ".",
+  "venv": ".venv",
+  "include": [
+    "src",
+    "sitecustomize.py"
+  ],
+  "extraPaths": [
+    "src"
+  ],
+  "pythonVersion": "3.10"
+}
