@@ -162,6 +162,7 @@ __pycache__/
 src/prototypes/scanner/data/outputs/
 # Keep only the model preview image tracked
 !src/prototypes/scanner/data/outputs/mesh_preview.png
+src/prototypes/scanner/.sam2-src/
 
 # Raw scan images (large files) — REMOVE THIS if you want test images committed
 scanner/data/scans/
