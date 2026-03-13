@@ -187,7 +187,6 @@ desktop.ini
 # VS Code local settings
 .vscode/
 .vscode/*
-!.vscode/settings.json
 !.vscode/extensions.json
 
 # CocoaPods
