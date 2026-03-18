@@ -6,15 +6,18 @@ from typing import Any, Dict
 import numpy as np
 
 
-# Lower the arms from a near-T-pose to a reference A-pose that sits
-# roughly 30 degrees away from the torso in the front view.
-A_POSE_SHOULDER_ANGLE_DEG = 65.0
+# Lower the arms from a near-T-pose to a reference A-pose with the arms angled down by this amount.
+A_POSE_SHOULDER_ANGLE_DEG = 61.0
 # Bring both arms slightly in front of the torso instead of swept back.
-A_POSE_SHOULDER_FORWARD_ANGLE_DEG = 15.0
+LEFT_A_POSE_SHOULDER_FORWARD_ANGLE_DEG = 7.0
+RIGHT_A_POSE_SHOULDER_FORWARD_ANGLE_DEG = 4.0
+A_POSE_ELBOW_BEND_ANGLE_DEG = 13.0
 _SMPL_THETAS_DIM = 72
 _SMPL_BETAS_DIM = 10
 _LEFT_SHOULDER_JOINT_IDX = 16
 _RIGHT_SHOULDER_JOINT_IDX = 17
+_LEFT_ELBOW_JOINT_IDX = 18
+_RIGHT_ELBOW_JOINT_IDX = 19
 
 
 def _ensure_batch_vector(values: Any, expected_dim: int, name: str) -> np.ndarray:
@@ -31,20 +34,26 @@ def _ensure_batch_vector(values: Any, expected_dim: int, name: str) -> np.ndarra
 def build_apose_thetas(
     smpl_thetas: Any,
     shoulder_angle_deg: float = A_POSE_SHOULDER_ANGLE_DEG,
-    shoulder_forward_angle_deg: float = A_POSE_SHOULDER_FORWARD_ANGLE_DEG,
+    left_shoulder_forward_angle_deg: float = LEFT_A_POSE_SHOULDER_FORWARD_ANGLE_DEG,
+    right_shoulder_forward_angle_deg: float = RIGHT_A_POSE_SHOULDER_FORWARD_ANGLE_DEG,
+    elbow_bend_angle_deg: float = A_POSE_ELBOW_BEND_ANGLE_DEG,
 ) -> np.ndarray:
     _ensure_batch_vector(smpl_thetas, _SMPL_THETAS_DIM, "smpl_thetas")
 
     apose_thetas = np.zeros((1, _SMPL_THETAS_DIM), dtype=np.float32)
     shoulder_angle_rad = math.radians(float(shoulder_angle_deg))
-    shoulder_forward_angle_rad = math.radians(float(shoulder_forward_angle_deg))
+    left_shoulder_forward_angle_rad = math.radians(float(left_shoulder_forward_angle_deg))
+    right_shoulder_forward_angle_rad = math.radians(float(right_shoulder_forward_angle_deg))
+    elbow_bend_angle_rad = math.radians(float(elbow_bend_angle_deg))
 
     # The shoulder Y axes are mirrored, so we use opposite signs to swing
     # both arms slightly forward in the global frame.
-    apose_thetas[0, _LEFT_SHOULDER_JOINT_IDX * 3 + 1] = -shoulder_forward_angle_rad
+    apose_thetas[0, _LEFT_SHOULDER_JOINT_IDX * 3 + 1] = -left_shoulder_forward_angle_rad
     apose_thetas[0, _LEFT_SHOULDER_JOINT_IDX * 3 + 2] = -shoulder_angle_rad
-    apose_thetas[0, _RIGHT_SHOULDER_JOINT_IDX * 3 + 1] = shoulder_forward_angle_rad
+    apose_thetas[0, _RIGHT_SHOULDER_JOINT_IDX * 3 + 1] = right_shoulder_forward_angle_rad
     apose_thetas[0, _RIGHT_SHOULDER_JOINT_IDX * 3 + 2] = shoulder_angle_rad
+    apose_thetas[0, _LEFT_ELBOW_JOINT_IDX * 3 + 1] = -elbow_bend_angle_rad
+    apose_thetas[0, _RIGHT_ELBOW_JOINT_IDX * 3 + 1] = elbow_bend_angle_rad
 
     return apose_thetas
 
@@ -53,7 +62,9 @@ def generate_apose_from_romp_output(
     best: Dict[str, Any],
     smpl_model: Any,
     shoulder_angle_deg: float = A_POSE_SHOULDER_ANGLE_DEG,
-    shoulder_forward_angle_deg: float = A_POSE_SHOULDER_FORWARD_ANGLE_DEG,
+    left_shoulder_forward_angle_deg: float = LEFT_A_POSE_SHOULDER_FORWARD_ANGLE_DEG,
+    right_shoulder_forward_angle_deg: float = RIGHT_A_POSE_SHOULDER_FORWARD_ANGLE_DEG,
+    elbow_bend_angle_deg: float = A_POSE_ELBOW_BEND_ANGLE_DEG,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     try:
         import torch
@@ -69,7 +80,9 @@ def generate_apose_from_romp_output(
     apose_thetas_np = build_apose_thetas(
         smpl_thetas,
         shoulder_angle_deg=shoulder_angle_deg,
-        shoulder_forward_angle_deg=shoulder_forward_angle_deg,
+        left_shoulder_forward_angle_deg=left_shoulder_forward_angle_deg,
+        right_shoulder_forward_angle_deg=right_shoulder_forward_angle_deg,
+        elbow_bend_angle_deg=elbow_bend_angle_deg,
     )
 
     device = getattr(smpl_model.v_template, "device", None)

@@ -11,7 +11,8 @@ from .image_loader import LoadedImage
 from .mesh_io import write_obj
 from .smpl_reposing import (
     A_POSE_SHOULDER_ANGLE_DEG,
-    A_POSE_SHOULDER_FORWARD_ANGLE_DEG,
+    LEFT_A_POSE_SHOULDER_FORWARD_ANGLE_DEG,
+    RIGHT_A_POSE_SHOULDER_FORWARD_ANGLE_DEG,
     generate_apose_from_romp_output,
 )
 
@@ -207,7 +208,8 @@ def fit_body_model_romp(
         "backend": "simple-romp",
         "mesh_pose": "a_pose",
         "a_pose_shoulder_angle_deg": A_POSE_SHOULDER_ANGLE_DEG,
-        "a_pose_shoulder_forward_angle_deg": A_POSE_SHOULDER_FORWARD_ANGLE_DEG,
+        "left_a_pose_shoulder_forward_angle_deg": LEFT_A_POSE_SHOULDER_FORWARD_ANGLE_DEG,
+        "right_a_pose_shoulder_forward_angle_deg": RIGHT_A_POSE_SHOULDER_FORWARD_ANGLE_DEG,
     }
 
     if len(images) == 0:
@@ -295,7 +297,8 @@ def fit_body_model_romp(
                 best,
                 romp_model.smpl_parser.smpl_model,
                 shoulder_angle_deg=A_POSE_SHOULDER_ANGLE_DEG,
-                shoulder_forward_angle_deg=A_POSE_SHOULDER_FORWARD_ANGLE_DEG,
+                left_shoulder_forward_angle_deg=LEFT_A_POSE_SHOULDER_FORWARD_ANGLE_DEG,
+                right_shoulder_forward_angle_deg=RIGHT_A_POSE_SHOULDER_FORWARD_ANGLE_DEG,
             )
         except Exception as e:
             return BodyModelFitResult(

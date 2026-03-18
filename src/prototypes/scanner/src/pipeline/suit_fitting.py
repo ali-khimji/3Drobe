@@ -108,6 +108,10 @@ def _scale_matrix(scale: float) -> np.ndarray:
     return transform
 
 
+def _alignment_back_offset_z() -> float:
+    return float(os.environ.get("SUIT_FIT_ALIGNMENT_BACK_OFFSET_Z_MM", "-12.0"))
+
+
 def _torso_vertices(vertices: np.ndarray) -> np.ndarray:
     mins = vertices.min(axis=0)
     maxs = vertices.max(axis=0)
@@ -446,10 +450,12 @@ def _align_template_to_body(
     mesh.apply_scale(height_scale)
     transform = _scale_matrix(height_scale) @ transform
 
-    # First align the feet plane and the back-of-head anchor.
+    # First align the feet plane and a stable torso anchor. Using torso-derived
+    # anchors consistently avoids the head/upper-back anchor fighting the
+    # torso-based yaw and ICP refinement steps below.
     scaled_min, scaled_max = mesh.bounds.copy()
-    scaled_center_xz = _head_back_anchor_xz(np.asarray(mesh.vertices))
-    body_center_xz = _head_back_anchor_xz(np.asarray(target_mesh.vertices))
+    scaled_center_xz = _torso_anchor_xz(np.asarray(mesh.vertices))
+    body_center_xz = _torso_anchor_xz(np.asarray(target_mesh.vertices))
     initial_translation = np.array(
         [
             body_center_xz[0] - scaled_center_xz[0],
@@ -461,11 +467,14 @@ def _align_template_to_body(
     mesh.apply_translation(initial_translation)
     transform = _translation_matrix(initial_translation) @ transform
 
-    # Match the back profile after the coarse anchor so the template does not
-    # sit forward of the scanned body in side view.
-    body_back_z = _back_profile_anchor_z(np.asarray(target_mesh.vertices))
-    mesh_back_z = _back_profile_anchor_z(np.asarray(mesh.vertices))
-    back_plane_translation = np.array([0.0, 0.0, body_back_z - mesh_back_z], dtype=np.float64)
+    # Match a torso back-plane anchor so the template does not sit forward of
+    # the scanned body in side view.
+    body_back_z = _torso_back_plane_z(np.asarray(target_mesh.vertices))
+    mesh_back_z = _torso_back_plane_z(np.asarray(mesh.vertices))
+    back_plane_translation = np.array(
+        [0.0, 0.0, body_back_z - mesh_back_z + _alignment_back_offset_z()],
+        dtype=np.float64,
+    )
     mesh.apply_translation(back_plane_translation)
     transform = _translation_matrix(back_plane_translation) @ transform
 
@@ -489,9 +498,9 @@ def _align_template_to_body(
         @ transform
     )
 
-    # Re-anchor after rotation to keep feet/head vertically aligned.
+    # Re-anchor after rotation to keep the feet plane and torso anchor aligned.
     rotated_min, _ = mesh.bounds.copy()
-    rotated_center_xz = _head_back_anchor_xz(np.asarray(mesh.vertices))
+    rotated_center_xz = _torso_anchor_xz(np.asarray(mesh.vertices))
     reanchor_translation = np.array(
         [
             body_center_xz[0] - rotated_center_xz[0],
@@ -503,9 +512,9 @@ def _align_template_to_body(
     mesh.apply_translation(reanchor_translation)
     transform = _translation_matrix(reanchor_translation) @ transform
 
-    rotated_back_z = _back_profile_anchor_z(np.asarray(mesh.vertices))
+    rotated_back_z = _torso_back_plane_z(np.asarray(mesh.vertices))
     back_plane_retranslation = np.array(
-        [0.0, 0.0, body_back_z - rotated_back_z],
+        [0.0, 0.0, body_back_z - rotated_back_z + _alignment_back_offset_z()],
         dtype=np.float64,
     )
     mesh.apply_translation(back_plane_retranslation)
@@ -530,7 +539,7 @@ def _align_template_to_body(
         transform = _translation_matrix(icp_translation) @ transform
 
         icp_min, _ = mesh.bounds.copy()
-        icp_center_xz = _head_back_anchor_xz(np.asarray(mesh.vertices))
+        icp_center_xz = _torso_anchor_xz(np.asarray(mesh.vertices))
         icp_reanchor_translation = np.array(
             [
                 body_center_xz[0] - icp_center_xz[0],
@@ -542,9 +551,9 @@ def _align_template_to_body(
         mesh.apply_translation(icp_reanchor_translation)
         transform = _translation_matrix(icp_reanchor_translation) @ transform
 
-        icp_back_z = _back_profile_anchor_z(np.asarray(mesh.vertices))
+        icp_back_z = _torso_back_plane_z(np.asarray(mesh.vertices))
         icp_back_retranslation = np.array(
-            [0.0, 0.0, body_back_z - icp_back_z],
+            [0.0, 0.0, body_back_z - icp_back_z + _alignment_back_offset_z()],
             dtype=np.float64,
         )
         mesh.apply_translation(icp_back_retranslation)
@@ -844,18 +853,18 @@ def _derive_suit_region_scales(
 
     band_scale = band_scale * (1.0 + 0.006 * shoulder_ease)
     width_scale = width_scale * (
-        1.0 + 0.012 * shoulder_ease + 0.016 * lower_torso_ease + 0.010 * leg_ease
+        1.0 + 0.012 * shoulder_ease + 0.50 * lower_torso_ease + 0.02 * leg_ease
     )
     depth_scale = depth_scale * (
         1.0
         + 0.026 * shoulder_ease
         + 0.028 * upper_back_ease
-        + 0.020 * lower_torso_ease
-        + 0.012 * leg_ease
+        + 0.5 * lower_torso_ease
+        + 0.020 * leg_ease
     )
     band_scale = np.clip(band_scale * ease, 1.00, 1.10)
-    width_scale = np.clip(width_scale * ease, 0.98, 1.21)
-    depth_scale = np.clip(depth_scale * ease, 1.00, 1.13)
+    width_scale = np.clip(width_scale * ease, 0.98, 1.25)
+    depth_scale = np.clip(depth_scale * ease, 1.00, 1.23)
 
     shift_limit = np.maximum(base["radius"] * 0.12, 4.0)
     center_shift_x = np.clip(warped["center_x"] - base["center_x"], -shift_limit, shift_limit)
@@ -910,19 +919,13 @@ def _apply_region_scales_to_suit(
     source_height = float(region_scales.get("source_height", max(maxs[1] - mins[1], 1e-6)))
     y_norm = np.clip((verts[:, 1] - source_min_y) / source_height, 0.0, 1.0)
     band_y = region_scales["y_norm"]
-    scale = np.interp(y_norm, band_y, region_scales["scale"])
     scale_x = np.interp(y_norm, band_y, region_scales["scale_x"])
     scale_z = np.interp(y_norm, band_y, region_scales["scale_z"])
     shift_x = np.interp(y_norm, band_y, region_scales["center_shift_x"])
     shift_z = np.interp(y_norm, band_y, region_scales["center_shift_z"])
     delta_y = np.interp(y_norm, band_y, region_scales["delta_y"])
-    hip_damp = 1.0 - 0.72 * np.exp(-((y_norm - 0.52) / 0.12) ** 2)
-    shift_x = shift_x * hip_damp
-    shift_z = shift_z * hip_damp
     radial_x = np.abs(verts[:, 0] - center_x)
     shoulder_focus = np.exp(-((y_norm - 0.84) / 0.07) ** 2)
-    upper_torso_focus = np.exp(-((y_norm - 0.70) / 0.18) ** 2)
-    hip_back_focus = np.exp(-((y_norm - 0.46) / 0.15) ** 2)
     lower_torso_focus = np.exp(-((y_norm - 0.40) / 0.14) ** 2)
     leg_focus = np.exp(-((y_norm - 0.20) / 0.16) ** 2)
     outer_shoulder_bias = np.clip(
@@ -931,8 +934,8 @@ def _apply_region_scales_to_suit(
         1.0,
     )
     shoulder_cap_ease = shoulder_focus * (0.35 + 0.65 * outer_shoulder_bias)
-    combined_x_scale = 1.0 + ((scale * scale_x) - 1.0) * 0.95
-    combined_z_scale = 1.0 + ((scale * scale_z) - 1.0) * 0.80
+    combined_x_scale = scale_x
+    combined_z_scale = scale_z
     lower_torso_ease = lower_torso_focus * (0.45 + 0.55 * np.clip(radial_x / max(np.percentile(radial_x, 75), 1e-6), 0.0, 1.0))
     leg_side_ease = leg_focus * np.clip(radial_x / max(np.percentile(radial_x, 72), 1e-6), 0.0, 1.0)
     combined_x_scale = combined_x_scale * (
@@ -941,65 +944,14 @@ def _apply_region_scales_to_suit(
     combined_z_scale = combined_z_scale * (
         1.0 + 0.032 * shoulder_cap_ease + 0.018 * lower_torso_ease + 0.014 * leg_side_ease
     )
-    verts[:, 0] = center_x + (verts[:, 0] - center_x) * combined_x_scale + shift_x * 0.08
-    verts[:, 2] = center_z + (verts[:, 2] - center_z) * combined_z_scale + shift_z * 0.06
-    back_span = max(center_z - mins[2], 1e-6)
+    verts[:, 0] = center_x + (verts[:, 0] - center_x) * combined_x_scale + shift_x
+    verts[:, 2] = center_z + (verts[:, 2] - center_z) * combined_z_scale + shift_z
     depth_span = max(maxs[2] - mins[2], 1e-6)
-    backness = np.clip((center_z - verts[:, 2]) / back_span, 0.0, 1.0)
-    verts[:, 2] = verts[:, 2] - depth_span * (
-        0.034 * backness * upper_torso_focus
-        + 0.030 * backness * hip_back_focus
-        + 0.012 * backness * shoulder_focus
-        + 0.014 * backness * lower_torso_focus
-        + 0.010 * backness * leg_focus
-    )
     shoulder_lift = depth_span * 0.022 * shoulder_cap_ease
     verts[:, 1] = verts[:, 1] + shoulder_lift
     verts[:, 1] = verts[:, 1] + delta_y
     mesh.vertices = verts
     return mesh
-
-
-def _apply_clearance_to_suit(
-    suit_mesh: trimesh.Trimesh,
-    body_ref_vertices: np.ndarray,
-    chunk_size: int,
-) -> tuple[trimesh.Trimesh, float, int]:
-    mesh = suit_mesh.copy()
-    fitted_vertices = mesh.vertices.copy()
-    s2b_idx, s2b_dist2 = _knn_indices(
-        fitted_vertices, body_ref_vertices, k=1, chunk_size=chunk_size
-    )
-    nearest_body = body_ref_vertices[s2b_idx[:, 0]]
-    vec = fitted_vertices - nearest_body
-    dist = np.sqrt(np.maximum(s2b_dist2[:, 0], 1e-10))
-    # Keep a visible garment gap so the fitted suit reads as tailored rather than skinned-on.
-    min_clearance = float(np.clip(np.percentile(dist, 20) * 0.30, 2.0, 12.0))
-    mins = fitted_vertices.min(axis=0)
-    maxs = fitted_vertices.max(axis=0)
-    height = max(maxs[1] - mins[1], 1e-6)
-    y_norm = np.clip((fitted_vertices[:, 1] - mins[1]) / height, 0.0, 1.0)
-    radial_x = np.abs(fitted_vertices[:, 0] - (mins[0] + maxs[0]) * 0.5)
-    radial_threshold = np.percentile(radial_x, 68)
-    arm_like = (radial_x >= radial_threshold) & (y_norm >= 0.34) & (y_norm <= 0.78)
-    arm_min_clearance = min_clearance * 1.8
-    too_close = dist < min_clearance
-    too_close = too_close | (arm_like & (dist < arm_min_clearance))
-    adjusted = int(np.sum(too_close))
-    if adjusted:
-        push_dir = vec[too_close]
-        norms = np.linalg.norm(push_dir, axis=1, keepdims=True)
-        push_dir = push_dir / np.maximum(norms, 1e-8)
-        clearance_target = np.where(
-            arm_like[too_close],
-            arm_min_clearance,
-            min_clearance,
-        )
-        push_amt = (clearance_target - dist[too_close])[:, None]
-        fitted_vertices[too_close] += push_dir * push_amt
-        mesh.vertices = fitted_vertices
-    return mesh, min_clearance, adjusted
-
 
 def fit_suit_to_body_mesh(
     body_mesh_path: Path,
@@ -1103,15 +1055,6 @@ def fit_suit_to_body_mesh(
         aligned_suit = suit_template.copy()
         aligned_suit.apply_transform(avatar_alignment_transform)
         fitted_suit = _apply_region_scales_to_suit(aligned_suit, region_scales)
-        fitted_suit, min_clearance, adjusted_vertices = _apply_clearance_to_suit(
-            fitted_suit,
-            body_ref_v,
-            chunk_size=knn_chunk_size,
-        )
-        if adjusted_vertices:
-            warnings.append(
-                f"Applied anti-penetration pass to {adjusted_vertices} suit vertices."
-            )
 
         output_suit_path.parent.mkdir(parents=True, exist_ok=True)
         fitted_suit.export(output_suit_path)
@@ -1140,7 +1083,7 @@ def fit_suit_to_body_mesh(
         fit_meta["num_suit_vertices"] = int(np.asarray(fitted_suit.vertices).shape[0])
         fit_meta["num_body_ref_vertices"] = int(body_ref_v.shape[0])
         fit_meta["num_suit_quality_vertices"] = int(suit_quality_v.shape[0])
-        fit_meta["min_clearance"] = min_clearance
+        fit_meta["min_clearance"] = median_clearance
         fit_meta["alignment"] = alignment_meta
         fit_meta["suit_alignment"] = {
             "strategy": "avatar_alignment_transform_plus_avatar_warp_transfer",
