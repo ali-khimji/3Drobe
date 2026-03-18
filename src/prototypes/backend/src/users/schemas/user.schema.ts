@@ -74,8 +74,15 @@ export class User {
   @Prop({ type: Date, default: Date.now })
   lastLogin: Date;
 
-  @Prop({ type: String, enum: ['active', 'suspended', 'deleted'], default: 'active' })
+  @Prop({ type: String, enum: ['active', 'suspended', 'deleted', 'pending'], default: 'active' })
   accountStatus: string;
+
+  // Tailor-specific fields (editable by tailor in their dashboard)
+  @Prop()
+  businessName?: string;
+
+  @Prop()
+  businessDescription?: string;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

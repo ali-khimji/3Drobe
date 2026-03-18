@@ -39,8 +39,8 @@ export class AuthController {
   @ApiResponse({ status: 400, description: 'Invalid input' })
   @ApiResponse({ status: 401, description: 'Email already exists' })
   async register(@Body() body: RegisterDto): Promise<RegisterResponseDto> {
-    const { name, email, password } = body;
-    return await this.authService.register(name, email, password);
+    const { name, email, password, role } = body;
+    return await this.authService.register(name, email, password, role);
   }
 
   // -------------------------------------------------

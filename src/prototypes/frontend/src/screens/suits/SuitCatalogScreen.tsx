@@ -18,6 +18,7 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../../navigation/types';
 import { colors, spacing, typography, borderRadius } from '../../styles/theme';
 import { suitsService, Suit } from '../../services/suitsService';
+import { recommendationsService, RecommendationSuit } from '../../services/recommendationsService';
 import { showAlert } from '../../utils/platform';
 
 type SuitCatalogScreenNavigationProp = StackNavigationProp<RootStackParamList, 'SuitCatalog'>;
@@ -88,14 +89,81 @@ const SuitCard: React.FC<{
   );
 };
 
+const toSuitFallback = (rec: RecommendationSuit): Suit => ({
+  _id: rec._id,
+  tailorId: '',
+  name: rec.name,
+  description: '',
+  basePrice: rec.basePrice,
+  category: rec.category as Suit['category'],
+  images: [],
+  availableFabrics: [],
+  availableStyles: [],
+  availableColors: [],
+  customizationOptions: {
+    lapelTypes: [],
+    buttonStyles: [],
+    pocketStyles: [],
+    ventTypes: [],
+    liningOptions: [],
+  },
+  isActive: true,
+  orderCount: 0,
+  tags: rec.occasions || [],
+  createdAt: '',
+  updatedAt: '',
+});
+
+type SortOption = 'price' | 'newest' | 'popular';
+type OccasionFilter = 'wedding' | 'business' | 'casual' | 'formal' | 'all';
+type StyleFilter = 'slim-fit' | 'regular' | 'classic' | 'all';
+
 const SuitCatalogScreen: React.FC = () => {
   const navigation = useNavigation<SuitCatalogScreenNavigationProp>();
   const [selectedSuit, setSelectedSuit] = useState<Suit | null>(null);
-  const [suits, setSuits] = useState<Suit[]>([]);
+  const [allSuits, setAllSuits] = useState<Suit[]>([]);
+  const [sourceSuits, setSourceSuits] = useState<Suit[]>([]);
+  const [filteredSuits, setFilteredSuits] = useState<Suit[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingRecommendations, setLoadingRecommendations] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [sortBy, setSortBy] = useState<SortOption>('popular');
+  const [occasionFilter, setOccasionFilter] = useState<OccasionFilter>('all');
+  const [styleFilter, setStyleFilter] = useState<StyleFilter>('all');
 
   const hasScanned = true; // TODO: Check if user has scanned measurements
+
+  // Apply filters and sorting
+  useEffect(() => {
+    let filtered = [...sourceSuits];
+
+    // Apply style filter
+    if (styleFilter !== 'all') {
+      filtered = filtered.filter(suit => {
+        const styles = suit.availableStyles || [];
+        return styles.some(s => s.name?.toLowerCase().includes(styleFilter.replace('-', ' ')));
+      });
+    }
+
+    // Apply sorting
+    switch (sortBy) {
+      case 'price':
+        filtered.sort((a, b) => a.basePrice - b.basePrice);
+        break;
+      case 'newest':
+        filtered.sort((a, b) => {
+          const dateA = new Date(a.createdAt || 0).getTime();
+          const dateB = new Date(b.createdAt || 0).getTime();
+          return dateB - dateA;
+        });
+        break;
+      case 'popular':
+      default:
+        break;
+    }
+
+    setFilteredSuits(filtered);
+  }, [sourceSuits, sortBy, styleFilter]);
 
   const fetchSuits = async () => {
     try {
@@ -103,7 +171,8 @@ const SuitCatalogScreen: React.FC = () => {
       if (result.success && result.data) {
         // Filter to only show active suits
         const activeSuits = result.data.suits.filter((suit: Suit) => suit.isActive);
-        setSuits(activeSuits);
+        setAllSuits(activeSuits);
+        setSourceSuits(activeSuits);
       } else {
         showAlert('Error', result.error?.message || 'Failed to load suits');
       }
@@ -120,6 +189,44 @@ const SuitCatalogScreen: React.FC = () => {
       fetchSuits();
     }, [])
   );
+
+  useEffect(() => {
+    const loadRecommendedSource = async () => {
+      if (occasionFilter !== 'all') {
+        setLoadingRecommendations(true);
+        const res = await recommendationsService.getByOccasion(occasionFilter, 50);
+        if (res.success && res.data) {
+          const merged = res.data.suits.map((rec) =>
+            allSuits.find((s) => s._id === rec._id) || toSuitFallback(rec),
+          );
+          setSourceSuits(merged);
+        } else {
+          setSourceSuits(allSuits);
+        }
+        setLoadingRecommendations(false);
+        return;
+      }
+
+      if (sortBy === 'popular') {
+        setLoadingRecommendations(true);
+        const res = await recommendationsService.getPopular(50);
+        if (res.success && res.data) {
+          const merged = res.data.suits.map((rec) =>
+            allSuits.find((s) => s._id === rec._id) || toSuitFallback(rec),
+          );
+          setSourceSuits(merged);
+        } else {
+          setSourceSuits(allSuits);
+        }
+        setLoadingRecommendations(false);
+        return;
+      }
+
+      setSourceSuits(allSuits);
+    };
+
+    loadRecommendedSource();
+  }, [occasionFilter, sortBy, allSuits]);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -182,21 +289,98 @@ const SuitCatalogScreen: React.FC = () => {
                 />
               }
             >
+              {loadingRecommendations && (
+                <View style={styles.recommendationLoading}
+                >
+                  <ActivityIndicator size="small" color={colors.primary} />
+                  <Text style={styles.recommendationLoadingText}>Loading recommendations...</Text>
+                </View>
+              )}
+              {/* Sort Dropdown */}
+              <View style={styles.sortContainer}>
+                <Text style={styles.filterLabel}>Sort by:</Text>
+                <View style={styles.sortOptions}>
+                  {(['price', 'newest', 'popular'] as SortOption[]).map((option) => (
+                    <TouchableOpacity
+                      key={option}
+                      onPress={() => setSortBy(option)}
+                      style={[styles.sortChip, sortBy === option && styles.sortChipActive]}
+                    >
+                      <Text style={[styles.sortChipText, sortBy === option && styles.sortChipTextActive]}>
+                        {option.charAt(0).toUpperCase() + option.slice(1)}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+
+              {/* Occasion Filter */}
+              <View style={styles.filterSection}>
+                <Text style={styles.filterLabel}>Occasion:</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterChips}>
+                  {(['all', 'wedding', 'business', 'casual', 'formal'] as OccasionFilter[]).map((occasion) => (
+                    <TouchableOpacity
+                      key={occasion}
+                      onPress={() => setOccasionFilter(occasion)}
+                      style={[
+                        styles.filterChip,
+                        occasionFilter === occasion && styles.filterChipActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.filterChipText,
+                          occasionFilter === occasion && styles.filterChipTextActive,
+                        ]}
+                      >
+                        {occasion.charAt(0).toUpperCase() + occasion.slice(1)}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+
+              {/* Style Filter */}
+              <View style={styles.filterSection}>
+                <Text style={styles.filterLabel}>Style:</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterChips}>
+                  {(['all', 'slim-fit', 'regular', 'classic'] as StyleFilter[]).map((style) => (
+                    <TouchableOpacity
+                      key={style}
+                      onPress={() => setStyleFilter(style)}
+                      style={[
+                        styles.filterChip,
+                        styleFilter === style && styles.filterChipActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.filterChipText,
+                          styleFilter === style && styles.filterChipTextActive,
+                        ]}
+                      >
+                        {style.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+
               {/* Instructions */}
               <Text style={styles.instructions}>
                 Select a suit style to customize and order
               </Text>
 
-              {suits.length === 0 ? (
+              {filteredSuits.length === 0 ? (
                 <View style={styles.emptyContainer}>
                   <Ionicons name="shirt-outline" size={48} color={colors.textMuted} />
-                  <Text style={styles.emptyText}>No suits available yet</Text>
-                  <Text style={styles.emptySubtext}>Check back later for new styles</Text>
+                  <Text style={styles.emptyText}>No suits found</Text>
+                  <Text style={styles.emptySubtext}>Try adjusting your filters</Text>
                 </View>
               ) : (
                 /* Suit Grid */
                 <View style={styles.suitsGrid}>
-                  {suits.map((suit) => (
+                  {filteredSuits.map((suit) => (
                     <SuitCard
                       key={suit._id}
                       suit={suit}
@@ -308,6 +492,84 @@ const styles = StyleSheet.create({
     fontSize: typography.md,
     textAlign: 'center',
     marginBottom: spacing.lg,
+  },
+  filterLabel: {
+    color: colors.text,
+    fontSize: typography.md,
+    fontWeight: '600',
+    marginBottom: spacing.sm,
+  },
+  sortContainer: {
+    marginBottom: spacing.lg,
+  },
+  sortOptions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  sortChip: {
+    flex: 1,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    alignItems: 'center',
+  },
+  sortChipActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
+  },
+  sortChipText: {
+    color: colors.textSecondary,
+    fontSize: typography.sm,
+    fontWeight: '500',
+  },
+  sortChipTextActive: {
+    color: '#fff',
+  },
+  filterSection: {
+    marginBottom: spacing.lg,
+  },
+  filterChips: {
+    marginTop: spacing.sm,
+  },
+  recommendationLoading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    padding: spacing.sm,
+    marginBottom: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+  },
+  recommendationLoadingText: {
+    color: colors.textSecondary,
+    fontSize: typography.sm,
+  },
+  filterChip: {
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: borderRadius.full,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    marginRight: spacing.sm,
+  },
+  filterChipActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
+  },
+  filterChipText: {
+    color: colors.textSecondary,
+    fontSize: typography.sm,
+    fontWeight: '500',
+  },
+  filterChipTextActive: {
+    color: '#fff',
   },
   emptyContainer: {
     flex: 1,

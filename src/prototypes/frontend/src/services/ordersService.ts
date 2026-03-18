@@ -67,6 +67,13 @@ export interface SuitInfo {
 
 export type OrderStatus = 'pending' | 'confirmed' | 'in-progress' | 'ready' | 'completed' | 'cancelled';
 
+export interface StatusHistoryItem {
+  status: OrderStatus;
+  changedAt: string;
+  changedBy?: string;
+  notes?: string;
+}
+
 export interface Order {
   _id: string;
   customerId: string;
@@ -90,6 +97,7 @@ export interface Order {
   customerNotes?: string;
   cancelledAt?: string;
   cancellationReason?: string;
+  statusHistory?: StatusHistoryItem[];
   createdAt: string;
   updatedAt: string;
 }
@@ -143,14 +151,26 @@ export const ordersService = {
     });
   },
 
-  // Tailor: Get incoming orders
-  async getTailorOrders(status?: OrderStatus): Promise<ApiResult<Order[]>> {
+  // Tailor: Get incoming orders with filtering and pagination
+  async getTailorOrders(params?: {
+    status?: OrderStatus;
+    page?: number;
+    limit?: number;
+    customerName?: string;
+    startDate?: string; // ISO date string
+    endDate?: string; // ISO date string
+  }): Promise<ApiResult<OrdersListResponse>> {
     const queryParams = new URLSearchParams();
-    if (status) queryParams.append('status', status);
+    if (params?.status) queryParams.append('status', params.status);
+    if (params?.page) queryParams.append('page', params.page.toString());
+    if (params?.limit) queryParams.append('limit', params.limit.toString());
+    if (params?.customerName) queryParams.append('customerName', params.customerName);
+    if (params?.startDate) queryParams.append('startDate', params.startDate);
+    if (params?.endDate) queryParams.append('endDate', params.endDate);
     
     const queryString = queryParams.toString();
     const endpoint = `/orders/tailor/incoming${queryString ? `?${queryString}` : ''}`;
-    return apiRequest<Order[]>(endpoint);
+    return apiRequest<OrdersListResponse>(endpoint);
   },
 
   // Tailor: Update order status

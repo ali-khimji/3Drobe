@@ -6,13 +6,15 @@ import {
   ScrollView,
   StatusBar,
   useWindowDimensions,
+  TouchableOpacity,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation/RootNavigator';
 import { useAuth } from '../context/AuthContext';
+import { Ionicons } from '@expo/vector-icons';
 import SuitAnimation from '../components/animations/SuitAnimation';
 import { 
   MenuCard, 
@@ -21,6 +23,9 @@ import {
   AppVersion 
 } from '../components/dashboard/DashboardComponents';
 import { colors, spacing, borderRadius } from '../styles/theme';
+import { recommendationsService, RecommendationSuit } from '../services/recommendationsService';
+import { notificationsService } from '../services/notificationsService';
+import { getMyScans, Scan } from '../services/scanService';
 
 type HomeScreenNavigationProp = StackNavigationProp<RootStackParamList, 'Home'>;
 
@@ -30,15 +35,66 @@ export default function HomeScreen() {
   const { width } = useWindowDimensions();
   const isWideScreen = width > 500;
   
-  // TODO: This should come from backend/context - placeholder for now
   const [hasScan, setHasScan] = useState(false);
+  const [latestScan, setLatestScan] = useState<Scan | null>(null);
+  const [recommendedSuits, setRecommendedSuits] = useState<RecommendationSuit[]>([]);
+  const [recommendationsTitle, setRecommendationsTitle] = useState('Recommended for You');
+  const [recommendationsLoading, setRecommendationsLoading] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
 
-  // Placeholder function to check if user has a scan
-  useEffect(() => {
-    // TODO: Fetch from backend
-    // For now, we'll simulate no scan
+  const fetchScanStatus = async () => {
+    const result = await getMyScans();
+    if (result.success && result.data?.scans) {
+      const scans = result.data.scans;
+      setLatestScan(scans.length > 0 ? scans[0] : null);
+      setHasScan(scans.some((scan) => scan.status === 'completed'));
+      return;
+    }
+
+    setLatestScan(null);
     setHasScan(false);
-  }, []);
+  };
+
+  const fetchRecommendations = async () => {
+    setRecommendationsLoading(true);
+    const bestFit = await recommendationsService.getBestFit(5);
+    if (bestFit.success && bestFit.data?.recommendations?.length) {
+      setRecommendedSuits(bestFit.data.recommendations.map((r) => r.suit));
+      setRecommendationsTitle('Recommended for You');
+      setRecommendationsLoading(false);
+      return;
+    }
+
+    const popular = await recommendationsService.getPopular(5);
+    if (popular.success && popular.data?.suits?.length) {
+      setRecommendedSuits(popular.data.suits);
+      setRecommendationsTitle('Popular Suits');
+    }
+    setRecommendationsLoading(false);
+  };
+
+  const fetchUnreadCount = async () => {
+    const result = await notificationsService.getUnreadCount();
+    if (result.success && typeof result.data?.unreadCount === 'number') {
+      setUnreadCount(result.data.unreadCount);
+    }
+  };
+
+  useFocusEffect(
+    React.useCallback(() => {
+      fetchScanStatus();
+      fetchRecommendations();
+      fetchUnreadCount();
+    }, [])
+  );
+
+  const statusText = hasScan
+    ? 'Your 3D body scan is ready!'
+    : latestScan?.status === 'processing' || latestScan?.status === 'uploaded'
+      ? 'Your scan is processing now.'
+      : latestScan?.status === 'failed'
+        ? 'Your latest scan failed. Please rescan.'
+        : 'No body scan yet. Start your first scan!';
 
   return (
     <View style={styles.container}>
@@ -68,7 +124,17 @@ export default function HomeScreen() {
         </View>
 
         {/* Status Card for scan status */}
-        <View style={styles.statusCard}>
+        <TouchableOpacity
+          style={styles.statusCard}
+          onPress={() => {
+            if (latestScan?.status === 'completed') {
+              navigation.navigate('Preview3D', { scanId: latestScan.id });
+            } else if (!hasScan) {
+              navigation.navigate('ScanTips');
+            }
+          }}
+          activeOpacity={0.7}
+        >
           <LinearGradient
             colors={[hasScan ? '#2ecc7120' : '#ff444420', 'transparent']}
             style={styles.statusGradient}
@@ -81,12 +147,42 @@ export default function HomeScreen() {
               </Text>
             </View>
             <Text style={styles.statusText}>
-              {hasScan 
-                ? "Your 3D body scan is ready!" 
-                : "No body scan yet. Start your first scan!"}
+              {statusText}
             </Text>
+            <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
           </LinearGradient>
-        </View>
+        </TouchableOpacity>
+
+        {/* Recommendations */}
+        <SectionTitle title={recommendationsTitle} style={styles.sectionTitle} />
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.recommendationsContainer}
+        >
+          {recommendationsLoading ? (
+            <View style={styles.recommendationLoading}>
+              <Text style={styles.recommendationLoadingText}>Loading...</Text>
+            </View>
+          ) : (
+            recommendedSuits.map((suit) => (
+              <TouchableOpacity
+                key={suit._id}
+                style={styles.recommendationCard}
+                onPress={() => navigation.navigate('SuitDetail', { suitId: suit._id })}
+              >
+                <Text style={styles.recommendationName} numberOfLines={1}>{suit.name}</Text>
+                <Text style={styles.recommendationCategory}>{suit.category}</Text>
+                <Text style={styles.recommendationPrice}>${suit.basePrice}</Text>
+              </TouchableOpacity>
+            ))
+          )}
+          {!recommendationsLoading && recommendedSuits.length === 0 && (
+            <View style={styles.recommendationEmpty}>
+              <Text style={styles.recommendationLoadingText}>No recommendations yet.</Text>
+            </View>
+          )}
+        </ScrollView>
 
         {/* Quick Actions */}
         <SectionTitle title="Quick Actions" style={styles.sectionTitle} />
@@ -98,7 +194,7 @@ export default function HomeScreen() {
               icon="body-outline"
               title="Start New Scan"
               subtitle="Create your 3D body model"
-              onPress={() => navigation.navigate('Scanner')}
+              onPress={() => navigation.navigate('ScanTips')}
               color="#4aa8ff"
             />
           )}
@@ -109,8 +205,19 @@ export default function HomeScreen() {
               icon="refresh-outline"
               title="Replace Scan"
               subtitle="Update your body measurements"
-              onPress={() => navigation.navigate('Scanner')}
+              onPress={() => navigation.navigate('ScanTips')}
               color="#f39c12"
+            />
+          )}
+
+          {/* View 3D Model - Only show if has completed scan */}
+          {hasScan && latestScan?.status === 'completed' && (
+            <MenuCard
+              icon="cube-outline"
+              title="View 3D Model"
+              subtitle="View your body scan & measurements"
+              onPress={() => navigation.navigate('Preview3D', { scanId: latestScan.id })}
+              color="#1abc9c"
             />
           )}
 
@@ -130,6 +237,15 @@ export default function HomeScreen() {
             subtitle="Find your perfect suit"
             onPress={() => navigation.navigate('SuitCatalog')}
             color="#2ecc71"
+          />
+
+          {/* Notifications */}
+          <MenuCard
+            icon="notifications-outline"
+            title="Notifications"
+            subtitle={unreadCount > 0 ? `${unreadCount} unread` : 'No new notifications'}
+            onPress={() => navigation.navigate('Notifications')}
+            color="#e67e22"
           />
 
           {/* Order History */}
@@ -229,5 +345,50 @@ export const styles = StyleSheet.create({
   menuGridWide: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+  },
+  recommendationsContainer: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+    gap: spacing.sm,
+  },
+  recommendationCard: {
+    width: 180,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+  },
+  recommendationName: {
+    color: colors.text,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  recommendationCategory: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    marginBottom: 6,
+  },
+  recommendationPrice: {
+    color: colors.primary,
+    fontWeight: '700',
+  },
+  recommendationLoading: {
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+  },
+  recommendationLoadingText: {
+    color: colors.textSecondary,
+    fontSize: 12,
+  },
+  recommendationEmpty: {
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
   },
 });

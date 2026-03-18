@@ -30,6 +30,8 @@ export const colors = {
   errorBg: 'rgba(255, 68, 68, 0.1)',
   success: '#2ecc71',
   successBg: 'rgba(46, 204, 113, 0.1)',
+  warning: '#f1c40f',
+  warningBg: 'rgba(241, 196, 15, 0.1)',
   
   // Border colors
   border: 'rgba(255,255,255,0.2)',
@@ -49,7 +51,8 @@ export const borderRadius = {
   sm: 8,
   md: 12,
   lg: 16,
-  xl: 50, // For pill-shaped buttons
+  xl: 50,
+  full: 999,
 };
 
 export const typography = {

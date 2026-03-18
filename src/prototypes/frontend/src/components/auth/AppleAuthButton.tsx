@@ -1,9 +1,9 @@
-import React from 'react';
-import { Platform, StyleSheet, View, TouchableOpacity, Text, Alert } from 'react-native';
-import { showAlert } from '../../utils/platform';
+import { Platform, StyleSheet, View } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { useAuth } from '../../context/AuthContext';
-import { spacing, colors, typography, borderRadius } from '../../styles/theme';
+import { spacing, borderRadius } from '../../styles/theme';
+
+const APPLE_CLIENT_ID = process.env.EXPO_PUBLIC_APPLE_CLIENT_ID;
 
 interface AppleAuthButtonProps {
   onError: (message: string) => void;
@@ -13,24 +13,11 @@ interface AppleAuthButtonProps {
 export default function AppleAuthButton({ onError, disabled }: AppleAuthButtonProps) {
   const { signInWithApple } = useAuth();
 
-  if (Platform.OS !== 'ios') return null;
-
-  const handlePress = () => {
-    showAlert('Coming Soon', 'Apple Sign In will be available in a future update.');
-  };
+  // Only show on iOS and when Apple credentials are configured
+  if (Platform.OS !== 'ios' || !APPLE_CLIENT_ID) return null;
 
   return (
     <View style={styles.container}>
-      <TouchableOpacity
-        style={[styles.button, disabled && styles.disabled]}
-        onPress={handlePress}
-        disabled={disabled}
-        activeOpacity={0.8}
-      >
-        <Text style={styles.text}>Continue with Apple</Text>
-      </TouchableOpacity>
-
-      {/* APPLE SIGN IN - COMMENTED OUT UNTIL IMPLEMENTATION
       <AppleAuthentication.AppleAuthenticationButton
         buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
         buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE_OUTLINE}
@@ -65,7 +52,6 @@ export default function AppleAuthButton({ onError, disabled }: AppleAuthButtonPr
           }
         }}
       />
-      */}
     </View>
   );
 }
@@ -76,27 +62,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   button: {
-    backgroundColor: '#ffffff',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: 44,
-    paddingHorizontal: spacing.lg,
     borderRadius: borderRadius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  text: {
-    color: '#333333',
-    fontWeight: typography.semibold,
-    fontSize: typography.md,
-  },
-  disabled: {
-    opacity: 0.5,
   },
 });

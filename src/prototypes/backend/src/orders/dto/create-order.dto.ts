@@ -62,6 +62,48 @@ export class OrderCustomizationsDto {
   specialInstructions?: string;
 }
 
+export class MeasurementsDto {
+  @ApiPropertyOptional({ example: 38 })
+  @IsOptional()
+  @IsNumber()
+  chest?: number;
+
+  @ApiPropertyOptional({ example: 32 })
+  @IsOptional()
+  @IsNumber()
+  waist?: number;
+
+  @ApiPropertyOptional({ example: 36 })
+  @IsOptional()
+  @IsNumber()
+  hips?: number;
+
+  @ApiPropertyOptional({ example: 17 })
+  @IsOptional()
+  @IsNumber()
+  shoulders?: number;
+
+  @ApiPropertyOptional({ example: 32 })
+  @IsOptional()
+  @IsNumber()
+  inseam?: number;
+
+  @ApiPropertyOptional({ example: 15.5 })
+  @IsOptional()
+  @IsNumber()
+  neck?: number;
+
+  @ApiPropertyOptional({ example: 32 })
+  @IsOptional()
+  @IsNumber()
+  sleeveLength?: number;
+
+  @ApiPropertyOptional({ example: 21 })
+  @IsOptional()
+  @IsNumber()
+  armLength?: number;
+}
+
 export class DeliveryAddressDto {
   @ApiProperty({ example: '123 Fashion Street' })
   @IsString()
@@ -108,6 +150,12 @@ export class CreateOrderDto {
   @ValidateNested()
   @Type(() => OrderCustomizationsDto)
   customizations?: OrderCustomizationsDto;
+
+  @ApiPropertyOptional({ type: MeasurementsDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => MeasurementsDto)
+  measurements?: MeasurementsDto;
 
   @ApiPropertyOptional({ example: '692cfddc5f483f3df76c0ceb', description: 'Reference to customer measurements' })
   @IsOptional()

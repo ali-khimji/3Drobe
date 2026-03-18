@@ -1,5 +1,5 @@
-import { IsString, IsEmail, MinLength, Matches } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsString, IsEmail, MinLength, Matches, IsOptional, IsIn } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class RegisterDto {
   @ApiProperty({ example: 'John Doe' })
@@ -10,7 +10,7 @@ export class RegisterDto {
   @IsEmail()
   email: string;
 
-  @ApiProperty({ 
+  @ApiProperty({
     example: 'Password123!',
     description: 'Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, one digit, and one special character'
   })
@@ -20,4 +20,9 @@ export class RegisterDto {
     message: 'Password must contain at least one uppercase letter, one lowercase letter, one digit, and one special character'
   })
   password: string;
+
+  @ApiPropertyOptional({ example: 'customer', enum: ['customer', 'tailor'], description: 'Account type. Tailor accounts require admin approval.' })
+  @IsOptional()
+  @IsIn(['customer', 'tailor'])
+  role?: 'customer' | 'tailor';
 }

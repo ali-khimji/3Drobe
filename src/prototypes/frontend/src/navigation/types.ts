@@ -34,12 +34,15 @@ export type RootStackParamList = {
   ResetPassword: undefined;
   // App screens
   Home: undefined;
+  ScanTips: undefined;
   Scanner: undefined;
-  Preview3D: { images: any[] };
+  Preview3D: { scanId?: string; uploadedCount?: number; images?: any[] };
   AccountSettings: undefined;
   EditProfile: undefined;
   Measurements: undefined;
+  Notifications: undefined;
   SuitCatalog: undefined;
+  SuitDetail: { suitId: string };
   // Admin screens
   AdminDashboard: undefined;
   UserManagement: undefined;
@@ -47,6 +50,7 @@ export type RootStackParamList = {
   // Tailor screens
   TailorDashboard: undefined;
   OrderManagement: undefined;
+  TailorOrderDetail: { orderId: string };
   CatalogManagement: undefined;
   // Order screens
   SuitCustomization: { suit: Suit };

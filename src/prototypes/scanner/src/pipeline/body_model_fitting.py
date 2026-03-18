@@ -275,6 +275,15 @@ def fit_body_model_romp(
         if faces_np.ndim == 3:
             faces_np = faces_np[0]
 
+        # ROMP outputs vertices in camera coordinates where Y points down,
+        # so the model comes out head-down. Flip Y to stand upright.
+        verts_np[:, 1] *= -1
+        # Flipping one axis is a reflection, which reverses face winding.
+        # Swap the last two vertex indices per face to restore correct normals.
+        faces_np = faces_np[:, [0, 2, 1]]
+
+        write_obj(output_mesh_path, verts_np, faces_np)
+
         joints = None
         for k in ("joints", "smpl_joints", "joints3d", "kp_3d", "kps3d", "keypoints_3d"):
             if k in best and best[k] is not None:

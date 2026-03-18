@@ -71,25 +71,39 @@ export const apiRequest = async <T>(
     method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     body?: any;
     requiresAuth?: boolean;
+    authMode?: 'required' | 'optional' | 'none';
     timeout?: number;
   } = {}
 ): Promise<ApiResult<T>> => {
-  const { method = 'GET', body, requiresAuth = true, timeout = DEFAULT_TIMEOUT } = options;
+  const { method = 'GET', body, requiresAuth = true, authMode, timeout = DEFAULT_TIMEOUT } = options;
+  const effectiveAuthMode = authMode ?? (requiresAuth ? 'required' : 'none');
 
   try {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     };
 
-    if (requiresAuth) {
+    if (effectiveAuthMode !== 'none') {
       const token = await getAuthToken();
       if (token) {
         headers['Authorization'] = `Bearer ${token}`;
+      } else if (effectiveAuthMode === 'required') {
+        // Fail early if authentication is required but no token is available
+        return {
+          success: false,
+          error: {
+            message: 'You are not logged in. Please sign in and try again.',
+            statusCode: 401,
+          },
+        };
       }
     }
 
+    const url = `${getBaseUrl()}${endpoint}`;
+    console.log(`[API] ${method} ${url} - Auth: ${!!headers['Authorization']}`);
+
     const res = await fetchWithTimeout(
-      `${getBaseUrl()}${endpoint}`,
+      url,
       {
         method,
         headers,
@@ -97,6 +111,8 @@ export const apiRequest = async <T>(
       },
       timeout
     );
+
+    console.log(`[API] Response: ${res.status} ${res.statusText}`);
 
     const data = await parseResponse(res);
 

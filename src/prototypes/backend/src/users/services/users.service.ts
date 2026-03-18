@@ -1,13 +1,16 @@
 import { InjectModel } from "@nestjs/mongoose";
 import { User, UserDocument } from "../schemas/user.schema";
-import { Injectable } from "@nestjs/common";
-import { Model } from "mongoose";
+import { Injectable, NotFoundException } from "@nestjs/common";
+import { Model, Types } from "mongoose";
+import { UserPreferences, UserPreferencesDocument } from "../../recommendations/schemas/user-preferences.schema";
 
 @Injectable()
 export class UsersService {
   constructor(
     @InjectModel(User.name)
     private readonly userModel: Model<UserDocument>,
+    @InjectModel(UserPreferences.name)
+    private readonly preferencesModel: Model<UserPreferencesDocument>,
   ) {}
 
   async create(data: Partial<User>): Promise<UserDocument> {
@@ -69,6 +72,10 @@ export class UsersService {
   return this.userModel.findOne(query).exec();
   }
 
+  async findMany(filter: any = {}): Promise<UserDocument[]> {
+    return this.userModel.find(filter).sort({ createdAt: -1 }).exec();
+  }
+
   async findAll(filter: any = {}, skip: number = 0, limit: number = 20): Promise<UserDocument[]> {
     return this.userModel.find(filter).skip(skip).limit(limit).sort({ createdAt: -1 }).exec();
   }
@@ -79,5 +86,26 @@ export class UsersService {
 
   async delete(id: string): Promise<void> {
     await this.userModel.findByIdAndDelete(id).exec();
+  }
+
+  // User Preferences Methods
+  async getPreferences(userId: string): Promise<UserPreferencesDocument | null> {
+    return this.preferencesModel.findOne({ userId: new Types.ObjectId(userId) }).exec();
+  }
+
+  async updatePreferences(userId: string, preferences: Partial<UserPreferences>): Promise<UserPreferencesDocument> {
+    const updated = await this.preferencesModel
+      .findOneAndUpdate(
+        { userId: new Types.ObjectId(userId) },
+        { ...preferences, userId: new Types.ObjectId(userId) },
+        { new: true, upsert: true },
+      )
+      .exec();
+
+    if (!updated) {
+      throw new NotFoundException('Failed to update preferences');
+    }
+
+    return updated;
   }
 }

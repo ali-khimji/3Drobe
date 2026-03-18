@@ -40,6 +40,7 @@ export default function SignUpScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [role, setRole] = useState<'customer' | 'tailor'>('customer');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -76,18 +77,35 @@ export default function SignUpScreen() {
 
     setIsSubmitting(true);
     
-    // Call signUp - it now returns { success, error, requiresVerification }
-    const result = await signUp(name, email, password);
-    
+    const result = await signUp(name, email, password, role);
+
     if (!result.success) {
       setIsSubmitting(false);
       setError(result.error || 'Registration failed. Please try again.');
       return;
     }
 
+    if (result.requiresApproval) {
+      setIsSubmitting(false);
+      showAlert(
+        'Application Submitted!',
+        'Please verify your email. Your tailor account will be reviewed by an admin. You will receive an email once approved.',
+        [
+          {
+            text: 'OK',
+            onPress: () => {
+              setTimeout(() => {
+                navigation.navigate('SignIn');
+              }, 100);
+            },
+          },
+        ]
+      );
+      return;
+    }
+
     if (result.requiresVerification) {
       setIsSubmitting(false);
-      // Show success message and redirect to sign in
       showAlert(
         'Registration Successful!',
         'Please check your email to verify your account before signing in.',
@@ -95,7 +113,6 @@ export default function SignUpScreen() {
           {
             text: 'OK',
             onPress: () => {
-              // Use setTimeout to ensure navigation happens after alert dismisses
               setTimeout(() => {
                 navigation.navigate('SignIn');
               }, 100);
@@ -164,6 +181,27 @@ export default function SignUpScreen() {
           </TouchableOpacity>
 
           <Text style={styles.title}>Create an Account</Text>
+
+          <View style={styles.roleToggle}>
+            <TouchableOpacity
+              style={[styles.roleOption, role === 'customer' && styles.roleOptionActive]}
+              onPress={() => setRole('customer')}
+            >
+              <Text style={[styles.roleText, role === 'customer' && styles.roleTextActive]}>Customer</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.roleOption, role === 'tailor' && styles.roleOptionActive]}
+              onPress={() => setRole('tailor')}
+            >
+              <Text style={[styles.roleText, role === 'tailor' && styles.roleTextActive]}>Tailor</Text>
+            </TouchableOpacity>
+          </View>
+
+          {role === 'tailor' && (
+            <Text style={styles.tailorNote}>
+              Tailor accounts require admin approval before you can log in.
+            </Text>
+          )}
 
           {error && <Alert type="error" message={error} />}
 
@@ -292,6 +330,38 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     marginHorizontal: spacing.md,
     fontSize: typography.sm,
+  },
+  roleToggle: {
+    flexDirection: 'row',
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    padding: 4,
+    marginBottom: spacing.lg,
+  },
+  roleOption: {
+    flex: 1,
+    paddingVertical: spacing.sm,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  roleOptionActive: {
+    backgroundColor: colors.primary,
+  },
+  roleText: {
+    color: colors.textMuted,
+    fontSize: typography.md,
+    fontWeight: typography.medium,
+  },
+  roleTextActive: {
+    color: colors.text,
+    fontWeight: typography.semibold,
+  },
+  tailorNote: {
+    color: colors.warning,
+    fontSize: typography.sm,
+    textAlign: 'center',
+    marginBottom: spacing.md,
+    fontStyle: 'italic',
   },
 });
 

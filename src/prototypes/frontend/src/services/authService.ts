@@ -32,7 +32,8 @@ export interface AuthResponse {
 
 export interface RegistrationResponse {
   message: string;
-  email: string;
+  email?: string;
+  requiresApproval?: boolean;
 }
 
 export interface ApiError {
@@ -100,12 +101,12 @@ const parseResponse = async (res: Response): Promise<any> => {
 };
 
 export const authService = {
-  async register(name: string, email: string, password: string): Promise<AuthResult<RegistrationResponse>> {
+  async register(name: string, email: string, password: string, role: 'customer' | 'tailor' = 'customer'): Promise<AuthResult<RegistrationResponse>> {
     try {
       const res = await fetchWithTimeout(`${getBaseUrl()}/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify({ name, email, password, role }),
       });
 
       const data = await parseResponse(res);

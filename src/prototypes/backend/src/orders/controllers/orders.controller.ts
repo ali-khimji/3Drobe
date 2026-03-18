@@ -29,6 +29,7 @@ import { CreateOrderDto } from '../dto/create-order.dto';
 import { UpdateOrderStatusDto, CancelOrderDto } from '../dto/update-order.dto';
 import { OrderResponseDto } from '../dto/order-response.dto';
 import { OrdersListResponseDto } from '../dto/orders-list-response.dto';
+import { OrderStatsDto } from '../dto/order-stats.dto';
 import { Types } from 'mongoose';
 import { sendOrderCreatedEmailToTailor, sendOrderCreatedEmailToCustomer, sendOrderStatusUpdateEmail } from '../utils/email-order.util';
 
@@ -72,12 +73,15 @@ export class OrdersController {
       selectedStyle: orderObj.selectedStyle,
       selectedColor: orderObj.selectedColor,
       customizations: orderObj.customizations || {},
+      measurements: orderObj.measurements || undefined,
       measurementId: orderObj.measurementId,
       basePrice: orderObj.basePrice,
       totalPrice: orderObj.totalPrice,
       status: orderObj.status,
+      statusHistory: orderObj.statusHistory || [],
       deliveryAddress: orderObj.deliveryAddress,
       estimatedDelivery: orderObj.estimatedDelivery,
+      estimatedCompletionDate: orderObj.estimatedCompletionDate,
       paymentInfo: orderObj.paymentInfo || {
         paymentStatus: 'pending',
         paymentMethod: 'pending',
@@ -170,21 +174,64 @@ export class OrdersController {
   @UseGuards(TailorGuard)
   @ApiBearerAuth()
   @Get('tailor/incoming')
-  @ApiOperation({ summary: 'Get all orders for authenticated tailor' })
+  @ApiOperation({ summary: 'Get all orders for authenticated tailor with filtering and pagination' })
   @ApiQuery({ name: 'status', required: false, enum: ['pending', 'confirmed', 'in-progress', 'ready', 'completed', 'cancelled'] })
-  @ApiResponse({ status: 200, description: 'Tailor orders', type: [OrderResponseDto] })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number (default: 1)' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Results per page (default: 20)' })
+  @ApiQuery({ name: 'customerName', required: false, type: String, description: 'Search by customer name' })
+  @ApiQuery({ name: 'startDate', required: false, type: String, description: 'Filter orders from this date (ISO format)' })
+  @ApiQuery({ name: 'endDate', required: false, type: String, description: 'Filter orders until this date (ISO format)' })
+  @ApiResponse({ status: 200, description: 'Tailor orders' })
   async getTailorOrders(
     @Req() req: any,
     @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('customerName') customerName?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
   ) {
-    const orders = await this.ordersService.findByTailor(req.user._id);
-    
-    // Filter by status if provided
-    const filteredOrders = status 
-      ? orders.filter(order => order.status === status)
-      : orders;
+    const pageNum = parseInt(page || '1', 10);
+    const limitNum = parseInt(limit || '20', 10);
+    const skip = (pageNum - 1) * limitNum;
 
-    return filteredOrders.map(order => this.formatOrderResponse(order));
+    const filter: any = { tailorId: new Types.ObjectId(req.user._id) };
+    
+    if (status) filter.status = status;
+    
+    // Add date range filter if provided
+    if (startDate || endDate) {
+      filter.createdAt = {};
+      if (startDate) {
+        filter.createdAt.$gte = new Date(startDate);
+      }
+      if (endDate) {
+        filter.createdAt.$lte = new Date(endDate);
+      }
+    }
+
+    let orders = await this.ordersService.findAll(filter, skip, limitNum);
+    
+    // Filter by customer name if provided (client-side after fetching due to population)
+    if (customerName) {
+      orders = orders.filter(order => {
+        const customerData: any = order.customerId;
+        const name = customerData?.name || '';
+        return name.toLowerCase().includes(customerName.toLowerCase());
+      });
+    }
+
+    const total = await this.ordersService.count(filter);
+
+    return {
+      orders: orders.map(order => this.formatOrderResponse(order)),
+      pagination: {
+        page: pageNum,
+        limit: limitNum,
+        total,
+        totalPages: Math.ceil(total / limitNum),
+      },
+    };
   }
 
   @UseGuards(JwtAuthGuard)
@@ -250,6 +297,36 @@ export class OrdersController {
         console.error('Failed to send order status update email:', error);
       }
     }
+
+    return this.formatOrderResponse(order);
+  }
+
+  @UseGuards(TailorGuard)
+  @ApiBearerAuth()
+  @Patch(':id/tailor-notes')
+  @ApiOperation({ summary: 'Update tailor internal notes (Tailor only)' })
+  @ApiParam({ name: 'id', description: 'Order ID' })
+  @ApiBody({ schema: { type: 'object', properties: { tailorNotes: { type: 'string', example: 'Internal notes about the order' } } } })
+  @ApiResponse({ status: 200, description: 'Notes updated', type: OrderResponseDto })
+  @ApiResponse({ status: 403, description: 'Access denied or not order owner' })
+  @ApiResponse({ status: 404, description: 'Order not found' })
+  async updateTailorNotes(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() body: { tailorNotes: string },
+  ): Promise<OrderResponseDto> {
+    this.validateObjectId(id);
+    const order = await this.ordersService.findById(id);
+
+    if (!order) throw new NotFoundException('Order not found');
+
+    // Verify ownership
+    if (order.tailorId.toString() !== req.user._id.toString()) {
+      throw new BadRequestException('Access denied');
+    }
+
+    order.tailorNotes = body.tailorNotes;
+    await order.save();
 
     return this.formatOrderResponse(order);
   }

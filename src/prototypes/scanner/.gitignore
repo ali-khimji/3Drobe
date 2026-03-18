@@ -19,6 +19,7 @@ __pycache__/
 .DS_Store
 Thumbs.db
 desktop.ini
+.env
 
 # Runtime outputs and debug artifacts
 # Ignore everything under outputs by default...
@@ -27,6 +28,7 @@ data/outputs/**
 !data/outputs/
 !data/outputs/*.obj
 !data/outputs/*.json
+!data/outputs/mesh_preview.png
 
 # Raw scan captures (usually large/private)
 data/scans/
