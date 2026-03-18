@@ -75,8 +75,17 @@ export class ScanResponseDto {
   @ApiPropertyOptional({ type: BodyMeasurementsDto })
   measurements?: BodyMeasurementsDto;
 
-  @ApiPropertyOptional({ description: 'URL to download the 3D mesh' })
+  @ApiPropertyOptional({ description: 'Legacy URL to download the 3D mesh/body artifact' })
   meshUrl?: string;
+
+  @ApiPropertyOptional({ description: 'URL to download the user body mesh artifact' })
+  bodyMeshUrl?: string;
+
+  @ApiPropertyOptional({ description: 'URL to download the fitted suit artifact' })
+  fittedSuitUrl?: string;
+
+  @ApiPropertyOptional({ description: 'Suit fitting metadata' })
+  fitMeta?: Record<string, any>;
 
   @ApiPropertyOptional({ description: 'Error message if scan failed' })
   errorMessage?: string;

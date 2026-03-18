@@ -52,6 +52,33 @@ export class ScannerWebhookMeasurementsDto {
   collar_mm?: number;
 }
 
+export class ScannerFitMetaDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  status?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  solver?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  version?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  quality_score?: number | null;
+
+  @ApiPropertyOptional({ type: Object })
+  @IsOptional()
+  @IsObject()
+  measurement_snapshot_mm?: Record<string, number>;
+}
+
 export class ScannerWebhookDto {
   @ApiProperty({ description: 'Scan ID' })
   @IsString()
@@ -69,6 +96,16 @@ export class ScannerWebhookDto {
   @IsOptional()
   @IsString()
   mesh_s3_key?: string;
+
+  @ApiPropertyOptional({ description: 'S3 key for the generated body mesh artifact' })
+  @IsOptional()
+  @IsString()
+  body_mesh_s3_key?: string;
+
+  @ApiPropertyOptional({ description: 'S3 key for the generated fitted suit artifact' })
+  @IsOptional()
+  @IsString()
+  fitted_suit_s3_key?: string;
 
   @ApiPropertyOptional({ description: 'S3 key for the results JSON' })
   @IsOptional()
@@ -112,4 +149,13 @@ export class ScannerWebhookDto {
     scale_estimation: any;
     view_selection: any;
   };
+
+  @ApiPropertyOptional({
+    description: 'Suit fitting metadata',
+    type: ScannerFitMetaDto,
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ScannerFitMetaDto)
+  fit_meta?: ScannerFitMetaDto;
 }

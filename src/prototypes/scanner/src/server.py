@@ -137,33 +137,40 @@ def _process_scan_background(req: ProcessRequest):
         if body_model_status and body_model_status != "success":
             raise RuntimeError(f"Body model fitting failed with status: {body_model_status}")
 
-        # 4. Upload mesh + results to S3
-        mesh_path = output_dir / f"{scan_id}_mesh_normalized.obj"
-        if not mesh_path.exists():
-            mesh_path = output_dir / f"{scan_id}_mesh.obj"
+        # 4. Resolve generated body mesh and optional fitted suit artifacts.
+        body_mesh_path = output_dir / f"{scan_id}_mesh_normalized.obj"
+        if not body_mesh_path.exists():
+            body_mesh_path = output_dir / f"{scan_id}_mesh.obj"
 
-        if not mesh_path.exists():
+        if not body_mesh_path.exists():
             raise FileNotFoundError(
                 f"No mesh file found for scan {scan_id} in {output_dir}"
             )
+        fitted_suit_path = output_dir / f"{scan_id}_suit_fitted.glb"
+        if not fitted_suit_path.exists():
+            fitted_suit_path = None
 
         s3_keys = upload_results(
             s3,
             req.s3_bucket,
             scan_id,
             req.user_id,
-            mesh_path=mesh_path,
+            body_mesh_path=body_mesh_path,
             results_path=results_json_path,
+            fitted_suit_path=fitted_suit_path,
         )
 
         # 5. Build webhook callback payload
         callback_payload = {
             "scan_id": scan_id,
             "status": "completed",
+            # `mesh_s3_key` is retained for legacy backend compatibility.
             "mesh_s3_key": s3_keys["mesh_s3_key"],
+            "body_mesh_s3_key": s3_keys.get("body_mesh_s3_key"),
             "results_s3_key": s3_keys["results_s3_key"],
             "images_deleted": False,
             "measurements_mm": results_data.get("requested_measurements_mm"),
+            "fit_meta": results_data.get("fit_meta"),
             "processing_results": {
                 "status": results_data.get("status"),
                 "seg_backend": results_data.get("seg_backend"),
@@ -175,6 +182,10 @@ def _process_scan_background(req: ProcessRequest):
                 "view_selection": results_data.get("view_selection"),
             },
         }
+        # Avoid sending explicit nulls for optional keys because backend DTO expects strings.
+        fitted_suit_key = s3_keys.get("fitted_suit_s3_key")
+        if fitted_suit_key:
+            callback_payload["fitted_suit_s3_key"] = fitted_suit_key
 
         # 6. Send webhook callback to backend
         _send_callback(req.callback_url, req.webhook_secret, callback_payload)

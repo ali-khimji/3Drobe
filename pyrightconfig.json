@@ -1,0 +1,13 @@
+{
+  "venvPath": "src/prototypes/scanner",
+  "venv": ".venv",
+  "executionEnvironments": [
+    {
+      "root": "src/prototypes/scanner",
+      "extraPaths": [
+        "src/prototypes/scanner/src"
+      ],
+      "pythonVersion": "3.10"
+    }
+  ]
+}

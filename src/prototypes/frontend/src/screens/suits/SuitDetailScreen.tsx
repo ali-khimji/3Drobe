@@ -30,6 +30,37 @@ interface Props {
   route: SuitDetailScreenRouteProp;
 }
 
+const SUIT_IMAGES_BY_COLOR: { [key: string]: any } = {
+  navy: require('../../../assets/images/suits/navy_two_piece.jpg'),
+  blue: require('../../../assets/images/suits/navy_two_piece.jpg'),
+  charcoal: require('../../../assets/images/suits/charcoal_three_piece.jpg'),
+  grey: require('../../../assets/images/suits/grey_two_piece.png'),
+  gray: require('../../../assets/images/suits/grey_two_piece.png'),
+  black: require('../../../assets/images/suits/black_tuxedo.png'),
+  brown: require('../../../assets/images/suits/brown_two_piece.png'),
+  beige: require('../../../assets/images/suits/beige_blazer.png'),
+  white: require('../../../assets/images/suits/white_tuxedo.png'),
+};
+
+const SUIT_IMAGES_BY_CATEGORY: { [key: string]: any } = {
+  'two-piece': require('../../../assets/images/suits/navy_two_piece.jpg'),
+  'three-piece': require('../../../assets/images/suits/charcoal_three_piece.jpg'),
+  'tuxedo': require('../../../assets/images/suits/black_tuxedo.png'),
+  'blazer': require('../../../assets/images/suits/navy_blazer.png'),
+  'custom': require('../../../assets/images/suits/tweed_custom.png'),
+};
+
+const getSuitImages = (suit: Suit): any[] => {
+  const validImages = suit.images?.filter(img => typeof img === 'string' && img.trim().length > 0);
+  if (validImages && validImages.length > 0) return validImages.map(uri => ({ uri }));
+  // Try to match by primary color first, fall back to category
+  const primaryColor = suit.availableColors?.[0]?.toLowerCase() || '';
+  for (const [key, img] of Object.entries(SUIT_IMAGES_BY_COLOR)) {
+    if (primaryColor.includes(key)) return [img];
+  }
+  return [SUIT_IMAGES_BY_CATEGORY[suit.category] || SUIT_IMAGES_BY_CATEGORY['custom']];
+};
+
 const getColorHex = (colorName: string): string => {
   const colorMap: { [key: string]: string } = {
     navy: '#1e3a5f',
@@ -184,7 +215,7 @@ export default function SuitDetailScreen() {
     );
   }
 
-  const previewColor = selectedColor ? getColorHex(selectedColor) : '#4a5568';
+
 
   return (
     <View style={styles.container}>
@@ -213,27 +244,33 @@ export default function SuitDetailScreen() {
         >
           {/* Image Carousel */}
           <View style={styles.imageContainer}>
-            <LinearGradient
-              colors={[previewColor, previewColor]}
-              style={styles.imagePreview}
-            >
-              <Ionicons name="shirt-outline" size={80} color="rgba(255,255,255,0.8)" />
-            </LinearGradient>
-
-            {/* Image Indicators */}
-            {suit.availableColors && suit.availableColors.length > 1 && (
-              <View style={styles.imageIndicators}>
-                {suit.availableColors.map((_, index) => (
-                  <View
-                    key={index}
-                    style={[
-                      styles.indicator,
-                      index === imageIndex && styles.indicatorActive,
-                    ]}
+            {(() => {
+              const suitImages = getSuitImages(suit);
+              const currentImage = suitImages[imageIndex] || suitImages[0];
+              return (
+                <>
+                  <Image
+                    source={currentImage}
+                    style={styles.imagePreview}
+                    resizeMode="cover"
                   />
-                ))}
-              </View>
-            )}
+                  {suitImages.length > 1 && (
+                    <View style={styles.imageIndicators}>
+                      {suitImages.map((_, index) => (
+                        <TouchableOpacity
+                          key={index}
+                          onPress={() => setImageIndex(index)}
+                          style={[
+                            styles.indicator,
+                            index === imageIndex && styles.indicatorActive,
+                          ]}
+                        />
+                      ))}
+                    </View>
+                  )}
+                </>
+              );
+            })()}
           </View>
 
           {/* Suit Info */}
@@ -450,9 +487,8 @@ const styles = StyleSheet.create({
   },
   imagePreview: {
     height: 280,
+    width: '100%',
     borderRadius: borderRadius.lg,
-    justifyContent: 'center',
-    alignItems: 'center',
     overflow: 'hidden',
   },
   imageIndicators: {

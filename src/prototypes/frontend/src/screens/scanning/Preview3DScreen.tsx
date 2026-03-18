@@ -16,6 +16,9 @@ import { colors, spacing, typography, borderRadius } from '../../styles/theme';
 import { getScanById, Scan, pollScanStatus } from "../../services/scanService";
 import ModelViewer from '../../components/ModelViewer';
 
+const AVATAR_BASE_ASSET = require('../../../assets/models/avatar_base.glb');
+const SUIT_SLIM_ASSET = require('../../../assets/models/Suit_Slim.glb');
+
 type Preview3DRouteParams = {
   scanId?: string;
   uploadedCount?: number;
@@ -259,12 +262,17 @@ export default function Preview3D() {
               )}
 
               {/* 3D Model Viewer — shown first for completed scans */}
-              {scan?.status === 'completed' && scan.meshUrl && (
+              {scan?.status === 'completed' && (
                 <View style={styles.modelContainer}>
                   <Text style={styles.modelTitle}>Your 3D Body Model</Text>
                   <ModelViewer
-                    meshUrl={scan.meshUrl}
                     height={420}
+                    // Prefer generated scan artifacts from backend (new architecture).
+                    avatarUrl={scan.bodyMeshUrl || scan.meshUrl}
+                    suitUrl={scan.fittedSuitUrl}
+                    // Keep local assets as migration fallback for older scans.
+                    avatarAssetModule={AVATAR_BASE_ASSET}
+                    suitAssetModule={SUIT_SLIM_ASSET}
                     onGestureActive={(active) => setScrollEnabled(!active)}
                   />
                 </View>

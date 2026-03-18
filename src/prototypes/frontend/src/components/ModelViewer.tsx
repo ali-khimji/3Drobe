@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -8,50 +8,155 @@ import {
 } from 'react-native';
 import { GLView } from 'expo-gl';
 import { Renderer } from 'expo-three';
+import { Asset } from 'expo-asset';
 import * as THREE from 'three';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { colors } from '../styles/theme';
 
 interface ModelViewerProps {
-  meshUrl: string;
+  avatarAssetModule?: number;
+  suitAssetModule?: number;
+  avatarUrl?: string;
+  suitUrl?: string;
   height?: number;
   onError?: (error: string) => void;
-  /** Called with true when the user starts dragging, false when they stop.
-   *  Use this to disable parent ScrollView scrolling during model rotation. */
   onGestureActive?: (active: boolean) => void;
 }
 
-// Rotation speed per pixel dragged
 const SENSITIVITY = 0.005;
-// Momentum decay — model coasts briefly after a flick then stops
-const FRICTION = 0.90;
-// Gentle idle spin so the model feels alive
+const FRICTION = 0.9;
 const AUTO_ROTATE_SPEED = 0.003;
-// Prevent the model from flipping upside-down (±60°)
 const MAX_PITCH = Math.PI / 3;
+const SUIT_VIEW_SCALE = 1;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
 
+async function resolveAssetUri(assetModule?: number): Promise<string | null> {
+  if (typeof assetModule !== 'number') {
+    return null;
+  }
+  const asset = Asset.fromModule(assetModule);
+  if (!asset.localUri) {
+    await asset.downloadAsync();
+  }
+  const uri = asset.localUri || asset.uri;
+  if (!uri) {
+    throw new Error('Failed to resolve model asset URI');
+  }
+  return uri;
+}
+
+async function loadGltfFromUri(uri: string, label: string): Promise<THREE.Object3D> {
+  const response = await fetch(uri);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch ${label}: ${response.status}`);
+  }
+  const arrayBuffer = await response.arrayBuffer();
+
+  const loader = new GLTFLoader();
+  return new Promise((resolve, reject) => {
+    loader.parse(
+      arrayBuffer,
+      '',
+      (gltf) => resolve(gltf.scene),
+      (error) => reject(error),
+    );
+  });
+}
+
+async function loadObjFromUri(uri: string, label: string): Promise<THREE.Object3D> {
+  const response = await fetch(uri);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch ${label}: ${response.status}`);
+  }
+  const objText = await response.text();
+  const loader = new OBJLoader();
+  return loader.parse(objText);
+}
+
+async function loadAvatarFromSource(uri: string): Promise<THREE.Object3D> {
+  // Scanner pipeline currently emits OBJ body meshes; support OBJ and GLB for migration.
+  if (uri.toLowerCase().includes('.obj')) {
+    return loadObjFromUri(uri, 'body mesh OBJ');
+  }
+  return loadGltfFromUri(uri, 'avatar GLB');
+}
+
+type ViewportTransform = {
+  scale: number;
+  centerOffset: THREE.Vector3;
+  liftY: number;
+};
+
+function normalizeAvatarToViewport(avatar: THREE.Object3D): ViewportTransform {
+  const box = new THREE.Box3().setFromObject(avatar);
+  const center = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.y, size.z);
+
+  if (!Number.isFinite(maxDim) || maxDim <= 0) {
+    throw new Error('Avatar geometry is empty or invalid');
+  }
+
+  const scale = 2 / maxDim;
+  avatar.scale.setScalar(scale);
+  const centerOffset = center.multiplyScalar(scale);
+  avatar.position.sub(centerOffset);
+  avatar.position.y += 0.8;
+  return { scale, centerOffset, liftY: 0.8 };
+}
+
+function applyViewportTransform(root: THREE.Object3D, transform: ViewportTransform): void {
+  root.scale.multiplyScalar(transform.scale);
+  root.position.sub(transform.centerOffset);
+  root.position.y += transform.liftY;
+}
+
+function tintMesh(root: THREE.Object3D, color: number, opacity = 1): void {
+  root.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh) return;
+
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.material = new THREE.MeshStandardMaterial({
+      color,
+      roughness: 0.65,
+      metalness: 0.08,
+      transparent: opacity < 1,
+      opacity,
+      side: THREE.DoubleSide,
+    });
+  });
+}
+
 export default function ModelViewer({
-  meshUrl,
+  avatarAssetModule,
+  suitAssetModule,
+  avatarUrl,
+  suitUrl,
   height = 400,
   onError,
   onGestureActive,
 }: ModelViewerProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sceneKey, setSceneKey] = useState(0);
   const rotationRef = useRef({ x: 0, y: 0 });
   const velocityRef = useRef({ x: 0, y: 0 });
   const lastTouchRef = useRef({ x: 0, y: 0 });
   const touchingRef = useRef(false);
 
-  // Keep a stable ref so the PanResponder closure can call the latest callback
   const gestureCallbackRef = useRef(onGestureActive);
   gestureCallbackRef.current = onGestureActive;
 
+  useEffect(() => {
+    setSceneKey((v) => v + 1);
+  }, [avatarAssetModule, suitAssetModule, avatarUrl, suitUrl]);
+
   const panResponder = useRef(
     PanResponder.create({
-      // Capture phase — intercept before ScrollView can claim the gesture
       onStartShouldSetPanResponderCapture: () => true,
       onMoveShouldSetPanResponderCapture: () => true,
       onStartShouldSetPanResponder: () => true,
@@ -73,13 +178,8 @@ export default function ModelViewer({
           MAX_PITCH,
         );
 
-        // Store velocity so we can coast on release
         velocityRef.current = { x: deltaY * SENSITIVITY, y: deltaX * SENSITIVITY };
-
-        lastTouchRef.current = {
-          x: gestureState.moveX,
-          y: gestureState.moveY,
-        };
+        lastTouchRef.current = { x: gestureState.moveX, y: gestureState.moveY };
       },
       onPanResponderRelease: () => {
         touchingRef.current = false;
@@ -93,9 +193,12 @@ export default function ModelViewer({
   ).current;
 
   const onContextCreate = async (gl: any) => {
+    setLoading(true);
+    setError(null);
+
     const renderer = new Renderer({ gl });
     renderer.setSize(gl.drawingBufferWidth, gl.drawingBufferHeight);
-    renderer.setClearColor(0x0b1623, 1); // matches backgroundDark
+    renderer.setClearColor(0x0b1623, 1);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(
@@ -107,69 +210,38 @@ export default function ModelViewer({
     camera.position.set(0, 1, 3);
     camera.lookAt(0, 0.8, 0);
 
-    // Three-point lighting
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
-    scene.add(ambientLight);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.6));
 
-    const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
-    directionalLight.position.set(2, 3, 2);
-    scene.add(directionalLight);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    keyLight.position.set(2, 3, 2);
+    scene.add(keyLight);
 
     const backLight = new THREE.DirectionalLight(0xffffff, 0.3);
     backLight.position.set(-2, 1, -2);
     scene.add(backLight);
 
     try {
-      // Fetch OBJ from pre-signed S3 URL
-      const response = await fetch(meshUrl);
-      if (!response.ok) {
-        throw new Error(`Failed to fetch mesh: ${response.status}`);
+      const avatarUri = avatarUrl || (await resolveAssetUri(avatarAssetModule));
+      if (!avatarUri) {
+        throw new Error('Missing avatar source (bodyMeshUrl or avatar asset module)');
       }
-      const objText = await response.text();
+      const avatar = await loadAvatarFromSource(avatarUri);
+      tintMesh(avatar, 0x4aa8ff, 0.72);
+      const viewportTransform = normalizeAvatarToViewport(avatar);
+      scene.add(avatar);
 
-      const loader = new OBJLoader();
-      const obj = loader.parse(objText);
-
-      let meshCount = 0;
-      obj.traverse((child: any) => {
-        if (child.isMesh) {
-          meshCount += 1;
-        }
-      });
-
-      if (meshCount === 0) {
-        throw new Error('Model file contains no renderable mesh data');
+      const suitUri = suitUrl || (await resolveAssetUri(suitAssetModule));
+      if (!suitUri) {
+        throw new Error('Missing suit source (fittedSuitUrl or suit asset module)');
       }
+      const suit = await loadGltfFromUri(suitUri, 'Suit_Slim.glb');
+      tintMesh(suit, 0x1e2a38, 0.95);
+      applyViewportTransform(suit, viewportTransform);
+      suit.scale.multiplyScalar(SUIT_VIEW_SCALE);
+      scene.add(suit);
 
-      // Center and scale the model to fit viewport
-      const box = new THREE.Box3().setFromObject(obj);
-      const center = box.getCenter(new THREE.Vector3());
-      const size = box.getSize(new THREE.Vector3());
-      const maxDim = Math.max(size.x, size.y, size.z);
-      if (!Number.isFinite(maxDim) || maxDim <= 0) {
-        throw new Error('Model geometry is empty or invalid');
-      }
-      const scale = 2 / maxDim;
-
-      obj.scale.setScalar(scale);
-      obj.position.sub(center.multiplyScalar(scale));
-      obj.position.y += 0.8;
-
-      // Apply material matching the app's blue accent
-      obj.traverse((child: any) => {
-        if (child.isMesh) {
-          child.material = new THREE.MeshStandardMaterial({
-            color: 0x4aa8ff,
-            roughness: 0.7,
-            metalness: 0.1,
-          });
-        }
-      });
-
-      scene.add(obj);
       setLoading(false);
 
-      // Render loop — auto-rotate when idle, coast with momentum after drag
       const render = () => {
         requestAnimationFrame(render);
 
@@ -178,7 +250,6 @@ export default function ModelViewer({
           const vy = velocityRef.current.y;
 
           if (Math.abs(vx) > 0.0002 || Math.abs(vy) > 0.0002) {
-            // Momentum phase: coast to a stop
             rotationRef.current.x = clamp(
               rotationRef.current.x + vx,
               -MAX_PITCH,
@@ -188,20 +259,20 @@ export default function ModelViewer({
             velocityRef.current.x *= FRICTION;
             velocityRef.current.y *= FRICTION;
           } else {
-            // Idle: gentle auto-spin
             velocityRef.current = { x: 0, y: 0 };
             rotationRef.current.y += AUTO_ROTATE_SPEED;
           }
         }
 
-        obj.rotation.y = rotationRef.current.y;
-        obj.rotation.x = rotationRef.current.x;
+        scene.rotation.y = rotationRef.current.y;
+        scene.rotation.x = rotationRef.current.x;
         renderer.render(scene, camera);
         gl.endFrameEXP();
       };
+
       render();
     } catch (err: any) {
-      const msg = err.message || 'Failed to load 3D model';
+      const msg = err?.message || 'Failed to load 3D model';
       setError(msg);
       setLoading(false);
       if (onError) onError(msg);
@@ -210,8 +281,7 @@ export default function ModelViewer({
 
   return (
     <View style={[styles.container, { height }]}>
-      <GLView style={styles.glView} onContextCreate={onContextCreate} />
-      {/* Transparent overlay captures touch for rotation without interfering with GLView */}
+      <GLView key={sceneKey} style={styles.glView} onContextCreate={onContextCreate} />
       <View style={styles.touchOverlay} {...panResponder.panHandlers} />
       {loading && (
         <View style={styles.overlay}>

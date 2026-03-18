@@ -46,8 +46,12 @@ export default function HomeScreen() {
     const result = await getMyScans();
     if (result.success && result.data?.scans) {
       const scans = result.data.scans;
-      setLatestScan(scans.length > 0 ? scans[0] : null);
-      setHasScan(scans.some((scan) => scan.status === 'completed'));
+
+      const latestOverallScan = scans.length > 0 ? scans[0] : null;
+      const latestCompletedScan = scans.find((scan) => scan.status === 'completed') || null;
+
+      setLatestScan(latestCompletedScan || latestOverallScan);
+      setHasScan(Boolean(latestCompletedScan));
       return;
     }
 
