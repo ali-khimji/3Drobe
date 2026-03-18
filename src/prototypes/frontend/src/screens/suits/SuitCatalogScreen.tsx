@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   RefreshControl,
   Alert,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -23,41 +24,55 @@ import { showAlert } from '../../utils/platform';
 
 type SuitCatalogScreenNavigationProp = StackNavigationProp<RootStackParamList, 'SuitCatalog'>;
 
-const getColorHex = (colorName: string): string => {
-  const colorMap: { [key: string]: string } = {
-    navy: '#1e3a5f',
-    charcoal: '#36454f',
-    black: '#1a1a2e',
-    grey: '#6b7280',
-    gray: '#6b7280',
-    brown: '#6b4423',
-    beige: '#c4a77d',
-    blue: '#2563eb',
-    white: '#f5f5f5',
-  };
-  const lowerName = colorName.toLowerCase();
-  for (const [key, value] of Object.entries(colorMap)) {
-    if (lowerName.includes(key)) return value;
-  }
-  return '#4a5568'; // default gray
+const SUIT_IMAGES_BY_COLOR: { [key: string]: any } = {
+  navy: require('../../../assets/images/suits/navy_two_piece.jpg'),
+  blue: require('../../../assets/images/suits/navy_two_piece.jpg'),
+  charcoal: require('../../../assets/images/suits/charcoal_three_piece.jpg'),
+  grey: require('../../../assets/images/suits/grey_two_piece.png'),
+  gray: require('../../../assets/images/suits/grey_two_piece.png'),
+  black: require('../../../assets/images/suits/black_tuxedo.png'),
+  brown: require('../../../assets/images/suits/brown_two_piece.png'),
+  beige: require('../../../assets/images/suits/beige_blazer.png'),
+  white: require('../../../assets/images/suits/white_tuxedo.png'),
 };
+
+const SUIT_IMAGES_BY_CATEGORY: { [key: string]: any } = {
+  'two-piece': require('../../../assets/images/suits/navy_two_piece.jpg'),
+  'three-piece': require('../../../assets/images/suits/charcoal_three_piece.jpg'),
+  'tuxedo': require('../../../assets/images/suits/black_tuxedo.png'),
+  'blazer': require('../../../assets/images/suits/navy_blazer.png'),
+  'custom': require('../../../assets/images/suits/tweed_custom.png'),
+};
+
+const getSuitImage = (suit: Suit): any => {
+  const firstImage = suit.images?.find(img => typeof img === 'string' && img.trim().length > 0);
+  if (firstImage) return { uri: firstImage };
+  // Try to match by primary color first, fall back to category
+  const primaryColor = suit.availableColors?.[0]?.toLowerCase() || '';
+  for (const [key, img] of Object.entries(SUIT_IMAGES_BY_COLOR)) {
+    if (primaryColor.includes(key)) return img;
+  }
+  return SUIT_IMAGES_BY_CATEGORY[suit.category] || SUIT_IMAGES_BY_CATEGORY['custom'];
+};
+
 
 const SuitCard: React.FC<{
   suit: Suit;
   isSelected: boolean;
   onSelect: () => void;
 }> = ({ suit, isSelected, onSelect }) => {
-  const primaryColor = suit.availableColors?.[0];
-  const colorHex = primaryColor ? getColorHex(primaryColor) : '#4a5568';
-  
+  const suitImage = getSuitImage(suit);
+
   return (
     <TouchableOpacity
       style={[styles.suitCard, isSelected && styles.suitCardSelected]}
       onPress={onSelect}
     >
-      <View style={[styles.suitPreview, { backgroundColor: colorHex }]}>
-        <Ionicons name="shirt-outline" size={40} color="rgba(255,255,255,0.8)" />
-      </View>
+      <Image
+        source={suitImage}
+        style={styles.suitPreview}
+        resizeMode="cover"
+      />
       <View style={styles.suitInfo}>
         <Text style={styles.suitName} numberOfLines={1}>{suit.name}</Text>
         <Text style={styles.suitStyle} numberOfLines={1}>
@@ -606,8 +621,7 @@ const styles = StyleSheet.create({
   },
   suitPreview: {
     height: 120,
-    justifyContent: 'center',
-    alignItems: 'center',
+    width: '100%',
   },
   suitInfo: {
     padding: spacing.md,
