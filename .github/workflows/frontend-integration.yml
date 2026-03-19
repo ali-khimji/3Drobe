@@ -1,0 +1,58 @@
+name: Frontend-Backend Integration
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'src/prototypes/frontend/**'
+      - 'src/prototypes/backend/**'
+      - 'docker-compose.ci.yml'
+      - '.github/workflows/frontend-integration.yml'
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Start test backend + DB
+        run: docker compose -f docker-compose.ci.yml up -d --build
+
+      - name: Wait for backend health
+        run: |
+          for i in {1..40}; do
+            if curl -fsS http://localhost:3000/swagger >/dev/null; then
+              echo "Backend is ready"
+              exit 0
+            fi
+            echo "Waiting for backend... ($i/40)"
+            sleep 5
+          done
+          echo "Backend failed to become ready"
+          docker compose -f docker-compose.ci.yml logs backend
+          exit 1
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/prototypes/frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: src/prototypes/frontend
+        run: npm ci
+
+      - name: Run frontend API integration tests
+        working-directory: src/prototypes/frontend
+        env:
+          API_BASE_URL: http://localhost:3000
+          TEST_MONGO_URI: mongodb://localhost:27018/3drobe_test
+          TEST_MONGO_DB: 3drobe_test
+        run: npm run test:integration
+
+      - name: Stop test stack
+        if: always()
+        run: docker compose -f docker-compose.ci.yml down -v

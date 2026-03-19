@@ -11,6 +11,11 @@ export const getBaseUrl = () => {
     return normalizeBaseUrl(envUrl);
   }
 
+  const envBaseUrl = process.env.API_BASE_URL?.trim();
+  if (envBaseUrl) {
+    return normalizeBaseUrl(envBaseUrl);
+  }
+
   if (DEV_API_OVERRIDE && DEV_API_OVERRIDE.trim().length > 0) {
     return normalizeBaseUrl(DEV_API_OVERRIDE); // ngrok or staging
   }

@@ -21,6 +21,7 @@ describe('AuthController', () => {
       resetPassword: jest.fn(),
       refreshAccessToken: jest.fn(),
       logout: jest.fn(),
+      changePassword: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -53,7 +54,7 @@ describe('AuthController', () => {
       authService.register.mockResolvedValue(result);
 
       expect(await controller.register(dto)).toEqual(result);
-      expect(authService.register).toHaveBeenCalledWith('John', 'a@b.com', 'ValidPass123!');
+      expect(authService.register).toHaveBeenCalledWith('John', 'a@b.com', 'ValidPass123!', undefined);
     });
 
     it('should throw UnauthorizedException if email exists', async () => {
@@ -296,6 +297,57 @@ describe('AuthController', () => {
 
       expect(await controller.logout(mockReq)).toEqual(result);
       expect(authService.logout).toHaveBeenCalledWith('user-123');
+    });
+  });
+
+  // -----------------------------------------
+  // CHANGE PASSWORD
+  // -----------------------------------------
+  describe('changePassword', () => {
+    it('should change password successfully', async () => {
+      const mockReq = { user: { _id: 'user-123' } };
+      const dto = { oldPassword: 'OldPass123!', newPassword: 'NewPass123!' };
+      const result = { message: 'Password has been changed successfully.' };
+
+      authService.changePassword.mockResolvedValue(result);
+
+      expect(await controller.changePassword(mockReq, dto)).toEqual(result);
+      expect(authService.changePassword).toHaveBeenCalledWith('user-123', 'OldPass123!', 'NewPass123!');
+    });
+
+    it('should throw UnauthorizedException on wrong old password', async () => {
+      const mockReq = { user: { _id: 'user-123' } };
+      const dto = { oldPassword: 'WrongPass!', newPassword: 'NewPass123!' };
+
+      authService.changePassword.mockRejectedValue(new UnauthorizedException('Current password is incorrect'));
+
+      await expect(controller.changePassword(mockReq, dto)).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should throw BadRequestException for OAuth user', async () => {
+      const mockReq = { user: { _id: 'user-123' } };
+      const dto = { oldPassword: 'OldPass!', newPassword: 'NewPass123!' };
+
+      authService.changePassword.mockRejectedValue(new BadRequestException('Cannot change password for OAuth account'));
+
+      await expect(controller.changePassword(mockReq, dto)).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  // -----------------------------------------
+  // SERVE RESET PASSWORD PAGE
+  // -----------------------------------------
+  describe('serveResetPassword', () => {
+    it('should serve the reset password HTML page', async () => {
+      const mockRes = {
+        sendFile: jest.fn(),
+      };
+
+      await controller.serveResetPassword('some-token', mockRes);
+
+      expect(mockRes.sendFile).toHaveBeenCalled();
+      const filePath = mockRes.sendFile.mock.calls[0][0];
+      expect(filePath).toContain('reset-password.html');
     });
   });
 });
