@@ -1,4 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ForbiddenException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ScansController } from './scans.controller';
 import { ScansService } from '../services/scans.service';
 import { Types } from 'mongoose';
@@ -14,6 +16,7 @@ describe('ScansController', () => {
   beforeEach(async () => {
     scansService = {
       initiateScan: jest.fn(),
+      handleScannerCallback: jest.fn(),
       completeScanUpload: jest.fn(),
       getUserScans: jest.fn(),
       getActiveScan: jest.fn(),
@@ -25,6 +28,16 @@ describe('ScansController', () => {
       controllers: [ScansController],
       providers: [
         { provide: ScansService, useValue: scansService },
+        {
+          provide: ConfigService,
+          useValue: {
+            get: jest.fn((key: string) =>
+              key === 'scanner.webhookSecret'
+                ? '3drobe-scanner-webhook-secret-2024'
+                : undefined,
+            ),
+          },
+        },
       ],
     }).compile();
 
@@ -57,8 +70,8 @@ describe('ScansController', () => {
     it('should mark scan upload as complete', async () => {
       const response = {
         scanId: mockScanId,
-        status: 'uploaded',
-        message: 'Upload complete with 140 images. Processing will begin shortly.',
+        status: 'processing',
+        message: 'Upload complete with 140 images. Processing has been triggered.',
       };
       scansService.completeScanUpload.mockResolvedValue(response);
 
@@ -66,10 +79,36 @@ describe('ScansController', () => {
         mockReq, mockScanId, { uploadedCount: 140 },
       );
 
-      expect(result.status).toBe('uploaded');
+      expect(result.status).toBe('processing');
       expect(scansService.completeScanUpload).toHaveBeenCalledWith(
         mockUserId, mockScanId, 140,
       );
+    });
+  });
+
+  describe('handleScannerWebhook', () => {
+    it('should accept webhook with valid secret', async () => {
+      scansService.handleScannerCallback.mockResolvedValue(undefined);
+
+      const result = await controller.handleScannerWebhook(
+        { scan_id: mockScanId, status: 'completed' } as any,
+        '3drobe-scanner-webhook-secret-2024',
+      );
+
+      expect(result).toEqual({ received: true });
+      expect(scansService.handleScannerCallback).toHaveBeenCalledWith({
+        scan_id: mockScanId,
+        status: 'completed',
+      });
+    });
+
+    it('should reject webhook with invalid secret', async () => {
+      await expect(
+        controller.handleScannerWebhook(
+          { scan_id: mockScanId, status: 'completed' } as any,
+          'wrong-secret',
+        ),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 
