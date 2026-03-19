@@ -182,7 +182,7 @@ describe('Frontend API integration against real backend', () => {
 
     const completed = await completeScanUpload(initiated.data!.scanId, 2);
     expect(completed.success).toBe(true);
-    expect(completed.data?.status).toBe('uploaded');
+    expect(completed.data?.status).toBe('processing');
 
     const scans = await getMyScans();
     expect(scans.success).toBe(true);
