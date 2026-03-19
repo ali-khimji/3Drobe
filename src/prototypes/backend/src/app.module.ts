@@ -14,6 +14,7 @@ import { ScansModule } from './scans/scans.module';
 import { RecommendationsModule } from './recommendations/recommendations.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { HealthController } from './health.controller';
 
 @Module({
   imports: [
@@ -41,5 +42,6 @@ import { NotificationsModule } from './notifications/notifications.module';
     AnalyticsModule,
     NotificationsModule,
   ],
+  controllers: [HealthController],
 })
 export class AppModule {}
