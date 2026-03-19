@@ -129,7 +129,7 @@ export class ScansService {
     // Build callback URL for the scanner to POST results back
     const callbackBaseUrl =
       this.configService.get<string>('scanner.callbackBaseUrl') ||
-      'http://localhost:3000';
+      'http://3.151.178.116';
     const callbackUrl = `${callbackBaseUrl}/scans/webhook/results`;
 
     // Fire-and-forget: trigger scanner, handle failure gracefully

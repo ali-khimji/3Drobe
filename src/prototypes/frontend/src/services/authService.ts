@@ -3,14 +3,21 @@ import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEV_API_OVERRIDE } from '../../devConfig';
 
+const normalizeBaseUrl = (url: string) => url.replace(/\/+$/, '');
+
 export const getBaseUrl = () => {
-  const envBaseUrl = process.env.API_BASE_URL;
-  if (envBaseUrl && envBaseUrl.trim().length > 0) {
-    return envBaseUrl;
+  const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+  if (envUrl) {
+    return normalizeBaseUrl(envUrl);
+  }
+
+  const envBaseUrl = process.env.API_BASE_URL?.trim();
+  if (envBaseUrl) {
+    return normalizeBaseUrl(envBaseUrl);
   }
 
   if (DEV_API_OVERRIDE && DEV_API_OVERRIDE.trim().length > 0) {
-    return DEV_API_OVERRIDE; // ngrok or staging
+    return normalizeBaseUrl(DEV_API_OVERRIDE); // ngrok or staging
   }
 
   // If running in Expo Go, use the host URI to connect to the bundler's IP

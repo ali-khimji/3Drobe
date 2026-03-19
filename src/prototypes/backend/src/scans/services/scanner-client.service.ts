@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
 
 export interface TriggerProcessingParams {
   scanId: string;
@@ -15,19 +17,65 @@ export interface TriggerResult {
   error?: string;
 }
 
+interface HttpResponseData {
+  statusCode: number;
+  body: string;
+}
+
 @Injectable()
 export class ScannerClientService {
   private readonly logger = new Logger(ScannerClientService.name);
   private readonly scannerBaseUrl: string;
   private readonly webhookSecret: string;
   private readonly requestTimeoutMs: number;
+  private readonly maxTriggerAttempts = 3;
 
   constructor(private readonly configService: ConfigService) {
-    this.scannerBaseUrl = this.configService.get<string>('scanner.baseUrl') || 'http://localhost:8000';
+    this.scannerBaseUrl = this.configService.get<string>('scanner.baseUrl') || 'http://3.132.165.76:8000';
     this.webhookSecret = this.configService.get<string>('scanner.webhookSecret') || 'dev-webhook-secret-change-me';
     this.requestTimeoutMs = this.configService.get<number>('scanner.requestTimeoutMs') || 10000;
 
     this.logger.log(`Scanner client configured for: ${this.scannerBaseUrl}`);
+  }
+
+  private postJson(urlString: string, body: unknown): Promise<HttpResponseData> {
+    const url = new URL(urlString);
+    const payload = JSON.stringify(body);
+    const requestImpl = url.protocol === 'https:' ? httpsRequest : httpRequest;
+
+    return new Promise((resolve, reject) => {
+      const req = requestImpl(
+        url,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(payload),
+            Connection: 'close',
+          },
+        },
+        (res) => {
+          let responseBody = '';
+          res.setEncoding('utf8');
+          res.on('data', (chunk) => {
+            responseBody += chunk;
+          });
+          res.on('end', () => {
+            resolve({
+              statusCode: res.statusCode || 0,
+              body: responseBody,
+            });
+          });
+        },
+      );
+
+      req.setTimeout(this.requestTimeoutMs, () => {
+        req.destroy(new Error(`Request timed out after ${this.requestTimeoutMs}ms`));
+      });
+      req.on('error', reject);
+      req.write(payload);
+      req.end();
+    });
   }
 
   /**
@@ -49,46 +97,48 @@ export class ScannerClientService {
       webhook_secret: this.webhookSecret,
     };
 
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(
-        () => controller.abort(),
-        this.requestTimeoutMs,
-      );
+    for (let attempt = 1; attempt <= this.maxTriggerAttempts; attempt += 1) {
+      try {
+        const response = await this.postJson(url, body);
 
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
+        if (response.statusCode === 202) {
+          this.logger.log(
+            `Scanner accepted processing job for scan ${params.scanId} on attempt ${attempt}`,
+          );
+          return { accepted: true };
+        }
 
-      clearTimeout(timeout);
-
-      if (response.status === 202) {
-        this.logger.log(
-          `Scanner accepted processing job for scan ${params.scanId}`,
+        this.logger.error(
+          `Scanner rejected job on attempt ${attempt}: ${response.statusCode} - ${response.body}`,
         );
-        return { accepted: true };
-      }
+        return {
+          accepted: false,
+          error: `Scanner returned ${response.statusCode}: ${response.body}`,
+        };
+      } catch (error) {
+        const errorMessage =
+          error instanceof Error ? error.message : 'Unknown scanner request failure';
+        const isLastAttempt = attempt === this.maxTriggerAttempts;
 
-      const errorText = await response.text();
-      this.logger.error(
-        `Scanner rejected job: ${response.status} - ${errorText}`,
-      );
-      return {
-        accepted: false,
-        error: `Scanner returned ${response.status}: ${errorText}`,
-      };
-    } catch (error) {
-      this.logger.error(
-        `Failed to reach scanner service: ${error.message}`,
-      );
-      return {
-        accepted: false,
-        error: `Scanner unreachable: ${error.message}`,
-      };
+        this.logger.error(
+          `Failed to reach scanner service on attempt ${attempt}: ${errorMessage}`,
+        );
+
+        if (isLastAttempt) {
+          return {
+            accepted: false,
+            error: `Scanner unreachable: ${errorMessage}`,
+          };
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+      }
     }
+
+    return {
+      accepted: false,
+      error: 'Scanner unreachable after retries',
+    };
   }
 
   /**

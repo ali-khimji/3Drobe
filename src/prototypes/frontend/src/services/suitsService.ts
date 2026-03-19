@@ -56,7 +56,7 @@ export interface Suit {
   customizationOptions: CustomizationOptions;
   isActive: boolean;
   orderCount: number;
-  tags: string[];
+  occasions: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -76,12 +76,68 @@ export interface CreateSuitData {
   availableStyles: Style[];
   availableColors?: string[];
   customizationOptions?: Partial<CustomizationOptions>;
-  tags?: string[];
+  occasions?: string[];
 }
 
 export interface UpdateSuitData extends Partial<CreateSuitData> {
   isActive?: boolean;
 }
+
+export interface SuitImageUploadFile {
+  fileName: string;
+  contentType?: string;
+}
+
+export interface SuitImageUploadTarget {
+  key: string;
+  uploadUrl: string;
+  publicUrl: string;
+}
+
+export interface InitiateSuitImageUploadResponse {
+  uploads: SuitImageUploadTarget[];
+  expiresIn: number;
+}
+
+const inferContentType = (uri: string): string => {
+  const normalizedUri = uri.toLowerCase();
+  if (normalizedUri.endsWith('.png')) return 'image/png';
+  if (normalizedUri.endsWith('.webp')) return 'image/webp';
+  if (normalizedUri.endsWith('.heic')) return 'image/heic';
+  if (normalizedUri.endsWith('.heif')) return 'image/heif';
+  return 'image/jpeg';
+};
+
+const inferFileName = (uri: string, fallbackIndex: number): string => {
+  const raw = uri.split('?')[0].split('/').pop()?.trim();
+  if (raw) return raw;
+  const extension = inferContentType(uri).split('/')[1] || 'jpg';
+  return `suit-image-${fallbackIndex}.${extension}`;
+};
+
+const uploadLocalImageToS3 = async (
+  uploadUrl: string,
+  imageUri: string,
+  contentType: string,
+): Promise<boolean> => {
+  try {
+    const response = await fetch(imageUri);
+    const blob = await response.blob();
+
+    const uploadResponse = await fetch(uploadUrl, {
+      method: 'PUT',
+      body: blob,
+      headers: {
+        'Content-Type': contentType,
+      },
+    });
+
+    return uploadResponse.ok;
+  } catch (error) {
+    console.error('Failed to upload suit image to S3:', error);
+    return false;
+  }
+};
 
 export const suitsService = {
   // Public: Get all active suits with filters
@@ -124,6 +180,16 @@ export const suitsService = {
     });
   },
 
+  async createSuitImageUploadUrls(
+    suitId: string,
+    files: SuitImageUploadFile[],
+  ): Promise<ApiResult<InitiateSuitImageUploadResponse>> {
+    return apiRequest<InitiateSuitImageUploadResponse>(`/suits/${suitId}/images/upload-urls`, {
+      method: 'POST',
+      body: { files },
+    });
+  },
+
   // Tailor: Get my suits (all including inactive)
   async getMySuits(): Promise<ApiResult<Suit[]>> {
     return apiRequest<Suit[]>('/suits/my-suits/all');
@@ -150,4 +216,59 @@ export const suitsService = {
       method: 'DELETE',
     });
   },
+};
+
+export const uploadSuitImages = async (
+  suitId: string,
+  imageUris: string[],
+): Promise<ApiResult<string[]>> => {
+  if (imageUris.length === 0) {
+    return { success: true, data: [] };
+  }
+
+  const files = imageUris.map((uri, index) => ({
+    fileName: inferFileName(uri, index),
+    contentType: inferContentType(uri),
+  }));
+
+  const uploadRequest = await suitsService.createSuitImageUploadUrls(suitId, files);
+  if (!uploadRequest.success || !uploadRequest.data) {
+    return {
+      success: false,
+      error: uploadRequest.error || {
+        message: 'Failed to create suit image upload URLs',
+        statusCode: 0,
+      },
+    };
+  }
+
+  const uploadedUrls: string[] = [];
+  for (let index = 0; index < uploadRequest.data.uploads.length; index += 1) {
+    const upload = uploadRequest.data.uploads[index];
+    const imageUri = imageUris[index];
+    const contentType = files[index]?.contentType || 'image/jpeg';
+
+    const success = await uploadLocalImageToS3(
+      upload.uploadUrl,
+      imageUri,
+      contentType,
+    );
+
+    if (!success) {
+      return {
+        success: false,
+        error: {
+          message: `Failed to upload suit image ${index + 1}`,
+          statusCode: 0,
+        },
+      };
+    }
+
+    uploadedUrls.push(upload.publicUrl);
+  }
+
+  return {
+    success: true,
+    data: uploadedUrls,
+  };
 };
