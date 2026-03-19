@@ -38,6 +38,7 @@ export default function Scanner() {
   const [heightError, setHeightError] = useState('');
   const [imageCount, setImageCount] = useState<number>(150);
   const [imageCountError, setImageCountError] = useState('');
+  const [cameraFacing, setCameraFacing] = useState<'front' | 'back'>('back');
 
   // Scanning state
   const [countdown, setCountdown] = useState<number>(0);
@@ -347,6 +348,57 @@ export default function Scanner() {
               <Text style={styles.errorText}>{imageCountError}</Text>
             ) : null}
 
+            <Text style={[styles.setupTitle, { fontSize: typography.lg, marginTop: spacing.xl }]}>Camera</Text>
+            <Text style={styles.setupSubtitle}>
+              Use back camera when someone else is scanning you. Use front camera for self-scans.
+            </Text>
+
+            <View style={styles.cameraModeContainer}>
+              <TouchableOpacity
+                style={[
+                  styles.cameraModeButton,
+                  cameraFacing === 'back' ? styles.cameraModeButtonActive : null,
+                ]}
+                onPress={() => setCameraFacing('back')}
+              >
+                <Ionicons
+                  name="camera-reverse-outline"
+                  size={18}
+                  color={cameraFacing === 'back' ? colors.text : colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.cameraModeText,
+                    cameraFacing === 'back' ? styles.cameraModeTextActive : null,
+                  ]}
+                >
+                  Back Camera
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.cameraModeButton,
+                  cameraFacing === 'front' ? styles.cameraModeButtonActive : null,
+                ]}
+                onPress={() => setCameraFacing('front')}
+              >
+                <Ionicons
+                  name="person-outline"
+                  size={18}
+                  color={cameraFacing === 'front' ? colors.text : colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.cameraModeText,
+                    cameraFacing === 'front' ? styles.cameraModeTextActive : null,
+                  ]}
+                >
+                  Front Camera
+                </Text>
+              </TouchableOpacity>
+            </View>
+
             <TouchableOpacity
               style={[styles.startButton, (!userHeight || !imageCount || imageCount < 1 || imageCount > 300) && styles.startButtonDisabled]}
               onPress={startCountdown}
@@ -404,7 +456,7 @@ export default function Scanner() {
       <CameraView
         ref={cameraRef}
         style={styles.camera}
-        facing="front"
+        facing={cameraFacing}
       />
 
       {phase !== 'uploading' && <View style={styles.arucoBox} />}
@@ -559,6 +611,35 @@ const styles = StyleSheet.create({
     color: colors.error,
     fontSize: typography.sm,
     marginTop: spacing.sm,
+  },
+  cameraModeContainer: {
+    width: '100%',
+    gap: spacing.md,
+    marginTop: spacing.sm,
+  },
+  cameraModeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+  },
+  cameraModeButtonActive: {
+    backgroundColor: `${colors.primary}20`,
+    borderColor: colors.primary,
+  },
+  cameraModeText: {
+    color: colors.textSecondary,
+    fontSize: typography.md,
+    fontWeight: typography.medium,
+  },
+  cameraModeTextActive: {
+    color: colors.text,
   },
   startButton: {
     flexDirection: 'row',

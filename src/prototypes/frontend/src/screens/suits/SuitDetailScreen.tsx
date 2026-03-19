@@ -21,6 +21,7 @@ import { suitsService, Suit } from '../../services/suitsService';
 import { analyticsService, AnalyticsAction } from '../../services/analyticsService';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
+import { getBundledFallbackImage, getSuitImageSources } from '../../utils/suitImages';
 
 type SuitDetailScreenNavigationProp = StackNavigationProp<RootStackParamList, 'SuitDetail'>;
 type SuitDetailScreenRouteProp = RouteProp<RootStackParamList, 'SuitDetail'>;
@@ -58,6 +59,7 @@ export default function SuitDetailScreen() {
   const [suit, setSuit] = useState<Suit | null>(null);
   const [loading, setLoading] = useState(true);
   const [imageIndex, setImageIndex] = useState(0);
+  const [failedImageIndices, setFailedImageIndices] = useState<number[]>([]);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [selectedFabric, setSelectedFabric] = useState<string | null>(null);
   const [selectedStyle, setSelectedStyle] = useState<string | null>(null);
@@ -83,6 +85,8 @@ export default function SuitDetailScreen() {
       const result = await suitsService.getSuitById(route.params.suitId);
       if (result.success && result.data) {
         setSuit(result.data);
+        setImageIndex(0);
+        setFailedImageIndices([]);
         if (result.data.availableColors && result.data.availableColors.length > 0) {
           setSelectedColor(result.data.availableColors[0]);
         }
@@ -184,7 +188,11 @@ export default function SuitDetailScreen() {
     );
   }
 
-  const previewColor = selectedColor ? getColorHex(selectedColor) : '#4a5568';
+  const allSuitImages = getSuitImageSources(suit);
+  const availableSuitImages = allSuitImages.filter((_, index) => !failedImageIndices.includes(index));
+  const suitImages = availableSuitImages.length > 0 ? availableSuitImages : [getBundledFallbackImage(suit)];
+  const boundedImageIndex = Math.min(imageIndex, suitImages.length - 1);
+  const currentImage = suitImages[boundedImageIndex] || suitImages[0];
 
   return (
     <View style={styles.container}>
@@ -213,22 +221,35 @@ export default function SuitDetailScreen() {
         >
           {/* Image Carousel */}
           <View style={styles.imageContainer}>
-            <LinearGradient
-              colors={[previewColor, previewColor]}
+            <Image
+              source={currentImage}
               style={styles.imagePreview}
-            >
-              <Ionicons name="shirt-outline" size={80} color="rgba(255,255,255,0.8)" />
-            </LinearGradient>
+              resizeMode="contain"
+              onError={() => {
+                if (availableSuitImages.length === 0) {
+                  return;
+                }
+
+                const originalIndex = allSuitImages.findIndex((image) => image === currentImage);
+                if (originalIndex >= 0) {
+                  setFailedImageIndices((current) =>
+                    current.includes(originalIndex) ? current : [...current, originalIndex],
+                  );
+                }
+                setImageIndex(0);
+              }}
+            />
 
             {/* Image Indicators */}
-            {suit.availableColors && suit.availableColors.length > 1 && (
+            {suitImages.length > 1 && (
               <View style={styles.imageIndicators}>
-                {suit.availableColors.map((_, index) => (
-                  <View
+                {suitImages.map((_, index) => (
+                  <TouchableOpacity
                     key={index}
+                    onPress={() => setImageIndex(index)}
                     style={[
                       styles.indicator,
-                      index === imageIndex && styles.indicatorActive,
+                      index === boundedImageIndex && styles.indicatorActive,
                     ]}
                   />
                 ))}
@@ -449,11 +470,12 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   imagePreview: {
+    width: '100%',
     height: 280,
     borderRadius: borderRadius.lg,
-    justifyContent: 'center',
-    alignItems: 'center',
     overflow: 'hidden',
+    backgroundColor: colors.surface,
+    alignSelf: 'center',
   },
   imageIndicators: {
     flexDirection: 'row',

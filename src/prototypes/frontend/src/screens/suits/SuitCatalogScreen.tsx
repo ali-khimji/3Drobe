@@ -20,44 +20,21 @@ import { colors, spacing, typography, borderRadius } from '../../styles/theme';
 import { suitsService, Suit } from '../../services/suitsService';
 import { recommendationsService, RecommendationSuit } from '../../services/recommendationsService';
 import { showAlert } from '../../utils/platform';
+import SuitImage from '../../components/SuitImage';
 
 type SuitCatalogScreenNavigationProp = StackNavigationProp<RootStackParamList, 'SuitCatalog'>;
-
-const getColorHex = (colorName: string): string => {
-  const colorMap: { [key: string]: string } = {
-    navy: '#1e3a5f',
-    charcoal: '#36454f',
-    black: '#1a1a2e',
-    grey: '#6b7280',
-    gray: '#6b7280',
-    brown: '#6b4423',
-    beige: '#c4a77d',
-    blue: '#2563eb',
-    white: '#f5f5f5',
-  };
-  const lowerName = colorName.toLowerCase();
-  for (const [key, value] of Object.entries(colorMap)) {
-    if (lowerName.includes(key)) return value;
-  }
-  return '#4a5568'; // default gray
-};
 
 const SuitCard: React.FC<{
   suit: Suit;
   isSelected: boolean;
   onSelect: () => void;
 }> = ({ suit, isSelected, onSelect }) => {
-  const primaryColor = suit.availableColors?.[0];
-  const colorHex = primaryColor ? getColorHex(primaryColor) : '#4a5568';
-  
   return (
     <TouchableOpacity
       style={[styles.suitCard, isSelected && styles.suitCardSelected]}
       onPress={onSelect}
     >
-      <View style={[styles.suitPreview, { backgroundColor: colorHex }]}>
-        <Ionicons name="shirt-outline" size={40} color="rgba(255,255,255,0.8)" />
-      </View>
+      <SuitImage suit={suit} style={styles.suitPreview} resizeMode="contain" />
       <View style={styles.suitInfo}>
         <Text style={styles.suitName} numberOfLines={1}>{suit.name}</Text>
         <Text style={styles.suitStyle} numberOfLines={1}>
@@ -109,7 +86,7 @@ const toSuitFallback = (rec: RecommendationSuit): Suit => ({
   },
   isActive: true,
   orderCount: 0,
-  tags: rec.occasions || [],
+  occasions: rec.occasions || [],
   createdAt: '',
   updatedAt: '',
 });
@@ -605,9 +582,10 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   suitPreview: {
+    width: '100%',
     height: 120,
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: colors.surfaceLight,
+    alignSelf: 'center',
   },
   suitInfo: {
     padding: spacing.md,

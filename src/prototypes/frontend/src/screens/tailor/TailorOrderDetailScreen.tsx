@@ -22,6 +22,7 @@ import { RootStackParamList } from '../../navigation/types';
 import { colors, spacing, typography, borderRadius } from '../../styles/theme';
 import { ordersService, Order, OrderStatus } from '../../services/ordersService';
 import { showAlert } from '../../utils/platform';
+import SuitImage from '../../components/SuitImage';
 
 type TailorOrderDetailNavigationProp = StackNavigationProp<RootStackParamList, 'TailorOrderDetail'>;
 type TailorOrderDetailRouteProp = RouteProp<RootStackParamList, 'TailorOrderDetail'>;
@@ -246,6 +247,7 @@ export default function TailorOrderDetailScreen() {
 
           {/* Suit Details */}
           <DetailSection title="Suit Details">
+            <SuitImage suit={order.suit || {}} style={styles.suitPreview} resizeMode="contain" />
             <DetailRow
               icon="shirt-outline"
               label="Suit Name"
@@ -620,6 +622,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.borderLight,
     overflow: 'hidden',
+  },
+  suitPreview: {
+    width: '100%',
+    height: 200,
+    backgroundColor: colors.surfaceLight,
   },
   detailRow: {
     flexDirection: 'row',

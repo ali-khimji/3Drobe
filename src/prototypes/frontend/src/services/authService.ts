@@ -3,9 +3,16 @@ import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEV_API_OVERRIDE } from '../../devConfig';
 
+const normalizeBaseUrl = (url: string) => url.replace(/\/+$/, '');
+
 export const getBaseUrl = () => {
+  const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+  if (envUrl) {
+    return normalizeBaseUrl(envUrl);
+  }
+
   if (DEV_API_OVERRIDE && DEV_API_OVERRIDE.trim().length > 0) {
-    return DEV_API_OVERRIDE; // ngrok or staging
+    return normalizeBaseUrl(DEV_API_OVERRIDE); // ngrok or staging
   }
 
   // If running in Expo Go, use the host URI to connect to the bundler's IP
@@ -236,7 +243,7 @@ export const authService = {
 
   async refreshToken(refreshToken: string): Promise<AuthResult<AuthResponse>> {
     try {
-      const res = await fetchWithTimeout(`${getBaseUrl()}/auth/refresh-token`, {
+      const res = await fetchWithTimeout(`${getBaseUrl()}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken }),

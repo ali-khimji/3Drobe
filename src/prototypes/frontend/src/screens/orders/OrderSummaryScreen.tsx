@@ -17,6 +17,7 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../../navigation/types';
 import { colors, spacing, typography, borderRadius } from '../../styles/theme';
 import { ordersService, CreateOrderData } from '../../services/ordersService';
+import SuitImage from '../../components/SuitImage';
 
 type OrderSummaryRouteProp = RouteProp<RootStackParamList, 'OrderSummary'>;
 type OrderSummaryNavigationProp = StackNavigationProp<RootStackParamList, 'OrderSummary'>;
@@ -74,6 +75,7 @@ export default function OrderSummaryScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.card}>
+            <SuitImage suit={suit} style={styles.suitPreview} resizeMode="contain" />
             <Text style={styles.cardTitle}>{suit.name}</Text>
             <Text style={styles.tailorInfo}>
               by {suit.tailor?.name || 'Expert Tailor'}
@@ -182,6 +184,14 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
     borderWidth: 1,
     borderColor: colors.borderLight,
+  },
+  suitPreview: {
+    width: '100%',
+    height: 220,
+    borderRadius: borderRadius.md,
+    marginBottom: spacing.md,
+    backgroundColor: colors.surfaceLight,
+    alignSelf: 'center',
   },
   cardTitle: {
     fontSize: typography.md,

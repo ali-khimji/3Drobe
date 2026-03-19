@@ -23,6 +23,7 @@ import { RootStackParamList } from '../../navigation/types';
 import { colors, spacing, typography, borderRadius } from '../../styles/theme';
 import { ordersService, Order, OrderStatus } from '../../services/ordersService';
 import { showAlert } from '../../utils/platform';
+import SuitImage from '../../components/SuitImage';
 
 type OrderManagementNavigationProp = StackNavigationProp<RootStackParamList, 'OrderManagement'>;
 
@@ -178,17 +179,22 @@ export default function OrderManagementScreen() {
         </View>
 
         <View style={styles.orderContent}>
-          <View style={styles.orderRow}>
-            <Ionicons name="person-outline" size={16} color={colors.textMuted} />
-            <Text style={styles.orderText} numberOfLines={1}>
-              {item.customer?.name || 'Customer'}
-            </Text>
-          </View>
-          <View style={styles.orderRow}>
-            <Ionicons name="shirt-outline" size={16} color={colors.textMuted} />
-            <Text style={styles.orderText} numberOfLines={1}>
-              {item.suit?.name || 'Suit'}
-            </Text>
+          <View style={styles.orderPrimaryRow}>
+            <SuitImage suit={item.suit || {}} style={styles.orderSuitPreview} resizeMode="contain" />
+            <View style={styles.orderPrimaryText}>
+              <View style={styles.orderRow}>
+                <Ionicons name="person-outline" size={16} color={colors.textMuted} />
+                <Text style={styles.orderText} numberOfLines={1}>
+                  {item.customer?.name || 'Customer'}
+                </Text>
+              </View>
+              <View style={styles.orderRow}>
+                <Ionicons name="shirt-outline" size={16} color={colors.textMuted} />
+                <Text style={styles.orderText} numberOfLines={1}>
+                  {item.suit?.name || 'Suit'}
+                </Text>
+              </View>
+            </View>
           </View>
           <View style={styles.orderRow}>
             <Ionicons name="calendar-outline" size={16} color={colors.textMuted} />
@@ -582,6 +588,21 @@ const styles = StyleSheet.create({
   orderContent: {
     gap: spacing.sm,
     marginBottom: spacing.md,
+  },
+  orderPrimaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  orderPrimaryText: {
+    flex: 1,
+    gap: spacing.sm,
+  },
+  orderSuitPreview: {
+    width: 68,
+    height: 68,
+    borderRadius: borderRadius.sm,
+    backgroundColor: colors.surfaceLight,
   },
   orderRow: {
     flexDirection: 'row',
