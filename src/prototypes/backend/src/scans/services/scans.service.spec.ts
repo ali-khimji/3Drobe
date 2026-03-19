@@ -1,9 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import { getModelToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import { NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { ScansService } from './scans.service';
 import { S3Service } from '../../common/services/s3.service';
+import { ScannerClientService } from './scanner-client.service';
+import { NotificationsService } from '../../notifications/services/notifications.service';
+import { MeasurementsService } from '../../measurements/services/measurements.service';
 
 describe('ScansService', () => {
   let service: ScansService;
@@ -33,6 +37,26 @@ describe('ScansService', () => {
     deleteObject: jest.fn().mockResolvedValue(undefined),
   };
 
+  const mockScannerClient = {
+    triggerProcessing: jest.fn().mockResolvedValue({ accepted: true }),
+  };
+
+  const mockConfigService = {
+    get: jest.fn((key: string) => {
+      if (key === 'scanner.callbackBaseUrl') return 'http://localhost:3000';
+      if (key === 'aws.s3.bucket') return '3drobe-images';
+      return undefined;
+    }),
+  };
+
+  const mockNotificationsService = {
+    createNotification: jest.fn().mockResolvedValue(undefined),
+  };
+
+  const mockMeasurementsService = {
+    create: jest.fn().mockResolvedValue(undefined),
+  };
+
   const mockScanModel: any = jest.fn().mockImplementation((data) => ({
     ...data,
     _id: new Types.ObjectId(),
@@ -45,6 +69,9 @@ describe('ScansService', () => {
     findById: jest.fn(),
     findOne: jest.fn(),
     deleteOne: jest.fn(),
+    findByIdAndUpdate: jest.fn().mockReturnValue({
+      exec: jest.fn().mockResolvedValue(undefined),
+    }),
   });
 
   beforeEach(async () => {
@@ -53,6 +80,10 @@ describe('ScansService', () => {
         ScansService,
         { provide: getModelToken('Scan'), useValue: mockScanModel },
         { provide: S3Service, useValue: mockS3Service },
+        { provide: ScannerClientService, useValue: mockScannerClient },
+        { provide: ConfigService, useValue: mockConfigService },
+        { provide: NotificationsService, useValue: mockNotificationsService },
+        { provide: MeasurementsService, useValue: mockMeasurementsService },
       ],
     }).compile();
 
@@ -112,8 +143,16 @@ describe('ScansService', () => {
 
       const result = await service.completeScanUpload(mockUserId, mockScanId, 140);
 
-      expect(result.status).toBe('uploaded');
+      expect(result.status).toBe('processing');
       expect(scan.save).toHaveBeenCalled();
+      expect(mockScannerClient.triggerProcessing).toHaveBeenCalledWith({
+        scanId: mockScanId,
+        userId: mockUserId,
+        imageKeys: scan.imageKeys,
+        userHeightCm: scan.userHeightCm,
+        s3Bucket: '3drobe-images',
+        callbackUrl: 'http://localhost:3000/scans/webhook/results',
+      });
     });
 
     it('should throw BadRequestException if not in uploading state', async () => {
@@ -370,6 +409,88 @@ describe('ScansService', () => {
       expect(scan.processingResults).toEqual(processingResults);
       expect(scan.measurements).toEqual({ height: 180, chest: 100, waist: 80 });
       expect(scan.processingCompletedAt).toBeInstanceOf(Date);
+    });
+  });
+
+  describe('handleScannerCallback', () => {
+    it('should create measurements and a success notification for completed scans', async () => {
+      const callbackScan = {
+        ...mockScan,
+        _id: new Types.ObjectId(mockScanId),
+        userId: { toString: () => mockUserId },
+        save: jest.fn().mockResolvedValue(undefined),
+      };
+
+      mockScanModel.findById
+        .mockResolvedValueOnce(callbackScan)
+        .mockResolvedValueOnce(callbackScan);
+
+      await service.handleScannerCallback({
+        scan_id: mockScanId,
+        status: 'completed',
+        mesh_s3_key: 'mesh-key',
+        results_s3_key: 'results-key',
+        measurements_mm: {
+          height_mm: 1800,
+          chest_mm: 1000,
+          waist_mm: 800,
+          hips_mm: 950,
+          shoulder_mm: 450,
+          sleeve_length_mm: 650,
+          inseam_length_mm: 800,
+          collar_mm: 380,
+        },
+        images_deleted: false,
+      } as any);
+
+      expect(mockMeasurementsService.create).toHaveBeenCalledWith(
+        mockUserId,
+        expect.objectContaining({
+          height: 180,
+          chest: 100,
+          waist: 80,
+          hips: 95,
+          shoulders: 45,
+          sleeveLength: 65,
+          inseam: 80,
+          neck: 38,
+          source: 'scan',
+        }),
+      );
+      expect(mockNotificationsService.createNotification).toHaveBeenCalledWith(
+        mockUserId,
+        'scan_complete',
+        'Scan Complete!',
+        'Your body scan has been processed. View your measurements and 3D model now.',
+        { scanId: mockScanId },
+      );
+    });
+
+    it('should create a failure notification for failed scans', async () => {
+      const callbackScan = {
+        ...mockScan,
+        _id: new Types.ObjectId(mockScanId),
+        userId: { toString: () => mockUserId },
+        save: jest.fn().mockResolvedValue(undefined),
+      };
+
+      mockScanModel.findById
+        .mockResolvedValueOnce(callbackScan)
+        .mockResolvedValueOnce(callbackScan);
+
+      await service.handleScannerCallback({
+        scan_id: mockScanId,
+        status: 'failed',
+        error_message: 'Pipeline failed',
+      } as any);
+
+      expect(mockNotificationsService.createNotification).toHaveBeenCalledWith(
+        mockUserId,
+        'scan_complete',
+        'Scan Failed',
+        'Pipeline failed',
+        { scanId: mockScanId },
+      );
     });
   });
 
