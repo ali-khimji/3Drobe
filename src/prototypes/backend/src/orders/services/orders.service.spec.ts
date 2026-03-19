@@ -59,6 +59,7 @@ describe('OrdersService', () => {
     findById: jest.fn(),
     findByIdAndUpdate: jest.fn(),
     countDocuments: jest.fn(),
+    aggregate: jest.fn(),
   });
 
   beforeEach(async () => {
@@ -330,6 +331,41 @@ describe('OrdersService', () => {
 
       expect(mockOrderModelConstructor.countDocuments).toHaveBeenCalledWith({ status: 'pending' });
       expect(result).toBe(10);
+    });
+  });
+
+  describe('getOrderStats', () => {
+    it('should return order stats for a tailor', async () => {
+      mockOrderModelConstructor.aggregate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue([
+          { _id: 'pending', count: 5 },
+          { _id: 'confirmed', count: 3 },
+          { _id: 'in-progress', count: 2 },
+          { _id: 'completed', count: 10 },
+          { _id: 'cancelled', count: 1 },
+        ]),
+      });
+
+      const result = await service.getOrderStats(mockTailorId);
+
+      expect(result.pending).toBe(5);
+      expect(result.confirmed).toBe(3);
+      expect(result.inProgress).toBe(2);
+      expect(result.completed).toBe(10);
+      expect(result.cancelled).toBe(1);
+      expect(result.total).toBe(21);
+    });
+
+    it('should return all zeros when no orders exist', async () => {
+      mockOrderModelConstructor.aggregate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue([]),
+      });
+
+      const result = await service.getOrderStats(mockTailorId);
+
+      expect(result.pending).toBe(0);
+      expect(result.confirmed).toBe(0);
+      expect(result.total).toBe(0);
     });
   });
 });

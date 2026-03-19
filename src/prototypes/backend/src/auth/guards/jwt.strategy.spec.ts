@@ -1,10 +1,18 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtStrategy } from './jwt.strategy';
 import { UsersService } from '../../users/services/users.service';
 
 const mockUsersService = {
   findById: jest.fn(),
+};
+
+const mockConfigService = {
+  get: jest.fn((key: string) => {
+    if (key === 'JWT_SECRET') return 'test-secret';
+    return null;
+  }),
 };
 
 describe('JwtStrategy', () => {
@@ -16,6 +24,7 @@ describe('JwtStrategy', () => {
       providers: [
         JwtStrategy,
         { provide: UsersService, useValue: mockUsersService },
+        { provide: ConfigService, useValue: mockConfigService },
       ],
     }).compile();
 

@@ -23,12 +23,16 @@ describe('UsersController', () => {
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
+      getPreferences: jest.fn(),
+      updatePreferences: jest.fn(),
     };
 
     emailService = {
       sendTailorAccountEmail: jest.fn().mockResolvedValue(true),
       sendVerificationEmail: jest.fn().mockResolvedValue(true),
       sendPasswordResetEmail: jest.fn().mockResolvedValue(true),
+      sendTailorApprovalEmail: jest.fn().mockResolvedValue(true),
+      sendTailorRejectionEmail: jest.fn().mockResolvedValue(true),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -326,6 +330,104 @@ describe('UsersController', () => {
       usersService.findById.mockResolvedValue(null);
 
       await expect(controller.deleteUserById('674a1b2c3d4e5f6a7b8c9d0e')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('approveTailor', () => {
+    it('should approve a pending tailor', async () => {
+      const mockUser = {
+        _id: '674a1b2c3d4e5f6a7b8c9d0e',
+        name: 'John Tailor',
+        email: 'tailor@test.com',
+        role: 'tailor',
+        accountStatus: 'pending',
+        toObject: function() { return this; },
+      };
+      usersService.findById.mockResolvedValue(mockUser);
+      usersService.update.mockResolvedValue({ ...mockUser, accountStatus: 'active', toObject: function() { return this; } });
+
+      const result = await controller.approveTailor('674a1b2c3d4e5f6a7b8c9d0e');
+
+      expect(result.accountStatus).toBe('active');
+      expect(emailService.sendTailorApprovalEmail).toHaveBeenCalledWith('tailor@test.com', 'John Tailor');
+    });
+
+    it('should throw NotFoundException if user not found', async () => {
+      usersService.findById.mockResolvedValue(null);
+
+      await expect(controller.approveTailor('674a1b2c3d4e5f6a7b8c9d0e')).rejects.toThrow(NotFoundException);
+    });
+
+    it('should throw BadRequestException if not a pending tailor', async () => {
+      usersService.findById.mockResolvedValue({ role: 'customer', accountStatus: 'active' });
+
+      await expect(controller.approveTailor('674a1b2c3d4e5f6a7b8c9d0e')).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('rejectTailor', () => {
+    it('should reject a pending tailor', async () => {
+      const mockUser = {
+        _id: '674a1b2c3d4e5f6a7b8c9d0e',
+        name: 'John Tailor',
+        email: 'tailor@test.com',
+        role: 'tailor',
+        accountStatus: 'pending',
+      };
+      usersService.findById.mockResolvedValue(mockUser);
+      usersService.delete.mockResolvedValue(undefined);
+
+      const result = await controller.rejectTailor('674a1b2c3d4e5f6a7b8c9d0e');
+
+      expect(result.message).toContain('rejected');
+      expect(emailService.sendTailorRejectionEmail).toHaveBeenCalledWith('tailor@test.com', 'John Tailor');
+    });
+
+    it('should throw NotFoundException if user not found', async () => {
+      usersService.findById.mockResolvedValue(null);
+
+      await expect(controller.rejectTailor('674a1b2c3d4e5f6a7b8c9d0e')).rejects.toThrow(NotFoundException);
+    });
+
+    it('should throw BadRequestException if not a pending tailor', async () => {
+      usersService.findById.mockResolvedValue({ role: 'tailor', accountStatus: 'active' });
+
+      await expect(controller.rejectTailor('674a1b2c3d4e5f6a7b8c9d0e')).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('getMyPreferences', () => {
+    it('should return user preferences', async () => {
+      const req = { user: { _id: 'user1' } };
+      const prefs = { preferredStyles: ['slim'], preferredColors: ['navy'] };
+      usersService.getPreferences.mockResolvedValue(prefs);
+
+      const result = await controller.getMyPreferences(req);
+
+      expect(result).toEqual(prefs);
+    });
+
+    it('should return default preferences when none exist', async () => {
+      const req = { user: { _id: 'user1' } };
+      usersService.getPreferences.mockResolvedValue(null);
+
+      const result = await controller.getMyPreferences(req);
+
+      expect(result.preferredStyles).toEqual([]);
+      expect(result.preferredColors).toEqual([]);
+    });
+  });
+
+  describe('updateMyPreferences', () => {
+    it('should update user preferences', async () => {
+      const req = { user: { _id: 'user1' } };
+      const prefs = { preferredStyles: ['classic'] };
+      usersService.updatePreferences.mockResolvedValue({ ...prefs, userId: 'user1' });
+
+      const result = await controller.updateMyPreferences(req, prefs);
+
+      expect(result).toBeDefined();
+      expect(usersService.updatePreferences).toHaveBeenCalledWith('user1', prefs);
     });
   });
 });

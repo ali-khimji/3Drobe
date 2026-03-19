@@ -89,12 +89,14 @@
       "^.+\\.(t|j)s$": "ts-jest"
     },
     "collectCoverageFrom": [
-      "src/**/*.ts",
-      "!src/main.ts",
-      "!src/**/dto/*.ts",
-      "!src/**/schemas/*.ts",
-      "!src/**/interfaces/*.ts",
-      "!src/**/constants/*.ts"
+      "**/*.ts",
+      "!main.ts",
+      "!**/dto/*.ts",
+      "!**/schemas/*.ts",
+      "!**/interfaces/*.ts",
+      "!**/constants/*.ts",
+      "!**/*.spec.ts",
+      "!**/*.module.ts"
     ],
     "coverageDirectory": "../coverage",
     "coveragePathIgnorePatterns": [

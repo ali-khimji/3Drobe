@@ -34,7 +34,7 @@ export class OrdersService {
       customerNotes: createOrderDto.customerNotes,
       paymentInfo: {
         paymentStatus: 'pending',
-        paymentMethod: 'pending',
+        paymentMethod: 'cash',
       },
       estimatedDelivery: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days default
     });

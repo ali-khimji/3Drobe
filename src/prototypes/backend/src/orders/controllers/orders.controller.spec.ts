@@ -215,28 +215,87 @@ describe('OrdersController', () => {
 
   describe('getTailorOrders', () => {
     it('should return tailor orders', async () => {
-      ordersService.findByTailor.mockResolvedValue([mockOrder]);
+      ordersService.findAll.mockResolvedValue([mockOrder]);
+      ordersService.count.mockResolvedValue(1);
 
       const result = await controller.getTailorOrders(mockTailorRequest);
 
-      expect(ordersService.findByTailor).toHaveBeenCalledWith(mockTailorId);
-      expect(result).toHaveLength(1);
+      expect(ordersService.findAll).toHaveBeenCalled();
+      expect(result.orders).toHaveLength(1);
+      expect(result.pagination).toBeDefined();
     });
 
     it('should filter by status if provided', async () => {
-      ordersService.findByTailor.mockResolvedValue([mockOrder]);
+      ordersService.findAll.mockResolvedValue([mockOrder]);
+      ordersService.count.mockResolvedValue(1);
 
       const result = await controller.getTailorOrders(mockTailorRequest, 'pending');
 
-      expect(result).toHaveLength(1);
+      expect(result.orders).toHaveLength(1);
     });
 
     it('should return empty if no orders match status', async () => {
-      ordersService.findByTailor.mockResolvedValue([mockOrder]);
+      ordersService.findAll.mockResolvedValue([]);
+      ordersService.count.mockResolvedValue(0);
 
       const result = await controller.getTailorOrders(mockTailorRequest, 'completed');
 
-      expect(result).toHaveLength(0);
+      expect(result.orders).toHaveLength(0);
+    });
+
+    it('should filter by date range', async () => {
+      ordersService.findAll.mockResolvedValue([mockOrder]);
+      ordersService.count.mockResolvedValue(1);
+
+      const result = await controller.getTailorOrders(
+        mockTailorRequest,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        '2024-01-01',
+        '2024-12-31',
+      );
+
+      expect(result.orders).toHaveLength(1);
+    });
+
+    it('should filter by customerName', async () => {
+      const orderWithCustomerName = {
+        ...mockOrder,
+        customerId: { _id: mockCustomerId, name: 'John Customer', email: 'c@t.com' },
+      };
+      ordersService.findAll.mockResolvedValue([orderWithCustomerName]);
+      ordersService.count.mockResolvedValue(1);
+
+      const result = await controller.getTailorOrders(
+        mockTailorRequest,
+        undefined,
+        undefined,
+        undefined,
+        'John',
+      );
+
+      expect(result.orders).toHaveLength(1);
+    });
+
+    it('should filter out non-matching customerName', async () => {
+      const orderWithCustomerName = {
+        ...mockOrder,
+        customerId: { _id: mockCustomerId, name: 'John Customer', email: 'c@t.com' },
+      };
+      ordersService.findAll.mockResolvedValue([orderWithCustomerName]);
+      ordersService.count.mockResolvedValue(1);
+
+      const result = await controller.getTailorOrders(
+        mockTailorRequest,
+        undefined,
+        undefined,
+        undefined,
+        'NonExisting',
+      );
+
+      expect(result.orders).toHaveLength(0);
     });
   });
 
@@ -361,6 +420,56 @@ describe('OrdersController', () => {
     it('should throw BadRequestException for invalid ID format', async () => {
       await expect(
         controller.cancelOrder(mockCustomerRequest, 'invalid-id', {}),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('updateTailorNotes', () => {
+    it('should update tailor notes successfully', async () => {
+      const orderForTailor = {
+        ...mockOrder,
+        tailorId: { _id: mockTailorId, toString: () => mockTailorId },
+        tailorNotes: '',
+        save: jest.fn().mockResolvedValue(undefined),
+        toObject: function() { return this; },
+      };
+      ordersService.findById.mockResolvedValue(orderForTailor);
+
+      const result = await controller.updateTailorNotes(
+        mockTailorRequest,
+        mockOrderId,
+        { tailorNotes: 'Custom fabric ordered' },
+      );
+
+      expect(orderForTailor.tailorNotes).toBe('Custom fabric ordered');
+      expect(orderForTailor.save).toHaveBeenCalled();
+    });
+
+    it('should throw NotFoundException if order not found', async () => {
+      ordersService.findById.mockResolvedValue(null);
+
+      await expect(
+        controller.updateTailorNotes(mockTailorRequest, mockOrderId, { tailorNotes: 'note' }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('should throw BadRequestException if not owner', async () => {
+      const orderForOtherTailor = {
+        ...mockOrder,
+        tailorId: { _id: 'other-tailor', toString: () => 'other-tailor' },
+        save: jest.fn(),
+        toObject: function() { return this; },
+      };
+      ordersService.findById.mockResolvedValue(orderForOtherTailor);
+
+      await expect(
+        controller.updateTailorNotes(mockTailorRequest, mockOrderId, { tailorNotes: 'note' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should throw BadRequestException for invalid ID format', async () => {
+      await expect(
+        controller.updateTailorNotes(mockTailorRequest, 'invalid-id', { tailorNotes: 'note' }),
       ).rejects.toThrow(BadRequestException);
     });
   });
