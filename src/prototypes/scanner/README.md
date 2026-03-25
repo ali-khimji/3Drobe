@@ -100,11 +100,53 @@ Expected generated files in `/root/.romp`:
 docker compose run --rm scanner python -m src.main PersonTest data/scans/PersonSpinning aruco 172.7 --seg-backend sam2 --output-dir data/outputs
 ```
 
+### 7) Blender setup for suit fitting
+
+The scanner now fits suits through headless Blender using this resolution order:
+- `BLENDER_EXECUTABLE`
+- `blender` on `PATH`
+- common install locations for Windows/macOS/Linux
+
+Recommended team setup:
+- Install Blender locally on each machine.
+- If Blender is already on `PATH`, no extra setup is required.
+- Otherwise set `BLENDER_EXECUTABLE` to the full Blender binary path.
+
+Example for Windows PowerShell, current session only:
+
+```powershell
+$env:BLENDER_EXECUTABLE = "C:\Program Files\Blender Foundation\Blender 5.0\blender.exe"
+```
+
+Persist for the current user:
+
+```powershell
+[System.Environment]::SetEnvironmentVariable(
+  "BLENDER_EXECUTABLE",
+  "C:\Program Files\Blender Foundation\Blender 5.0\blender.exe",
+  "User"
+)
+```
+
+Optional suit-fit controls:
+
+```powershell
+$env:BLENDER_SUIT_FIT_MODE = "cloth"
+$env:BLENDER_SUIT_FIT_TIMEOUT_SEC = "300"
+```
+
+Verify Blender resolution:
+
+```powershell
+python -c "from src.pipeline.blender_suit_fitting import _resolve_blender_executable; print(_resolve_blender_executable())"
+```
+
 ## Output Files
 
 Main outputs:
 - `data/outputs/<scan_id>_mesh.obj`
 - `data/outputs/<scan_id>_mesh_normalized.obj`
+- `data/outputs/<scan_id>_suit_fitted.glb`
 - `data/outputs/<scan_id>_results.json`
 
 Debug outputs:

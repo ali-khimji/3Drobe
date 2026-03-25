@@ -7,7 +7,11 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))
 
+from env import load_local_env
 from pipeline.pipeline import ScanConfig, run_full_pipeline
+
+
+load_local_env()
 
 
 def parse_args() -> argparse.Namespace:

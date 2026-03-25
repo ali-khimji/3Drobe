@@ -83,6 +83,13 @@ async function loadAvatarFromSource(uri: string): Promise<THREE.Object3D> {
   return loadGltfFromUri(uri, 'avatar GLB');
 }
 
+async function loadSuitFromSource(uri: string): Promise<THREE.Object3D> {
+  if (uri.toLowerCase().includes('.obj')) {
+    return loadObjFromUri(uri, 'fitted suit OBJ');
+  }
+  return loadGltfFromUri(uri, 'fitted suit GLB');
+}
+
 type ViewportTransform = {
   scale: number;
   centerOffset: THREE.Vector3;
@@ -230,15 +237,24 @@ export default function ModelViewer({
       const viewportTransform = normalizeAvatarToViewport(avatar);
       scene.add(avatar);
 
-      const suitUri = suitUrl || (await resolveAssetUri(suitAssetModule));
-      if (!suitUri) {
-        throw new Error('Missing suit source (fittedSuitUrl or suit asset module)');
+      let suitLoadError: string | null = null;
+      const remoteSuitUri = suitUrl || null;
+
+      if (remoteSuitUri) {
+        try {
+          const suit = await loadSuitFromSource(remoteSuitUri);
+          tintMesh(suit, 0x1e2a38, 0.95);
+          applyViewportTransform(suit, viewportTransform);
+          suit.scale.multiplyScalar(SUIT_VIEW_SCALE);
+          scene.add(suit);
+        } catch (err: any) {
+          suitLoadError = err?.message || 'Failed to load suit model';
+        }
       }
-      const suit = await loadGltfFromUri(suitUri, 'Suit_Slim.glb');
-      tintMesh(suit, 0x1e2a38, 0.95);
-      applyViewportTransform(suit, viewportTransform);
-      suit.scale.multiplyScalar(SUIT_VIEW_SCALE);
-      scene.add(suit);
+
+      if (suitLoadError) {
+        console.warn('[ModelViewer] Suit overlay unavailable:', suitLoadError);
+      }
 
       setLoading(false);
 

@@ -15,7 +15,7 @@ from .smpl_landmark_measurements import (
     compute_tailor_measurements_from_mesh_and_joints,
     TailorMeasurementsResult,
 )
-from .suit_fitting import fit_suit_to_body_mesh, SuitFitResult
+from .blender_suit_fitting import fit_suit_with_blender, BlenderSuitFitResult
 from .validators import validate_mesh_outputs, ValidationResult
 
 from .image_loader import load_images_from_dir
@@ -398,21 +398,20 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
         }
 
     # 6.9) Suit fitting from the final delivered body mesh.
-    suit_fit_result: SuitFitResult | None = None
+    suit_fit_result: BlenderSuitFitResult | None = None
     if final_mesh_path.exists():
-        suit_fit_result = fit_suit_to_body_mesh(
+        suit_fit_result = fit_suit_with_blender(
             body_mesh_path=final_mesh_path,
             output_suit_path=fitted_suit_path,
-            measurements_mm=requested_meas,
         )
         if suit_fit_result.status == "success":
             print(f"[pipeline] Wrote fitted suit to: {fitted_suit_path}")
         else:
-            print("[pipeline] WARNING: suit fitting failed")
+            print("[pipeline] WARNING: Blender suit fitting failed")
             for w in suit_fit_result.warnings:
                 print(f"[pipeline]   - {w}")
     else:
-        print("[pipeline] Suit fitting skipped (final mesh missing)")
+        print("[pipeline] Blender suit fitting skipped (final mesh missing)")
 
     result_json = {
         "scan_id": config.scan_id,
@@ -483,7 +482,7 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
         "notes": (
             "Pipeline completed through segmentation, scan quality, view selection, "
             "scale estimation, ROMP body fitting, A-pose mesh export for delivery, "
-            "posed-mesh normalization for measurement, suit fitting, and v1 mesh measurements."
+            "posed-mesh normalization for measurement, Blender suit fitting, and v1 mesh measurements."
         ),
     }
 

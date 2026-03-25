@@ -4,8 +4,17 @@ import argparse
 import json
 import os
 from pathlib import Path
+import sys
 
-from src.pipeline.suit_fitting import fit_suit_to_body_mesh
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.env import load_local_env
+from src.pipeline.blender_suit_fitting import fit_suit_with_blender
+
+
+load_local_env()
 
 
 def _default_output_path(body_mesh_path: Path) -> Path:
@@ -43,6 +52,18 @@ def main() -> int:
         default=None,
         help="Optional override path for Suit_Slim.glb template.",
     )
+    parser.add_argument(
+        "--mode",
+        choices=("cloth", "fast"),
+        default="cloth",
+        help="Blender fitting mode. 'cloth' bakes the simulation, 'fast' keeps shrinkwrap only.",
+    )
+    parser.add_argument(
+        "--timeout-sec",
+        type=int,
+        default=None,
+        help="Optional override for BLENDER_SUIT_FIT_TIMEOUT_SEC.",
+    )
     args = parser.parse_args()
 
     body_mesh_path = args.body_mesh.resolve()
@@ -56,11 +77,14 @@ def main() -> int:
         os.environ["AVATAR_TEMPLATE_GLB"] = str(args.avatar_template.resolve())
     if args.suit_template:
         os.environ["SUIT_TEMPLATE_GLB"] = str(args.suit_template.resolve())
+    os.environ["BLENDER_SUIT_FIT_MODE"] = args.mode
+    if args.timeout_sec is not None:
+        os.environ["BLENDER_SUIT_FIT_TIMEOUT_SEC"] = str(args.timeout_sec)
 
-    result = fit_suit_to_body_mesh(
+    result = fit_suit_with_blender(
         body_mesh_path=body_mesh_path,
         output_suit_path=output_path,
-        measurements_mm=None,
+        debug_exports=True,
     )
 
     print("[smoke-fit] status:", result.status)
