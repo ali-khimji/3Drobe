@@ -1,0 +1,21 @@
+services:
+  scanner:
+    container_name: 3drobe-scanner
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        ROMP_CACHE_BUST: ${ROMP_CACHE_BUST:-1}
+    working_dir: /app
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+      - ./.romp:/root/.romp
+    shm_size: "2gb"
+    gpus: all
+    environment:
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+      - AWS_REGION=${AWS_REGION:-us-east-2}
+      - SCANNER_PORT=8000

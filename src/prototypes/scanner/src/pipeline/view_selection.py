@@ -40,6 +40,12 @@ def _mask_touches_edge(mask: np.ndarray) -> bool:
     )
 
 
+def _target_score(value: float, target: float, tolerance: float) -> float:
+    if tolerance <= 0:
+        return 0.0
+    return max(0.0, 1.0 - abs(float(value) - float(target)) / float(tolerance))
+
+
 def _frame_score(seg: SegmentedImage) -> float:
     """
     Simple heuristic scoring:
@@ -53,19 +59,46 @@ def _frame_score(seg: SegmentedImage) -> float:
     if seg.bbox is None:
         return -1.0  # unusable
 
+    h, w = mask.shape[:2]
+    x, y, bw, bh = seg.bbox
+    bbox_area_frac = float(bw * bh) / float(h * w) if (h > 0 and w > 0) else 0.0
+    bbox_height_frac = float(bh) / float(h) if h > 0 else 0.0
+    bbox_width_frac = float(bw) / float(w) if w > 0 else 0.0
+    center_x_frac = float(x + bw * 0.5) / float(w) if w > 0 else 0.5
+    top_margin_frac = float(y) / float(h) if h > 0 else 0.0
+    bottom_margin_frac = float(h - (y + bh)) / float(h) if h > 0 else 0.0
+
     score = 0.0
 
-    # Coverage in [0.05, 0.6] is good
-    if 0.05 <= cov <= 0.6:
-        score += 1.0
-        # bonus if close to ~0.25
-        score += 1.0 - min(abs(cov - 0.25) / 0.25, 1.0)
+    # Prefer full-body views that are centered and occupy a plausible fraction
+    # of the frame without being cropped.
+    score += 1.0 * _target_score(cov, 0.22, 0.18)
+    score += 1.3 * _target_score(bbox_height_frac, 0.72, 0.22)
+    score += 0.9 * _target_score(bbox_width_frac, 0.25, 0.16)
+    score += 0.6 * _target_score(bbox_area_frac, 0.22, 0.18)
+    score += 0.5 * _target_score(center_x_frac, 0.50, 0.20)
+
+    if top_margin_frac >= 0.01:
+        score += 0.2
     else:
-        # penalize weird coverage
+        score -= 0.8
+
+    if bottom_margin_frac >= 0.02:
+        score += 0.3
+    else:
+        score -= 1.0
+
+    if cov < 0.04 or cov > 0.65:
+        score -= 0.8
+    if bbox_height_frac < 0.50:
+        score -= 0.8
+    if bbox_height_frac < 0.35:
+        score -= 0.8
+    if bbox_width_frac < 0.10 or bbox_width_frac > 0.55:
         score -= 0.5
 
     if _mask_touches_edge(mask):
-        score -= 0.5
+        score -= 1.25
 
     return score
 
@@ -102,6 +135,10 @@ def select_views(
     if len(candidates) < max(4, num_views // 2):
         ranked = sorted(range(n), key=lambda i: scores[i], reverse=True)
         candidates = [i for i in ranked if scores[i] > -1.0][:max(num_views, 4)]
+    elif len(candidates) > num_views:
+        ranked_candidates = sorted(candidates, key=lambda i: scores[i], reverse=True)
+        quality_pool = ranked_candidates[:max(num_views, int(round(num_views * 1.5)))]
+        candidates = sorted(quality_pool)
 
     if len(candidates) == 0:
         # everything is terrible; just evenly sample frames

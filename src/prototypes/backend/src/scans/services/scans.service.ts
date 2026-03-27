@@ -305,6 +305,7 @@ export class ScansService {
         sleeveLength: mmToCm(mm.sleeve_length_mm),
         inseam: mmToCm(mm.inseam_length_mm),
         neck: mmToCm(mm.collar_mm),
+        armLength: mmToCm(mm.arm_length_mm),
       };
     }
 
