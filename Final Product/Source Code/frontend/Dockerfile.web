@@ -1,0 +1,16 @@
+FROM node:22
+
+WORKDIR /app
+
+# Install dependencies
+COPY package*.json ./
+RUN npm install
+
+# Copy source code
+COPY . .
+
+# Expose Expo web port
+EXPOSE 19006
+
+# Start Expo web server (no --host flag for maximum compatibility across all network types)
+CMD ["npx", "expo", "start", "--web", "--port", "19006"]

@@ -57,6 +57,19 @@ class ScanResult:
     message: str
 
 
+def _validation_rank(status: str) -> int:
+    return {"pass": 0, "warn": 1, "fail": 2}.get(status, 3)
+
+
+
+def _view_selection_params(quality: ScanQualityMetrics) -> tuple[int, float]:
+    if quality.grade == "good":
+        return 16, 1.25
+    if quality.grade == "warn":
+        return 12, 1.5
+    return 8, 1.75
+
+
 def run_full_pipeline(config: ScanConfig) -> ScanResult:
     print(f"[pipeline] Starting full pipeline for scan {config.scan_id}")
     print(f"[pipeline] Images dir: {config.images_dir}")
@@ -110,10 +123,15 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
         print(f"[pipeline]   - {note}")
 
     # 4) View selection (choose subset for body model fitting)
+    target_num_views, min_view_score = _view_selection_params(quality)
+    print(
+        "[pipeline] View selection target: "
+        f"{target_num_views} frames (min_score={min_view_score:.2f})"
+    )
     view_sel: ViewSelectionResult = select_views(
         seg_results,
-        num_views=12,
-        min_score=0.0,
+        num_views=target_num_views,
+        min_score=min_view_score,
         debug_dir=config.output_dir / "views_debug",
     )
     print(
@@ -152,6 +170,10 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
 
     mesh_path = output_dir / f"{config.scan_id}_mesh.obj"
     normalized_mesh_path = output_dir / f"{config.scan_id}_mesh_normalized.obj"
+    measurement_mesh_path = output_dir / f"{config.scan_id}_measurement_mesh_apose.obj"
+    measurement_mesh_normalized_path = (
+        output_dir / f"{config.scan_id}_measurement_mesh_apose_normalized.obj"
+    )
     measurements_path = output_dir / f"{config.scan_id}_results.json"
 
     # 6.5) Body model fitting (ROMP)
@@ -159,6 +181,7 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
     fit_result = fit_body_model_romp(
         images=selected_images,
         output_mesh_path=mesh_path,
+        measurement_mesh_path=measurement_mesh_path,
         config=RompConfig(use_gpu=True),
 
     )
@@ -175,6 +198,7 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
     #       Use marker-based scale when available, otherwise fall back
     #       to the user-reported height so measurements are still produced.
     mesh_norm_result: MeshNormalizationResult | None = None
+    measurement_mesh_norm_result: MeshNormalizationResult | None = None
     target_height_mm: float | None = None
     if scale_est is not None:
         target_height_mm = scale_est.user_height_mm
@@ -206,6 +230,30 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
     else:
         print("[pipeline] Mesh normalization skipped (fit or scale missing)")
 
+    measurement_mesh_fit_path = fit_result.extra.get("measurement_mesh_path")
+    if (
+        isinstance(measurement_mesh_fit_path, str)
+        and target_height_mm is not None
+        and Path(measurement_mesh_fit_path).exists()
+    ):
+        measurement_mesh_norm_result = normalize_mesh_to_height(
+            input_obj_path=Path(measurement_mesh_fit_path),
+            output_obj_path=measurement_mesh_normalized_path,
+            target_height_mm=target_height_mm,
+        )
+        if (
+            measurement_mesh_norm_result.status == "success"
+            and measurement_mesh_norm_result.normalized_mesh_path is not None
+        ):
+            print(
+                "[pipeline] Wrote canonical measurement mesh to: "
+                f"{measurement_mesh_normalized_path}"
+            )
+        else:
+            print("[pipeline] WARNING: canonical measurement mesh normalization failed")
+            for w in (measurement_mesh_norm_result.warnings if measurement_mesh_norm_result else []):
+                print(f"[pipeline]   - {w}")
+
     final_mesh_path = (
         normalized_mesh_path
         if (mesh_norm_result is not None and mesh_norm_result.status == "success")
@@ -214,7 +262,12 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
 
     # 6.7) Mesh measurements (only if we have a normalized mesh)
     mesh_meas_result: MeshMeasurementsResult | None = None
-    if final_mesh_path.exists() and final_mesh_path == normalized_mesh_path:
+    mesh_pose = fit_result.extra.get("mesh_pose")
+    if (
+        final_mesh_path.exists()
+        and final_mesh_path == normalized_mesh_path
+        and mesh_pose != "romp"
+    ):
         mesh_meas_result = measure_body_circumferences_from_mesh(
             obj_path=final_mesh_path,
             debug_dir=output_dir / "mesh_meas_debug",
@@ -232,51 +285,189 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
                 f"waist={mm.get('waist_circumference_mm')}, "
                 f"hips={mm.get('hips_circumference_mm')}"
             )
+    elif mesh_pose == "romp":
+        print(
+            "[pipeline] Mesh measurements skipped for ROMP pose "
+            "(whole-mesh torso slices are unreliable on a posed body)"
+        )
     else:
         print("[pipeline] Mesh measurements skipped (no normalized mesh available)")
 
     # 6.75) Tailor measurements (expanded set)
     tailor_meas_result: TailorMeasurementsResult | None = None
-    if final_mesh_path.exists() and final_mesh_path == normalized_mesh_path:
-        try:
-            romp_joints_xyz = fit_result.extra.get("romp_joints_xyz")
-            scale_factor = None
-            if mesh_norm_result is not None:
-                scale_factor = mesh_norm_result.extra.get("scale_factor")
+    tailor_measurement_candidates = []
+    selected_tailor_source: str | None = None
+    selected_validation_norm_extra = None
 
-            tailor_meas_result = compute_tailor_measurements_from_mesh_and_joints(
-                normalized_obj_path=final_mesh_path,
-                romp_joints_xyz=romp_joints_xyz,
+    def add_tailor_candidate(
+        source: str,
+        mesh_candidate_path: Path,
+        joints_xyz: object,
+        scale_factor: object,
+        norm_extra: object,
+        debug_dir: Path,
+    ) -> None:
+        if not mesh_candidate_path.exists():
+            return
+
+        try:
+            candidate_result = compute_tailor_measurements_from_mesh_and_joints(
+                normalized_obj_path=mesh_candidate_path,
+                romp_joints_xyz=joints_xyz,
                 scale_factor_mesh_units_to_mm=scale_factor,
-                debug_dir=output_dir / "tailor_meas_debug",
+                debug_dir=debug_dir,
+            )
+        except Exception as e:
+            candidate_result = TailorMeasurementsResult(
+                status="failed",
+                warnings=[f"{source} measurement failed: {e}"],
+                extra={"measurement_source": source},
+                measurements_mm=None,
             )
 
-            if tailor_meas_result.status != "success":
-                print("[pipeline] WARNING: tailor measurements failed")
-                for w in tailor_meas_result.warnings:
-                    print(f"[pipeline]   - {w}")
-            else:
-                tmm = tailor_meas_result.measurements_mm or {}
-                print(
-                    "[pipeline] Tailor measurements (mm): "
-                    f"shoulder={tmm.get('shoulder_width_mm')}, "
-                    f"sleeve={tmm.get('sleeve_length_mm')}, "
-                    f"chest={tmm.get('chest_circumference_mm')}, "
-                    f"waist={tmm.get('waist_circumference_mm')}, "
-                    f"hips={tmm.get('hips_circumference_mm')}"
-                )
-        except Exception as e:
-            print(f"[pipeline] WARNING: tailor measurements failed: {e}")
+        candidate_result.extra["measurement_source"] = source
+
+        if (
+            candidate_result.status == "success"
+            and candidate_result.measurements_mm is not None
+            and target_height_mm is not None
+        ):
+            candidate_validation = validate_mesh_outputs(
+                user_height_mm=target_height_mm,
+                mesh_normalization_extra=(
+                    norm_extra if isinstance(norm_extra, dict) else None
+                ),
+                mesh_measurements_mm=None,
+                tailor_measurements_mm=candidate_result.measurements_mm,
+            )
+        else:
+            candidate_validation = ValidationResult(
+                status="fail",
+                warnings=list(candidate_result.warnings) or [
+                    f"{source} candidate did not produce measurements"
+                ],
+                extra={"measurement_source": source},
+            )
+
+        tailor_measurement_candidates.append(
+            {
+                "source": source,
+                "result": candidate_result,
+                "validation": candidate_validation,
+                "norm_extra": norm_extra,
+                "mesh_path": str(mesh_candidate_path),
+            }
+        )
+
+    if final_mesh_path.exists() and final_mesh_path == normalized_mesh_path:
+        scale_factor = None if mesh_norm_result is None else mesh_norm_result.extra.get("scale_factor")
+        add_tailor_candidate(
+            "romp_pose",
+            final_mesh_path,
+            fit_result.extra.get("romp_joints_xyz"),
+            scale_factor,
+            None if mesh_norm_result is None else mesh_norm_result.extra,
+            output_dir / "tailor_meas_debug_romp",
+        )
+
+    if (
+        measurement_mesh_norm_result is not None
+        and measurement_mesh_norm_result.status == "success"
+        and measurement_mesh_normalized_path.exists()
+    ):
+        add_tailor_candidate(
+            "canonical_apose",
+            measurement_mesh_normalized_path,
+            fit_result.extra.get("measurement_joints_xyz"),
+            measurement_mesh_norm_result.extra.get("scale_factor"),
+            measurement_mesh_norm_result.extra,
+            output_dir / "tailor_meas_debug_canonical",
+        )
+
+    if tailor_measurement_candidates:
+        def _candidate_rank(candidate: dict[str, object]) -> tuple[int, int, int, int]:
+            result = candidate["result"]
+            candidate_validation = candidate["validation"]
+            source = candidate["source"]
+
+            result_status = getattr(result, "status", "failed")
+            validation_status = getattr(candidate_validation, "status", "fail")
+            validation_warnings = getattr(candidate_validation, "warnings", [])
+
+            # Industry-standard measurement flow is: fit pose from the scan,
+            # but measure on a canonical body. Use ROMP pose only as fallback
+            # when the canonical candidate is not usable.
+            canonical_preferred = (
+                source == "canonical_apose"
+                and result_status == "success"
+                and validation_status != "fail"
+            )
+
+            return (
+                0 if result_status == "success" else 1,
+                0 if canonical_preferred else 1,
+                _validation_rank(validation_status),
+                len(validation_warnings),
+            )
+
+        chosen_candidate = min(
+            tailor_measurement_candidates,
+            key=_candidate_rank,
+        )
+
+        tailor_meas_result = chosen_candidate["result"]  # type: ignore[assignment]
+        selected_tailor_source = str(chosen_candidate["source"])
+        selected_validation_norm_extra = chosen_candidate["norm_extra"]
+        tailor_meas_result.extra["measurement_source"] = selected_tailor_source
+        tailor_meas_result.extra["measurement_selection_policy"] = (
+            "prefer_canonical_apose_when_usable"
+        )
+
+        print(
+            "[pipeline] Selected tailor measurement candidate: "
+            f"{selected_tailor_source}"
+        )
+        for candidate in tailor_measurement_candidates:
+            source = candidate["source"]
+            result = candidate["result"]
+            candidate_validation = candidate["validation"]
+            print(
+                "[pipeline]   candidate="
+                f"{source} result={result.status} validation={candidate_validation.status}"
+            )
+
+        if tailor_meas_result.status != "success":
+            print("[pipeline] WARNING: tailor measurements failed")
+            for w in tailor_meas_result.warnings:
+                print(f"[pipeline]   - {w}")
+        else:
+            tmm = tailor_meas_result.measurements_mm or {}
+            print(
+                "[pipeline] Tailor measurements (mm): "
+                f"shoulder={tmm.get('shoulder_width_mm')}, "
+                f"sleeve={tmm.get('sleeve_length_mm')}, "
+                f"chest={tmm.get('chest_circumference_mm')}, "
+                f"waist={tmm.get('waist_circumference_mm')}, "
+                f"hips={tmm.get('hips_circumference_mm')}"
+            )
     else:
         print("[pipeline] Tailor measurements skipped (no normalized mesh available)")
 
     # 6.8) Validation (scale + measurement sanity)
     validation: ValidationResult | None = None
     if target_height_mm is not None:
+        validation_norm_extra = (
+            selected_validation_norm_extra
+            if isinstance(selected_validation_norm_extra, dict)
+            else (None if mesh_norm_result is None else mesh_norm_result.extra)
+        )
         validation = validate_mesh_outputs(
             user_height_mm=target_height_mm,
-            mesh_normalization_extra=(None if mesh_norm_result is None else mesh_norm_result.extra),
+            mesh_normalization_extra=validation_norm_extra,
             mesh_measurements_mm=(None if mesh_meas_result is None else mesh_meas_result.measurements_mm),
+            tailor_measurements_mm=(
+                None if tailor_meas_result is None else tailor_meas_result.measurements_mm
+            ),
         )
         print(f"[pipeline] Validation status: {validation.status}")
         for w in validation.warnings:
@@ -313,6 +504,38 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
             "measurements_cm": cm,
         }
 
+    measurement_mesh_norm_block = None
+    if measurement_mesh_norm_result is not None:
+        measurement_mesh_norm_block = {
+            "status": measurement_mesh_norm_result.status,
+            "warnings": measurement_mesh_norm_result.warnings,
+            "extra": measurement_mesh_norm_result.extra,
+            "normalized_mesh_path": str(measurement_mesh_normalized_path),
+        }
+
+    tailor_candidate_blocks = []
+    for candidate in tailor_measurement_candidates:
+        result = candidate["result"]
+        validation_candidate = candidate["validation"]
+        mm = result.measurements_mm
+        cm = None if mm is None else {k.replace("_mm", "_cm"): (v / 10.0) for k, v in mm.items()}
+        tailor_candidate_blocks.append(
+            {
+                "source": candidate["source"],
+                "mesh_path": candidate["mesh_path"],
+                "status": result.status,
+                "warnings": result.warnings,
+                "extra": result.extra,
+                "measurements_mm": mm,
+                "measurements_cm": cm,
+                "validation": {
+                    "status": validation_candidate.status,
+                    "warnings": validation_candidate.warnings,
+                    "extra": validation_candidate.extra,
+                },
+            }
+        )
+
     validation_block = None
     if validation is not None:
         validation_block = {
@@ -340,6 +563,7 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
             "height_mm": t.get("height_mm"),
             "jacket_length_mm": t.get("jacket_length_mm"),
             "sleeve_length_mm": t.get("sleeve_length_mm"),
+            "arm_length_mm": t.get("arm_length_mm"),
             "shoulder_mm": t.get("shoulder_width_mm"),
             "collar_mm": t.get("collar_circumference_mm"),
             "chest_mm": t.get("chest_circumference_mm"),
@@ -391,9 +615,12 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
                 "normalized_mesh_path": str(normalized_mesh_path),
             }
         ),
+        "measurement_mesh_normalization": measurement_mesh_norm_block,
         "mesh_path": str(final_mesh_path),
         "mesh_measurements": mesh_meas_block,
         "tailor_measurements": tailor_meas_block,
+        "tailor_measurement_candidates": tailor_candidate_blocks,
+        "selected_tailor_measurement_source": selected_tailor_source,
         "requested_measurements_mm": requested_meas,
         "validation": validation_block,
         "view_selection": {

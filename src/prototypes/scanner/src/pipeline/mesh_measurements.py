@@ -36,7 +36,7 @@ def measure_body_circumferences_from_mesh(
         "slice_thickness_mm": float(slice_thickness_mm),
         "min_points_per_slice": int(min_points_per_slice),
         "max_slice_thickness_mm": float(max_slice_thickness_mm),
-        "method": "vertex_band_convex_hull_perimeter",
+        "method": "multi_slice_convex_hull_perimeter",
     }
 
     try:
@@ -77,14 +77,25 @@ def measure_body_circumferences_from_mesh(
         extra["waist_y_mm"] = waist_y
         extra["hips_y_mm"] = hips_y
 
-        chest_c, chest_meta = _band_hull_perimeter_mm_adaptive(
-            verts, chest_y, slice_thickness_mm, min_points_per_slice, max_slice_thickness_mm
+        # Multi-slice offset: ~1.5% of height for 3-slice sampling
+        multi_offset = 0.015 * height_mm
+
+        # Chest: take MAX of 3 slices (fullest part per ISO 8559)
+        chest_c, chest_meta = _multi_slice_circumference(
+            verts, chest_y, multi_offset, slice_thickness_mm,
+            min_points_per_slice, max_slice_thickness_mm, strategy="max",
         )
-        waist_c, waist_meta = _band_hull_perimeter_mm_adaptive(
-            verts, waist_y, slice_thickness_mm, min_points_per_slice, max_slice_thickness_mm
+
+        # Waist: take MIN of 3 slices (narrowest point per ISO 8559)
+        waist_c, waist_meta = _multi_slice_circumference(
+            verts, waist_y, multi_offset, slice_thickness_mm,
+            min_points_per_slice, max_slice_thickness_mm, strategy="min",
         )
-        hips_c, hips_meta = _band_hull_perimeter_mm_adaptive(
-            verts, hips_y, slice_thickness_mm, min_points_per_slice, max_slice_thickness_mm
+
+        # Hips: take MAX of 3 slices (fullest part per ISO 8559)
+        hips_c, hips_meta = _multi_slice_circumference(
+            verts, hips_y, multi_offset, slice_thickness_mm,
+            min_points_per_slice, max_slice_thickness_mm, strategy="max",
         )
 
         extra["slice_meta"] = {
@@ -107,20 +118,35 @@ def measure_body_circumferences_from_mesh(
                 encoding="utf-8",
             )
 
+        # Per-measurement validity checks
         for k, v in measurements.items():
             if not np.isfinite(v) or v <= 0:
                 warnings.append(f"{k} invalid value: {v}")
 
-        for k in ("chest_circumference_mm", "waist_circumference_mm", "hips_circumference_mm"):
+        # Research-based plausibility ranges (mm) — covers 1st-99th percentile
+        _RANGES = {
+            "chest_circumference_mm": (700, 1600),
+            "waist_circumference_mm": (550, 1700),
+            "hips_circumference_mm": (750, 1600),
+        }
+        for k, (lo, hi) in _RANGES.items():
             v = measurements[k]
-            if v < 400 or v > 2000:
-                warnings.append(f"{k} looks implausible: {v:.1f} mm")
+            if v < lo or v > hi:
+                warnings.append(f"{k} looks implausible: {v:.1f} mm (expected {lo}-{hi})")
+
+        # Cross-validation: waist should not exceed chest or hips significantly
+        if measurements["waist_circumference_mm"] > measurements["chest_circumference_mm"] * 1.15:
+            warnings.append(
+                f"Waist ({measurements['waist_circumference_mm']:.0f} mm) exceeds "
+                f"chest ({measurements['chest_circumference_mm']:.0f} mm) by >15%"
+            )
 
         for name, meta in (("chest", chest_meta), ("waist", waist_meta), ("hips", hips_meta)):
-            if meta["used_fallback"]:
+            if meta.get("center_used_fallback"):
                 warnings.append(
-                    f"{name} slice fallback used: thickness {meta['used_thickness_mm']:.1f} mm "
-                    f"(base {slice_thickness_mm:.1f} mm, points={meta['num_points']})"
+                    f"{name} slice fallback used: thickness "
+                    f"{meta['center_used_thickness_mm']:.1f} mm "
+                    f"(base {slice_thickness_mm:.1f} mm, points={meta['center_num_points']})"
                 )
 
         return MeshMeasurementsResult(
@@ -138,6 +164,69 @@ def measure_body_circumferences_from_mesh(
             measurements_mm=None,
         )
 
+
+# ---------------------------------------------------------------------------
+# Multi-slice: 3 parallel slices aggregated by strategy
+# ---------------------------------------------------------------------------
+
+def _multi_slice_circumference(
+    verts: np.ndarray,
+    center_y: float,
+    offset: float,
+    base_thickness: float,
+    min_points: int,
+    max_thickness: float,
+    strategy: str = "avg",
+) -> tuple[float, Dict[str, Any]]:
+    """
+    Take 3 horizontal slices (center ± offset) and aggregate:
+      "min" → narrowest  (waist)
+      "max" → fullest    (chest, hips)
+      "avg" → average
+    Returns (circumference_mm, metadata_dict).
+    """
+    offsets = [-offset, 0.0, offset]
+    values: list[float] = []
+    center_meta: Dict[str, Any] = {}
+
+    for i, off in enumerate(offsets):
+        cy = center_y + off
+        try:
+            c, meta = _band_hull_perimeter_mm_adaptive(
+                verts, cy, base_thickness, min_points, max_thickness,
+            )
+            values.append(c)
+            if i == 1:  # center slice metadata
+                center_meta = {
+                    "center_used_fallback": meta["used_fallback"],
+                    "center_used_thickness_mm": meta["used_thickness_mm"],
+                    "center_num_points": meta["num_points"],
+                }
+        except RuntimeError:
+            pass
+
+    if not values:
+        raise RuntimeError(
+            f"All slices failed at y={center_y:.2f}"
+        )
+
+    if strategy == "min":
+        result = min(values)
+    elif strategy == "max":
+        result = max(values)
+    else:
+        result = float(np.mean(values))
+
+    center_meta["strategy"] = strategy
+    center_meta["n_slices_used"] = len(values)
+    center_meta["all_values_mm"] = values
+
+    return result, center_meta
+
+
+# ---------------------------------------------------------------------------
+# Band extraction + convex hull perimeter
+# ---------------------------------------------------------------------------
 
 def _band_points_xz(verts: np.ndarray, center_y: float, thickness: float) -> np.ndarray:
     half = 0.5 * float(thickness)
@@ -159,7 +248,7 @@ def _band_hull_perimeter_mm_adaptive(
         float(base_thickness) * 2.0,
         float(max_thickness),
     ]
-    widths = sorted({w for w in widths if w > 0.0 and w <= float(max_thickness)})
+    widths = sorted({w for w in widths if 0.0 < w <= float(max_thickness)})
     if not widths:
         widths = [float(base_thickness)]
 

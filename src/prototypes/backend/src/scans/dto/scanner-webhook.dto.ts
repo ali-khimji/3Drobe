@@ -50,6 +50,11 @@ export class ScannerWebhookMeasurementsDto {
   @IsOptional()
   @IsNumber()
   collar_mm?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  arm_length_mm?: number;
 }
 
 export class ScannerWebhookDto {
