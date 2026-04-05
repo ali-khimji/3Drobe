@@ -14,7 +14,6 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation/RootNavigator';
 import { useAuth } from '../context/AuthContext';
-import { Ionicons } from '@expo/vector-icons';
 import SuitAnimation from '../components/animations/SuitAnimation';
 import { 
   MenuCard, 
@@ -25,7 +24,6 @@ import {
 import { colors, spacing, borderRadius } from '../styles/theme';
 import { recommendationsService, RecommendationSuit } from '../services/recommendationsService';
 import { notificationsService } from '../services/notificationsService';
-import { getMyScans, Scan } from '../services/scanService';
 
 type HomeScreenNavigationProp = StackNavigationProp<RootStackParamList, 'Home'>;
 
@@ -35,25 +33,19 @@ export default function HomeScreen() {
   const { width } = useWindowDimensions();
   const isWideScreen = width > 500;
   
+  // TODO: This should come from backend/context - placeholder for now
   const [hasScan, setHasScan] = useState(false);
-  const [latestScan, setLatestScan] = useState<Scan | null>(null);
   const [recommendedSuits, setRecommendedSuits] = useState<RecommendationSuit[]>([]);
   const [recommendationsTitle, setRecommendationsTitle] = useState('Recommended for You');
   const [recommendationsLoading, setRecommendationsLoading] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  const fetchScanStatus = async () => {
-    const result = await getMyScans();
-    if (result.success && result.data?.scans) {
-      const scans = result.data.scans;
-      setLatestScan(scans.length > 0 ? scans[0] : null);
-      setHasScan(scans.some((scan) => scan.status === 'completed'));
-      return;
-    }
-
-    setLatestScan(null);
+  // Placeholder function to check if user has a scan
+  useEffect(() => {
+    // TODO: Fetch from backend
+    // For now, we'll simulate no scan
     setHasScan(false);
-  };
+  }, []);
 
   const fetchRecommendations = async () => {
     setRecommendationsLoading(true);
@@ -82,19 +74,10 @@ export default function HomeScreen() {
 
   useFocusEffect(
     React.useCallback(() => {
-      fetchScanStatus();
       fetchRecommendations();
       fetchUnreadCount();
     }, [])
   );
-
-  const statusText = hasScan
-    ? 'Your 3D body scan is ready!'
-    : latestScan?.status === 'processing' || latestScan?.status === 'uploaded'
-      ? 'Your scan is processing now.'
-      : latestScan?.status === 'failed'
-        ? 'Your latest scan failed. Please rescan.'
-        : 'No body scan yet. Start your first scan!';
 
   return (
     <View style={styles.container}>
@@ -124,17 +107,7 @@ export default function HomeScreen() {
         </View>
 
         {/* Status Card for scan status */}
-        <TouchableOpacity
-          style={styles.statusCard}
-          onPress={() => {
-            if (latestScan?.status === 'completed') {
-              navigation.navigate('Preview3D', { scanId: latestScan.id });
-            } else if (!hasScan) {
-              navigation.navigate('ScanTips');
-            }
-          }}
-          activeOpacity={0.7}
-        >
+        <View style={styles.statusCard}>
           <LinearGradient
             colors={[hasScan ? '#2ecc7120' : '#ff444420', 'transparent']}
             style={styles.statusGradient}
@@ -147,11 +120,12 @@ export default function HomeScreen() {
               </Text>
             </View>
             <Text style={styles.statusText}>
-              {statusText}
+              {hasScan 
+                ? "Your 3D body scan is ready!" 
+                : "No body scan yet. Start your first scan!"}
             </Text>
-            <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
           </LinearGradient>
-        </TouchableOpacity>
+        </View>
 
         {/* Recommendations */}
         <SectionTitle title={recommendationsTitle} style={styles.sectionTitle} />
@@ -207,17 +181,6 @@ export default function HomeScreen() {
               subtitle="Update your body measurements"
               onPress={() => navigation.navigate('ScanTips')}
               color="#f39c12"
-            />
-          )}
-
-          {/* View 3D Model - Only show if has completed scan */}
-          {hasScan && latestScan?.status === 'completed' && (
-            <MenuCard
-              icon="cube-outline"
-              title="View 3D Model"
-              subtitle="View your body scan & measurements"
-              onPress={() => navigation.navigate('Preview3D', { scanId: latestScan.id })}
-              color="#1abc9c"
             />
           )}
 

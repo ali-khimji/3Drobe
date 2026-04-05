@@ -48,7 +48,5 @@ COPY . /app
 
 ENV PYTHONPATH=/app
 
-# Default to HTTP server mode; use src.main for standalone CLI mode
-EXPOSE 8000
-CMD ["python", "-m", "src.server"]
+CMD ["python", "-m", "src.main"]
 

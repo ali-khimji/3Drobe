@@ -36,7 +36,7 @@ export type RootStackParamList = {
   Home: undefined;
   ScanTips: undefined;
   Scanner: undefined;
-  Preview3D: { scanId?: string; uploadedCount?: number; images?: any[] };
+  Preview3D: { images: any[] };
   AccountSettings: undefined;
   EditProfile: undefined;
   Measurements: undefined;

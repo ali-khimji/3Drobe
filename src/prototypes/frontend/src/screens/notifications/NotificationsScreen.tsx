@@ -62,25 +62,15 @@ export default function NotificationsScreen() {
     fetchNotifications();
   };
 
-  const handleNotificationPress = async (item: NotificationItem) => {
-    if (!item.read) {
-      await notificationsService.markRead(item._id);
-    }
-
-    // Navigate based on notification data
-    if (item.data?.scanId) {
-      navigation.navigate('Preview3D', { scanId: item.data.scanId });
-    } else if (item.data?.orderId) {
-      navigation.navigate('OrderHistory');
-    } else if (item.data?.suitId) {
-      navigation.navigate('SuitDetail', { suitId: item.data.suitId });
-    }
-  };
-
   const renderItem = ({ item }: { item: NotificationItem }) => (
     <TouchableOpacity
       style={[styles.notificationCard, !item.read && styles.unreadCard]}
-      onPress={() => handleNotificationPress(item)}
+      onPress={async () => {
+        if (!item.read) {
+          await notificationsService.markRead(item._id);
+          fetchNotifications();
+        }
+      }}
       activeOpacity={0.8}
     >
       <View style={styles.notificationHeader}

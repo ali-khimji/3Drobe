@@ -67,7 +67,7 @@ export class NotificationsService {
     }
 
     // Verify ownership
-    if (notification.userId.toString() !== userId.toString()) {
+    if (notification.userId.toString() !== userId) {
       throw new ForbiddenException('Access denied');
     }
 
@@ -95,7 +95,7 @@ export class NotificationsService {
     }
 
     // Verify ownership
-    if (notification.userId.toString() !== userId.toString()) {
+    if (notification.userId.toString() !== userId) {
       throw new ForbiddenException('Access denied');
     }
 
@@ -114,7 +114,7 @@ export class NotificationsService {
     }
 
     // Verify ownership
-    if (notification.userId.toString() !== userId.toString()) {
+    if (notification.userId.toString() !== userId) {
       throw new ForbiddenException('Access denied');
     }
 

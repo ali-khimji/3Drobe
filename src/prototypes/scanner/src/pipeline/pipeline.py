@@ -172,29 +172,17 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
         print(f"[pipeline] Wrote ROMP mesh to: {fit_result.mesh_path}")
 
     # 6.6) Mesh normalization to user height (mm)
-    #       Use marker-based scale when available, otherwise fall back
-    #       to the user-reported height so measurements are still produced.
     mesh_norm_result: MeshNormalizationResult | None = None
-    target_height_mm: float | None = None
-    if scale_est is not None:
-        target_height_mm = scale_est.user_height_mm
-    elif config.user_height_cm > 0:
-        target_height_mm = config.user_height_cm * 10.0
-        print(
-            f"[pipeline] Using user-reported height for normalization: "
-            f"{target_height_mm:.1f} mm (ArUco markers not detected)"
-        )
-
     if (
         fit_result.status == "success"
         and fit_result.mesh_path is not None
-        and target_height_mm is not None
+        and scale_est is not None
         and mesh_path.exists()
     ):
         mesh_norm_result = normalize_mesh_to_height(
             input_obj_path=mesh_path,
             output_obj_path=normalized_mesh_path,
-            target_height_mm=target_height_mm,
+            target_height_mm=scale_est.user_height_mm,
         )
 
         if mesh_norm_result.status == "success" and mesh_norm_result.normalized_mesh_path is not None:
@@ -272,9 +260,9 @@ def run_full_pipeline(config: ScanConfig) -> ScanResult:
 
     # 6.8) Validation (scale + measurement sanity)
     validation: ValidationResult | None = None
-    if target_height_mm is not None:
+    if scale_est is not None:
         validation = validate_mesh_outputs(
-            user_height_mm=target_height_mm,
+            user_height_mm=scale_est.user_height_mm,
             mesh_normalization_extra=(None if mesh_norm_result is None else mesh_norm_result.extra),
             mesh_measurements_mm=(None if mesh_meas_result is None else mesh_meas_result.measurements_mm),
         )

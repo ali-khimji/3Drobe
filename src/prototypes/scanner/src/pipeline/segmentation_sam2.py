@@ -56,18 +56,7 @@ def _get_sam2_predictor(config: Sam2Config):
         device = "cpu"
 
     print(f"[segmentation_sam2] Loading SAM2 predictor on device: {device}")
-    try:
-        predictor = SAM2ImagePredictor.from_pretrained(config.model_id, device=device)
-    except (AssertionError, RuntimeError) as e:
-        if device == "cuda" and "Torch not compiled with CUDA enabled" in str(e):
-            print(
-                "[segmentation_sam2] CUDA build unavailable at runtime; "
-                "reloading SAM2 on CPU"
-            )
-            device = "cpu"
-            predictor = SAM2ImagePredictor.from_pretrained(config.model_id, device=device)
-        else:
-            raise
+    predictor = SAM2ImagePredictor.from_pretrained(config.model_id)
 
     # Some versions of SAM2ImagePredictor expose a .to method, others expect
     # the underlying model to be moved. This try block covers both patterns.
