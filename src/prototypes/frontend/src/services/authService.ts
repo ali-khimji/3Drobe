@@ -3,25 +3,74 @@ import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEV_API_OVERRIDE } from '../../devConfig';
 
+const normalizeBaseUrl = (url: string) => url.replace(/\/+$/, '');
+
+let loggedBaseUrl: string | undefined;
+
 export const getBaseUrl = () => {
-  const envBaseUrl = process.env.API_BASE_URL;
-  if (envBaseUrl && envBaseUrl.trim().length > 0) {
-    return envBaseUrl;
+  let url: string | undefined;
+  let source = 'fallback';
+
+  const devOverride = DEV_API_OVERRIDE?.trim();
+  if (__DEV__ && devOverride) {
+    url = devOverride;
+    source = 'DEV_API_OVERRIDE';
   }
 
-  if (DEV_API_OVERRIDE && DEV_API_OVERRIDE.trim().length > 0) {
-    return DEV_API_OVERRIDE; // ngrok or staging
+  const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+  if (!url && envUrl) {
+    url = envUrl;
+    source = 'EXPO_PUBLIC_API_URL';
+  } else {
+    const envBaseUrl = process.env.API_BASE_URL?.trim();
+    if (!url && envBaseUrl) {
+      url = envBaseUrl;
+      source = 'API_BASE_URL';
+    } else if (!url && devOverride) {
+      url = devOverride; // ngrok or staging
+      source = 'DEV_API_OVERRIDE';
+    }
   }
 
-  // If running in Expo Go, use the host URI to connect to the bundler's IP
+  // On native devices (Expo Go / dev builds), "localhost" means the phone
+  // itself — not the dev machine. Replace it with the bundler's LAN IP so
+  // the app can reach the backend running on the computer.
+  if (url && url.includes('localhost') && Platform.OS !== 'web') {
+    const hostUri = Constants.expoConfig?.hostUri;
+    if (hostUri) {
+      const lanIp = hostUri.split(':')[0];
+      url = url.replace('localhost', lanIp);
+    } else if (Platform.OS === 'android') {
+      url = url.replace('localhost', '10.0.2.2');
+    }
+  }
+
+  if (url) {
+    const resolvedUrl = normalizeBaseUrl(url);
+    if (loggedBaseUrl !== resolvedUrl) {
+      console.log(`[API] Base URL (${source}): ${resolvedUrl}`);
+      loggedBaseUrl = resolvedUrl;
+    }
+    return resolvedUrl;
+  }
+
+  // Fallback: derive from Expo bundler host
   if (Constants.expoConfig?.hostUri) {
     const host = Constants.expoConfig.hostUri.split(':')[0];
-    return `http://${host}:3000`;
+    const resolvedUrl = `http://${host}:3000`;
+    if (loggedBaseUrl !== resolvedUrl) {
+      console.log(`[API] Base URL (expo host): ${resolvedUrl}`);
+      loggedBaseUrl = resolvedUrl;
+    }
+    return resolvedUrl;
   }
 
-  // Local backend
-  if (Platform.OS === "android") return "http://10.0.2.2:3000";
-  return "http://localhost:3000";
+  const resolvedUrl = Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000';
+  if (loggedBaseUrl !== resolvedUrl) {
+    console.log(`[API] Base URL (platform fallback): ${resolvedUrl}`);
+    loggedBaseUrl = resolvedUrl;
+  }
+  return resolvedUrl;
 };
 
 export type UserRole = 'admin' | 'customer' | 'tailor';

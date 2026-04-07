@@ -15,6 +15,7 @@ import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList, SelectedFabric, SelectedStyle, SelectedColor } from '../../navigation/types';
 import { colors, spacing, typography, borderRadius } from '../../styles/theme';
 import { Fabric, Style } from '../../services/suitsService';
+import SuitImage from '../../components/SuitImage';
 
 type SuitCustomizationNavigationProp = StackNavigationProp<RootStackParamList, 'SuitCustomization'>;
 type SuitCustomizationRouteProp = RouteProp<RootStackParamList, 'SuitCustomization'>;
@@ -138,6 +139,7 @@ export default function SuitCustomizationScreen() {
         >
           {/* Selected Suit Info */}
           <View style={customStyles.suitInfoCard}>
+            <SuitImage suit={suit} style={customStyles.suitPreview} resizeMode="contain" />
             <Text style={customStyles.suitName}>{suit.name}</Text>
             <Text style={customStyles.tailorInfo}>
               by {suit.tailor?.name || 'Expert Tailor'}
@@ -295,6 +297,14 @@ const customStyles = StyleSheet.create({
     marginBottom: spacing.lg,
     borderWidth: 1,
     borderColor: colors.primary,
+  },
+  suitPreview: {
+    width: '100%',
+    height: 220,
+    borderRadius: borderRadius.md,
+    marginBottom: spacing.md,
+    backgroundColor: colors.surfaceLight,
+    alignSelf: 'center',
   },
   suitName: {
     fontSize: typography.lg,

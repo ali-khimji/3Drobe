@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsNumber, Min } from 'class-validator';
 
 export class ScanQualityDto {
   @ApiProperty({ enum: ['good', 'borderline', 'bad'] })
@@ -100,6 +101,8 @@ export class CompleteScanUploadDto {
     description: 'Number of images successfully uploaded',
     example: 150,
   })
+  @IsNumber()
+  @Min(1)
   uploadedCount: number;
 }
 

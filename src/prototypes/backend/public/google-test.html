@@ -9,7 +9,7 @@
       function handleCredentialResponse(response) {
         console.log("Google ID Token:", response.credential);
 
-        fetch("http://localhost:3000/auth/login/google", {
+        fetch("http://3.151.178.116/auth/login/google", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ idToken: response.credential }),

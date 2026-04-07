@@ -27,6 +27,10 @@ import { CreateSuitDto } from '../dto/create-suit.dto';
 import { UpdateSuitDto } from '../dto/update-suit.dto';
 import { SuitResponseDto } from '../dto/suit-response.dto';
 import { SuitsListResponseDto } from '../dto/suits-list-response.dto';
+import {
+  InitiateSuitImageUploadDto,
+  InitiateSuitImageUploadResponseDto,
+} from '../dto/suit-image-upload.dto';
 import { Types } from 'mongoose';
 
 @ApiTags('Suits')
@@ -161,6 +165,24 @@ export class SuitsController {
   ): Promise<SuitResponseDto> {
     const suit = await this.suitsService.create(req.user._id, createSuitDto);
     return this.formatSuitResponse(suit);
+  }
+
+  @UseGuards(TailorGuard)
+  @ApiBearerAuth()
+  @Post(':id/images/upload-urls')
+  @ApiOperation({ summary: 'Generate signed upload URLs for suit images (Owner tailor only)' })
+  @ApiParam({ name: 'id', description: 'Suit ID' })
+  @ApiBody({ type: InitiateSuitImageUploadDto })
+  @ApiResponse({ status: 201, description: 'Upload URLs generated', type: InitiateSuitImageUploadResponseDto })
+  @ApiResponse({ status: 403, description: 'Access denied or not owner' })
+  @ApiResponse({ status: 404, description: 'Suit not found' })
+  async createSuitImageUploadUrls(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() dto: InitiateSuitImageUploadDto,
+  ): Promise<InitiateSuitImageUploadResponseDto> {
+    this.validateObjectId(id);
+    return this.suitsService.createImageUploadUrls(id, req.user._id, dto.files);
   }
 
   @UseGuards(TailorGuard)

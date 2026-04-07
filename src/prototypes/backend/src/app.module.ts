@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import databaseConfig from './config/database.config';
 import awsConfig from './config/aws.config';
+import scannerConfig from './config/scanner.config';
 import { CommonModule } from './common/common.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
@@ -13,12 +14,13 @@ import { ScansModule } from './scans/scans.module';
 import { RecommendationsModule } from './recommendations/recommendations.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { HealthController } from './health.controller';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [databaseConfig, awsConfig],
+      load: [databaseConfig, awsConfig, scannerConfig],
       envFilePath: ['.env'],
     }),
 
@@ -40,5 +42,6 @@ import { NotificationsModule } from './notifications/notifications.module';
     AnalyticsModule,
     NotificationsModule,
   ],
+  controllers: [HealthController],
 })
 export class AppModule {}

@@ -6,6 +6,7 @@ import { Suit, SuitDocument } from '../schemas/suit.schema';
 import { NotFoundException, ForbiddenException } from '@nestjs/common';
 import { CreateSuitDto } from '../dto/create-suit.dto';
 import { UpdateSuitDto } from '../dto/update-suit.dto';
+import { S3Service } from '../../common/services/s3.service';
 
 describe('SuitsService', () => {
   let service: SuitsService;
@@ -34,6 +35,14 @@ describe('SuitsService', () => {
     toObject: jest.fn().mockReturnValue(this),
   };
 
+  const mockS3Service = {
+    generateSuitAssetKey: jest
+      .fn()
+      .mockImplementation((suitId: string, fileName: string) => `suits/${suitId}/${fileName}`),
+    getSignedUploadUrl: jest.fn().mockResolvedValue('https://s3.example.com/upload'),
+    getPublicUrl: jest.fn().mockImplementation((key: string) => `https://cdn.example.com/${key}`),
+  };
+
   // Create a mock constructor function
   const mockSuitModelConstructor = jest.fn().mockImplementation((data) => ({
     ...data,
@@ -56,6 +65,10 @@ describe('SuitsService', () => {
         {
           provide: getModelToken(Suit.name),
           useValue: mockSuitModelConstructor,
+        },
+        {
+          provide: S3Service,
+          useValue: mockS3Service,
         },
       ],
     }).compile();
@@ -300,6 +313,62 @@ describe('SuitsService', () => {
 
       expect(mockSuitModelConstructor.countDocuments).toHaveBeenCalledWith({ isActive: true });
       expect(result).toBe(5);
+    });
+  });
+
+  describe('createImageUploadUrls', () => {
+    it('should create signed upload URLs for suit images', async () => {
+      mockSuitModelConstructor.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(mockSuit),
+      });
+
+      const result = await service.createImageUploadUrls(mockSuitId, mockTailorId, [
+        {
+          fileName: 'lookbook.png',
+          contentType: 'image/png',
+        },
+      ]);
+
+      expect(mockS3Service.generateSuitAssetKey).toHaveBeenCalledWith(
+        mockSuitId,
+        expect.stringMatching(/\.png$/),
+      );
+      expect(mockS3Service.getSignedUploadUrl).toHaveBeenCalledWith({
+        key: expect.stringMatching(/^suits\/.+\.png$/),
+        contentType: 'image/png',
+      });
+      expect(result).toEqual({
+        uploads: [
+          {
+            key: expect.stringMatching(/^suits\/.+\.png$/),
+            uploadUrl: 'https://s3.example.com/upload',
+            publicUrl: expect.stringMatching(/^https:\/\/cdn\.example\.com\/suits\/.+\.png$/),
+          },
+        ],
+        expiresIn: 3600,
+      });
+    });
+
+    it('should default to jpeg when content type is missing or invalid', async () => {
+      mockSuitModelConstructor.findById.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(mockSuit),
+      });
+
+      await service.createImageUploadUrls(mockSuitId, mockTailorId, [
+        {
+          fileName: 'legacy-image',
+          contentType: undefined,
+        },
+      ]);
+
+      expect(mockS3Service.generateSuitAssetKey).toHaveBeenCalledWith(
+        mockSuitId,
+        expect.stringMatching(/\.jpg$/),
+      );
+      expect(mockS3Service.getSignedUploadUrl).toHaveBeenCalledWith({
+        key: expect.stringMatching(/^suits\/.+\.jpg$/),
+        contentType: 'image/jpeg',
+      });
     });
   });
 

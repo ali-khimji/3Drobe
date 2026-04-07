@@ -63,6 +63,7 @@ export interface SuitInfo {
   _id: string;
   name: string;
   category: string;
+  images?: string[];
 }
 
 export type OrderStatus = 'pending' | 'confirmed' | 'in-progress' | 'ready' | 'completed' | 'cancelled';

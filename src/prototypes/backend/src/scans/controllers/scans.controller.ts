@@ -5,12 +5,15 @@ import {
   Delete,
   Body,
   Param,
+  Headers,
   UseGuards,
   Request,
   HttpCode,
   HttpStatus,
   Logger,
+  ForbiddenException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   ApiTags,
   ApiOperation,
@@ -30,13 +33,17 @@ import {
   CompleteScanUploadDto,
   CompleteScanUploadResponseDto,
 } from '../dto/scan-response.dto';
+import { ScannerWebhookDto } from '../dto/scanner-webhook.dto';
 
 @ApiTags('Scans')
 @Controller('scans')
 export class ScansController {
   private readonly logger = new Logger(ScansController.name);
 
-  constructor(private readonly scansService: ScansService) {}
+  constructor(
+    private readonly scansService: ScansService,
+    private readonly configService: ConfigService,
+  ) {}
 
   @Post('initiate')
   @UseGuards(JwtAuthGuard)
@@ -58,6 +65,33 @@ export class ScansController {
   ): Promise<InitiateScanResponseDto> {
     this.logger.log(`POST /scans/initiate - User: ${req.user?._id}, Height: ${dto.userHeightCm}cm, Images: ${dto.expectedImageCount}`);
     return this.scansService.initiateScan(req.user._id, dto);
+  }
+
+  @Post('webhook/results')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Scanner webhook callback (internal)',
+    description:
+      'Called by the scanner service when processing completes. Authenticated via shared secret.',
+  })
+  @ApiResponse({ status: 200, description: 'Webhook received' })
+  @ApiResponse({ status: 403, description: 'Invalid webhook secret' })
+  async handleScannerWebhook(
+    @Body() dto: ScannerWebhookDto,
+    @Headers('x-webhook-secret') secret: string,
+  ): Promise<{ received: boolean }> {
+    const expectedSecret = this.configService.get<string>(
+      'scanner.webhookSecret',
+    );
+    if (secret !== expectedSecret) {
+      throw new ForbiddenException('Invalid webhook secret');
+    }
+
+    this.logger.log(
+      `Webhook received for scan ${dto.scan_id} with status: ${dto.status}`,
+    );
+    await this.scansService.handleScannerCallback(dto);
+    return { received: true };
   }
 
   @Post(':id/complete')

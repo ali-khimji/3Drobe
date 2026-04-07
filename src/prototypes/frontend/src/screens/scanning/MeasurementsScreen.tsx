@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -11,15 +11,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../../navigation/types';
 import { colors, spacing, typography, borderRadius } from '../../styles/theme';
+import { getActiveScan, getMyScans, Scan } from '../../services/scanService';
 
 type MeasurementsScreenNavigationProp = StackNavigationProp<RootStackParamList, 'Measurements'>;
 
 interface MeasurementItemProps {
   label: string;
-  value: string;
+  value: number;
   unit: string;
 }
 
@@ -27,7 +29,7 @@ const MeasurementItem: React.FC<MeasurementItemProps> = ({ label, value, unit })
   <View style={styles.measurementItem}>
     <Text style={styles.measurementLabel}>{label}</Text>
     <View style={styles.measurementValueContainer}>
-      <Text style={styles.measurementValue}>{value}</Text>
+      <Text style={styles.measurementValue}>{value.toFixed(1)}</Text>
       <Text style={styles.measurementUnit}>{unit}</Text>
     </View>
   </View>
@@ -35,20 +37,73 @@ const MeasurementItem: React.FC<MeasurementItemProps> = ({ label, value, unit })
 
 const MeasurementsScreen: React.FC = () => {
   const navigation = useNavigation<MeasurementsScreenNavigationProp>();
+  const [activeScan, setActiveScan] = useState<Scan | null>(null);
+  const [hasCompletedScanWithoutMeasurements, setHasCompletedScanWithoutMeasurements] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  // Placeholder measurements - will be replaced with real data
-  const measurements = {
-    chest: '40',
-    waist: '32',
-    hips: '38',
-    shoulders: '18',
-    sleeveLength: '25',
-    inseam: '32',
-    neck: '15.5',
-    armLength: '24',
-  };
+  const loadMeasurements = useCallback(async () => {
+    setLoading(true);
+    setHasCompletedScanWithoutMeasurements(false);
 
-  const hasScanned = true; // Set to true for testing purposes
+    const activeResult = await getActiveScan();
+    if (activeResult.success && activeResult.data?.measurements) {
+      setActiveScan(activeResult.data);
+      setLoading(false);
+      return;
+    }
+
+    const scansResult = await getMyScans();
+    if (scansResult.success && scansResult.data?.scans) {
+      const completedWithMeasurements = scansResult.data.scans.find(
+        (scan) => scan.status === 'completed' && !!scan.measurements,
+      );
+      if (completedWithMeasurements) {
+        setActiveScan(completedWithMeasurements);
+      } else {
+        setActiveScan(null);
+        // Check if there's a completed scan but no measurements
+        const anyCompleted = scansResult.data.scans.some(
+          (scan) => scan.status === 'completed',
+        );
+        setHasCompletedScanWithoutMeasurements(anyCompleted);
+      }
+    } else {
+      setActiveScan(null);
+    }
+
+    setLoading(false);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadMeasurements();
+    }, [loadMeasurements]),
+  );
+
+  const measurements = useMemo(() => {
+    const measurementData = activeScan?.measurements;
+    if (!measurementData) {
+      return [] as Array<{ label: string; value: number; unit: string }>;
+    }
+
+    return [
+      { label: 'Height', value: measurementData.height, unit: 'cm' },
+      { label: 'Chest', value: measurementData.chest, unit: 'cm' },
+      { label: 'Waist', value: measurementData.waist, unit: 'cm' },
+      { label: 'Hips', value: measurementData.hips, unit: 'cm' },
+      { label: 'Shoulders', value: measurementData.shoulders, unit: 'cm' },
+      { label: 'Sleeve', value: measurementData.sleeveLength, unit: 'cm' },
+      { label: 'Inseam', value: measurementData.inseam, unit: 'cm' },
+      { label: 'Neck', value: measurementData.neck, unit: 'cm' },
+      { label: 'Arm', value: measurementData.armLength, unit: 'cm' },
+    ].filter((item) => typeof item.value === 'number') as Array<{
+      label: string;
+      value: number;
+      unit: string;
+    }>;
+  }, [activeScan]);
+
+  const hasScanned = measurements.length > 0;
 
   return (
     <LinearGradient
@@ -73,20 +128,24 @@ const MeasurementsScreen: React.FC = () => {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {hasScanned ? (
+          {loading ? (
+            <View style={styles.noScanContainer}>
+              <Text style={styles.noScanDescription}>Loading measurements...</Text>
+            </View>
+          ) : hasScanned ? (
             <>
               {/* Measurements Grid */}
               <View style={styles.measurementsCard}>
                 <Text style={styles.cardTitle}>Body Measurements</Text>
                 <View style={styles.measurementsGrid}>
-                  <MeasurementItem label="Chest" value={measurements.chest} unit="in" />
-                  <MeasurementItem label="Waist" value={measurements.waist} unit="in" />
-                  <MeasurementItem label="Hips" value={measurements.hips} unit="in" />
-                  <MeasurementItem label="Shoulders" value={measurements.shoulders} unit="in" />
-                  <MeasurementItem label="Sleeve" value={measurements.sleeveLength} unit="in" />
-                  <MeasurementItem label="Inseam" value={measurements.inseam} unit="in" />
-                  <MeasurementItem label="Neck" value={measurements.neck} unit="in" />
-                  <MeasurementItem label="Arm" value={measurements.armLength} unit="in" />
+                  {measurements.map((measurement) => (
+                    <MeasurementItem
+                      key={measurement.label}
+                      label={measurement.label}
+                      value={measurement.value}
+                      unit={measurement.unit}
+                    />
+                  ))}
                 </View>
               </View>
 
@@ -106,15 +165,20 @@ const MeasurementsScreen: React.FC = () => {
               </TouchableOpacity>
             </>
           ) : (
-            /* No scan yet */
+            /* No scan yet or scan without measurements */
             <View style={styles.noScanContainer}>
               <View style={styles.noScanIconContainer}>
                 <Ionicons name="resize-outline" size={48} color={colors.primary} />
               </View>
-              <Text style={styles.noScanTitle}>No Measurements Yet</Text>
+              <Text style={styles.noScanTitle}>
+                {hasCompletedScanWithoutMeasurements
+                  ? 'Measurements Unavailable'
+                  : 'No Measurements Yet'}
+              </Text>
               <Text style={styles.noScanDescription}>
-                Complete a body scan to see your measurements here. Your measurements
-                will be used to find perfectly fitting suits.
+                {hasCompletedScanWithoutMeasurements
+                  ? 'Your scan completed but measurements could not be extracted. Please try scanning again to get your body measurements.'
+                  : 'Complete a body scan to see your measurements here. Your measurements will be used to find perfectly fitting suits.'}
               </Text>
               <TouchableOpacity
                 style={styles.actionButton}
@@ -126,7 +190,9 @@ const MeasurementsScreen: React.FC = () => {
                   end={{ x: 1, y: 0 }}
                   style={styles.actionButtonGradient}
                 >
-                  <Text style={styles.actionButtonText}>Start Your First Scan</Text>
+                  <Text style={styles.actionButtonText}>
+                    {hasCompletedScanWithoutMeasurements ? 'Rescan' : 'Start Your First Scan'}
+                  </Text>
                 </LinearGradient>
               </TouchableOpacity>
             </View>

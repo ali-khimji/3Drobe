@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   FlatList,
   StatusBar,
-  Alert,
   ActivityIndicator,
   RefreshControl,
   Modal,
@@ -14,14 +13,26 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  Image,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { colors, spacing, typography, borderRadius } from '../../styles/theme';
-import { suitsService, Suit, CreateSuitData, Fabric, Style, CustomizationOptions } from '../../services/suitsService';
+import {
+  suitsService,
+  Suit,
+  CreateSuitData,
+  Fabric,
+  Style,
+  CustomizationOptions,
+  uploadSuitImages,
+} from '../../services/suitsService';
 import { showAlert } from '../../utils/platform';
+import { getBundledFallbackImage } from '../../utils/suitImages';
+import SuitImage from '../../components/SuitImage';
 
 type SuitCategory = 'two-piece' | 'three-piece' | 'tuxedo' | 'blazer' | 'custom';
 
@@ -43,6 +54,8 @@ const DEFAULT_CUSTOMIZATION_OPTIONS: CustomizationOptions = {
   liningOptions: ['Full Lining', 'Half Lining', 'Unlined'],
 };
 
+const isRemoteImage = (uri: string) => /^https?:\/\//i.test(uri);
+
 export default function CatalogManagementScreen() {
   const navigation = useNavigation();
   const [suits, setSuits] = useState<Suit[]>([]);
@@ -58,6 +71,7 @@ export default function CatalogManagementScreen() {
   const [formDescription, setFormDescription] = useState('');
   const [formBasePrice, setFormBasePrice] = useState('');
   const [formCategory, setFormCategory] = useState<SuitCategory>('two-piece');
+  const [formImages, setFormImages] = useState<string[]>([]);
 
   // Form state - Fabrics
   const [formFabrics, setFormFabrics] = useState<Fabric[]>([]);
@@ -113,6 +127,7 @@ export default function CatalogManagementScreen() {
     setFormDescription('');
     setFormBasePrice('');
     setFormCategory('two-piece');
+    setFormImages([]);
     setFormFabrics([{ fabricId: 'default-wool', name: 'Wool Blend', priceModifier: 0 }]);
     setFormStyles([{ styleId: 'default-classic', name: 'Classic Fit', priceModifier: 0 }]);
     setFormColors(['Navy', 'Charcoal', 'Black']);
@@ -135,11 +150,12 @@ export default function CatalogManagementScreen() {
       setFormDescription(suit.description);
       setFormBasePrice(suit.basePrice.toString());
       setFormCategory(suit.category);
+      setFormImages(suit.images || []);
       setFormFabrics(suit.availableFabrics || []);
       setFormStyles(suit.availableStyles || []);
       setFormColors(suit.availableColors || []);
       setFormCustomizationOptions(suit.customizationOptions || DEFAULT_CUSTOMIZATION_OPTIONS);
-      setFormTags(suit.tags || []);
+      setFormTags(suit.occasions || []);
     } else {
       resetForm();
     }
@@ -249,6 +265,43 @@ export default function CatalogManagementScreen() {
     setFormTags(formTags.filter(t => t !== tag));
   };
 
+  const handlePickImages = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      showAlert('Permission required', 'Please allow photo library access to upload suit images.');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsMultipleSelection: true,
+      quality: 0.9,
+      selectionLimit: 8,
+    });
+
+    if (result.canceled) {
+      return;
+    }
+
+    const pickedUris = result.assets
+      .map((asset) => asset.uri)
+      .filter((uri): uri is string => !!uri);
+
+    setFormImages((current) => {
+      const merged = [...current];
+      for (const uri of pickedUris) {
+        if (!merged.includes(uri) && merged.length < 8) {
+          merged.push(uri);
+        }
+      }
+      return merged;
+    });
+  };
+
+  const handleRemoveImage = (imageUri: string) => {
+    setFormImages((current) => current.filter((uri) => uri !== imageUri));
+  };
+
   const handleSaveSuit = async () => {
     if (!formName.trim() || !formDescription.trim() || !formBasePrice) {
       showAlert('Error', 'Please fill in all required fields');
@@ -278,43 +331,95 @@ export default function CatalogManagementScreen() {
 
     setIsSubmitting(true);
     try {
+      const existingRemoteImages = formImages.filter(isRemoteImage);
+      const pendingLocalImages = formImages.filter((uri) => !isRemoteImage(uri));
+
       const suitData = {
         name: formName.trim(),
         description: formDescription.trim(),
         basePrice: price,
         category: formCategory,
+        images: existingRemoteImages,
         availableFabrics: formFabrics,
         availableStyles: formStyles,
         availableColors: formColors,
         customizationOptions: formCustomizationOptions,
-        tags: formTags,
+        occasions: formTags,
       };
 
+      let savedSuit: Suit | null = null;
+
       if (editingSuit) {
-        // Update existing suit
         const result = await suitsService.updateSuit(editingSuit._id, suitData);
 
         if (result.success && result.data) {
-          setSuits(suits.map(s => s._id === editingSuit._id ? result.data! : s));
-          setIsModalVisible(false);
-          resetForm();
-          showAlert('Success', 'Suit updated successfully');
+          savedSuit = result.data;
         } else {
           showAlert('Error', result.error?.message || 'Failed to update suit');
+          return;
         }
       } else {
-        // Create new suit
         const result = await suitsService.createSuit(suitData as CreateSuitData);
 
         if (result.success && result.data) {
-          setSuits([result.data, ...suits]);
-          setIsModalVisible(false);
-          resetForm();
-          showAlert('Success', 'Suit created successfully');
+          savedSuit = result.data;
         } else {
           showAlert('Error', result.error?.message || 'Failed to create suit');
+          return;
         }
       }
+
+      if (!savedSuit) {
+        showAlert('Error', 'Suit could not be saved');
+        return;
+      }
+
+      let finalSuit = savedSuit;
+      if (pendingLocalImages.length > 0) {
+        const uploadResult = await uploadSuitImages(savedSuit._id, pendingLocalImages);
+        if (!uploadResult.success || !uploadResult.data) {
+          setSuits((current) => (
+            editingSuit
+              ? current.map((suit) => (suit._id === savedSuit!._id ? savedSuit! : suit))
+              : [savedSuit!, ...current]
+          ));
+          setIsModalVisible(false);
+          resetForm();
+          showAlert(
+            'Partial success',
+            uploadResult.error?.message || 'Suit saved, but image upload failed.',
+          );
+          return;
+        }
+
+        const mergedImages = [...existingRemoteImages, ...uploadResult.data];
+        const imageUpdateResult = await suitsService.updateSuit(savedSuit._id, {
+          images: mergedImages,
+        });
+
+        if (!imageUpdateResult.success || !imageUpdateResult.data) {
+          setSuits((current) => (
+            editingSuit
+              ? current.map((suit) => (suit._id === savedSuit!._id ? savedSuit! : suit))
+              : [savedSuit!, ...current]
+          ));
+          setIsModalVisible(false);
+          resetForm();
+          showAlert('Partial success', 'Suit saved, but final image links could not be stored.');
+          return;
+        }
+
+        finalSuit = imageUpdateResult.data;
+      }
+
+      setSuits((current) => (
+        editingSuit
+          ? current.map((suit) => (suit._id === finalSuit._id ? finalSuit : suit))
+          : [finalSuit, ...current]
+      ));
+      setIsModalVisible(false);
+      resetForm();
+      showAlert('Success', editingSuit ? 'Suit updated successfully' : 'Suit created successfully');
     } catch (error) {
       showAlert('Error', 'An unexpected error occurred');
     } finally {
@@ -376,9 +481,7 @@ export default function CatalogManagementScreen() {
       activeOpacity={0.7}
       onPress={handleOpenModal.bind(null, item)}
     >
-      <View style={styles.itemIcon}>
-        <Ionicons name="shirt" size={24} color={colors.text} />
-      </View>
+      <SuitImage suit={item} style={styles.itemIcon} resizeMode="cover" />
       
       <View style={styles.itemInfo}>
         <Text style={styles.itemName}>{item.name}</Text>
@@ -602,6 +705,55 @@ export default function CatalogManagementScreen() {
                         </TouchableOpacity>
                       ))}
                     </View>
+
+                    <Text style={styles.inputLabel}>Images</Text>
+                    {formImages.length === 0 && (
+                      <View style={styles.defaultImagePreviewCard}>
+                        <Image
+                          source={getBundledFallbackImage({
+                            name: formName,
+                            category: formCategory,
+                            availableColors: formColors,
+                          })}
+                          style={styles.defaultImagePreview}
+                          resizeMode="contain"
+                        />
+                        <Text style={styles.defaultImagePreviewText}>
+                          Default repo image will be used if you do not upload one.
+                        </Text>
+                      </View>
+                    )}
+                    <TouchableOpacity style={styles.imagePickerButton} onPress={handlePickImages}>
+                      <Ionicons name="images-outline" size={18} color="#fff" />
+                      <Text style={styles.imagePickerButtonText}>
+                        {formImages.length > 0 ? 'Add More Images' : 'Choose Images'}
+                      </Text>
+                    </TouchableOpacity>
+
+                    {formImages.length > 0 && (
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        style={styles.imagePreviewList}
+                        contentContainerStyle={styles.imagePreviewListContent}
+                      >
+                        {formImages.map((imageUri) => (
+                          <View key={imageUri} style={styles.formImageCard}>
+                            <Image
+                              source={{ uri: imageUri }}
+                              style={styles.formImagePreview}
+                              resizeMode="cover"
+                            />
+                            <TouchableOpacity
+                              style={styles.formImageRemoveButton}
+                              onPress={() => handleRemoveImage(imageUri)}
+                            >
+                              <Ionicons name="close-circle" size={22} color="#fff" />
+                            </TouchableOpacity>
+                          </View>
+                        ))}
+                      </ScrollView>
+                    )}
                   </View>
                 )}
 
@@ -921,9 +1073,6 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: borderRadius.md,
-    backgroundColor: colors.surfaceLight,
-    justifyContent: 'center',
-    alignItems: 'center',
     marginRight: spacing.md,
   },
   itemInfo: {
@@ -1064,6 +1213,65 @@ const styles = StyleSheet.create({
   categoryButtonTextActive: {
     color: '#fff',
     fontWeight: typography.semibold,
+  },
+  defaultImagePreviewCard: {
+    marginBottom: spacing.md,
+    borderRadius: borderRadius.md,
+    backgroundColor: colors.surfaceLight,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    alignItems: 'center',
+  },
+  defaultImagePreview: {
+    width: '100%',
+    height: 180,
+    borderRadius: borderRadius.sm,
+    backgroundColor: colors.surface,
+    marginBottom: spacing.sm,
+  },
+  defaultImagePreviewText: {
+    color: colors.textMuted,
+    fontSize: typography.sm,
+    textAlign: 'center',
+  },
+  imagePickerButton: {
+    marginBottom: spacing.md,
+    borderRadius: borderRadius.md,
+    backgroundColor: colors.primary,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  imagePickerButtonText: {
+    color: '#fff',
+    fontWeight: typography.semibold,
+  },
+  imagePreviewList: {
+    marginBottom: spacing.lg,
+  },
+  imagePreviewListContent: {
+    gap: spacing.sm,
+  },
+  formImageCard: {
+    width: 120,
+    height: 120,
+    borderRadius: borderRadius.md,
+    overflow: 'hidden',
+    position: 'relative',
+    backgroundColor: colors.surfaceLight,
+  },
+  formImagePreview: {
+    width: '100%',
+    height: '100%',
+  },
+  formImageRemoveButton: {
+    position: 'absolute',
+    top: spacing.xs,
+    right: spacing.xs,
   },
   modalActions: {
     flexDirection: 'row',

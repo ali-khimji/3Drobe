@@ -59,19 +59,36 @@ prototypes/
 
 See instructions in `/src/sprint1_product/README.md` for the complete Docker setup that runs both backend and frontend together.
 
-### Option 2: Running Services Individually (NOT EASY TO DO)
+### Option 2: Running Services Locally
 
-#### Backend
+First, switch all services to local mode from the repo root:
+```bash
+./dev-mode.sh local
+```
+
+Then start each service in a separate terminal:
+
+#### Terminal 1 — Backend
 ```bash
 cd backend
-cp .env.example .env  # Configure environment variables
+cp .env.example .env  # First time only — configure environment variables
 npm install
 npm run start:dev
 ```
 Access at: http://localhost:3000
 API Docs: http://localhost:3000/swagger
 
-#### Frontend
+#### Terminal 2 — Scanner
+```bash
+cd scanner
+source .venv/bin/activate
+pip install -r requirements.txt  # First time only
+python -m src.server
+```
+Access at: http://localhost:8000
+Health check: http://localhost:8000/health
+
+#### Terminal 3 — Frontend
 ```bash
 cd frontend
 npm install
@@ -82,6 +99,14 @@ Access at: http://localhost:19006
 **Note:** Frontend requires backend to be running.
 
 **Web Browser Tip:** The UI is optimized for mobile screens. On desktop browsers, you may need to **zoom out** (Cmd/Ctrl + `-` or set zoom to 75-90%) to see all content properly on certain pages.
+
+#### Switching back to AWS
+```bash
+# From the repo root
+./dev-mode.sh aws
+```
+
+Run `./dev-mode.sh status` to check which mode you're in.
 
 ## Test Credentials
 
@@ -356,22 +381,31 @@ The Sprint 1 pipeline produces:
 <scan_id>_mesh.obj   (placeholder)
 ```
 
-## Running the Scanner (Sprint 1)
+## Running the Scanner
 
 Inside the `scanner/` folder:
 
+### As a local HTTP service (used by backend)
 ```bash
+cd scanner
+source .venv/bin/activate
+python -m src.server
+```
+The scanner listens on port 8000 and receives jobs from the backend via POST `/process`.
+
+### CLI mode (for testing the pipeline directly)
+```bash
+cd scanner
+source .venv/bin/activate
 python -m src.main <scan_id> data/scans/<folder_name> aruco <height_cm>
 ```
 
 Example:
-
 ```bash
 python -m src.main TestUser data/scans/PersonSpinning aruco 175
 ```
 
 Outputs are placed in:
-
 ```
 scanner/data/outputs/
 ```

@@ -17,6 +17,7 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { colors, spacing, typography, borderRadius } from '../../styles/theme';
 import { ordersService, Order } from '../../services/ordersService';
 import { showAlert } from '../../utils/platform';
+import SuitImage from '../../components/SuitImage';
 
 export default function OrderHistoryScreen() {
   const navigation = useNavigation();
@@ -120,6 +121,7 @@ export default function OrderHistoryScreen() {
       </View>
       
       <View style={styles.orderContent}>
+        <SuitImage suit={item.suit || {}} style={styles.orderImage} resizeMode="contain" />
         <Text style={styles.orderDetail}>Order #{item._id?.slice(-8) || item._id}</Text>
         <Text style={styles.orderDetail}>Placed on {formatDate(item.createdAt)}</Text>
         {item.tailor && (
@@ -276,6 +278,14 @@ const styles = StyleSheet.create({
   },
   orderContent: {
     marginBottom: spacing.md,
+  },
+  orderImage: {
+    width: '100%',
+    height: 180,
+    borderRadius: borderRadius.md,
+    backgroundColor: colors.surfaceLight,
+    marginBottom: spacing.md,
+    alignSelf: 'center',
   },
   orderDetail: {
     color: colors.textSecondary,

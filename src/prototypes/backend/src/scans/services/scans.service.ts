@@ -5,10 +5,14 @@ import {
   ForbiddenException,
   Logger,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Scan, ScanDocument } from '../schemas/scan.schema';
 import { S3Service } from '../../common/services/s3.service';
+import { ScannerClientService } from './scanner-client.service';
+import { NotificationsService } from '../../notifications/services/notifications.service';
+import { MeasurementsService } from '../../measurements/services/measurements.service';
 import {
   InitiateScanDto,
   InitiateScanResponseDto,
@@ -17,6 +21,7 @@ import {
   ScanResponseDto,
   CompleteScanUploadResponseDto,
 } from '../dto/scan-response.dto';
+import { ScannerWebhookDto } from '../dto/scanner-webhook.dto';
 
 @Injectable()
 export class ScansService {
@@ -25,6 +30,10 @@ export class ScansService {
   constructor(
     @InjectModel(Scan.name) private scanModel: Model<ScanDocument>,
     private readonly s3Service: S3Service,
+    private readonly scannerClient: ScannerClientService,
+    private readonly configService: ConfigService,
+    private readonly notificationsService: NotificationsService,
+    private readonly measurementsService: MeasurementsService,
   ) {}
 
   /**
@@ -109,21 +118,63 @@ export class ScansService {
     }
 
     scan.uploadedImageCount = uploadedCount;
-    scan.status = 'uploaded';
+    scan.status = 'processing';
+    scan.processingStartedAt = new Date();
     await scan.save();
 
     this.logger.log(
-      `Scan ${scanId} upload completed with ${uploadedCount} images`,
+      `Scan ${scanId} upload completed with ${uploadedCount} images. Triggering scanner.`,
     );
 
-    // TODO: In the future, trigger the Python scanner pipeline here
-    // For now, we just mark it as uploaded and the scanner will be triggered manually
-    // or via a separate job queue (Bull, etc.)
+    // Build callback URL for the scanner to POST results back
+    const callbackBaseUrl =
+      this.configService.get<string>('scanner.callbackBaseUrl') ||
+      'http://3.151.178.116';
+    const callbackUrl = `${callbackBaseUrl}/scans/webhook/results`;
+
+    // Fire-and-forget: trigger scanner, handle failure gracefully
+    this.scannerClient
+      .triggerProcessing({
+        scanId,
+        userId,
+        imageKeys: scan.imageKeys,
+        userHeightCm: scan.userHeightCm,
+        s3Bucket:
+          this.configService.get<string>('aws.s3.bucket') || '3drobe-images',
+        callbackUrl,
+      })
+      .then(({ accepted, error }) => {
+        if (!accepted) {
+          this.logger.error(
+            `Scanner did not accept scan ${scanId}: ${error}`,
+          );
+          this.scanModel
+            .findByIdAndUpdate(scanId, {
+              status: 'failed',
+              errorMessage: `Scanner service unavailable: ${error}`,
+              processingCompletedAt: new Date(),
+            })
+            .exec();
+        }
+      })
+      .catch((err) => {
+        this.logger.error(
+          `Unexpected error triggering scanner for ${scanId}`,
+          err,
+        );
+        this.scanModel
+          .findByIdAndUpdate(scanId, {
+            status: 'failed',
+            errorMessage: 'Failed to connect to scanner service',
+            processingCompletedAt: new Date(),
+          })
+          .exec();
+      });
 
     return {
       scanId,
       status: scan.status,
-      message: `Upload complete with ${uploadedCount} images. Processing will begin shortly.`,
+      message: `Upload complete with ${uploadedCount} images. Processing has been triggered.`,
     };
   }
 
@@ -203,8 +254,166 @@ export class ScansService {
   }
 
   /**
+   * Handle the webhook callback from the scanner pipeline.
+   * Maps scanner output to backend schemas, updates the scan, creates measurements and notifications.
+   */
+  async handleScannerCallback(dto: ScannerWebhookDto): Promise<void> {
+    const scanId = dto.scan_id;
+    this.logger.log(
+      `Received scanner callback for scan ${scanId} with status: ${dto.status}`,
+    );
+
+    const scan = await this.scanModel.findById(scanId);
+    if (!scan) {
+      this.logger.error(`Scanner callback for unknown scan: ${scanId}`);
+      return;
+    }
+
+    const userId = scan.userId.toString();
+
+    // FAILURE path
+    if (dto.status === 'failed') {
+      await this.updateScanResults(scanId, {
+        status: 'failed',
+        errorMessage: dto.error_message || 'Scanner processing failed',
+      });
+
+      await this.notificationsService.createNotification(
+        userId,
+        'scan_complete',
+        'Scan Failed',
+        dto.error_message ||
+          'Your body scan could not be processed. Please try again.',
+        { scanId },
+      );
+      return;
+    }
+
+    // SUCCESS path — map measurements from mm to cm
+    let measurements: any = undefined;
+    if (dto.measurements_mm) {
+      const mm = dto.measurements_mm;
+      const mmToCm = (v?: number) =>
+        v != null ? Math.round((v / 10) * 10) / 10 : undefined;
+
+      measurements = {
+        height: mmToCm(mm.height_mm),
+        chest: mmToCm(mm.chest_mm),
+        waist: mmToCm(mm.waist_mm),
+        hips: mmToCm(mm.hips_mm),
+        shoulders: mmToCm(mm.shoulder_mm),
+        sleeveLength: mmToCm(mm.sleeve_length_mm),
+        inseam: mmToCm(mm.inseam_length_mm),
+        neck: mmToCm(mm.collar_mm),
+        armLength: mmToCm(mm.arm_length_mm),
+      };
+    }
+
+    // Map processing results from snake_case to camelCase
+    let processingResults: any = undefined;
+    if (dto.processing_results) {
+      const pr = dto.processing_results;
+      processingResults = {
+        status: pr.status,
+        segBackend: pr.seg_backend,
+        numFrames: pr.num_frames,
+        segmentedFrames: pr.segmented_frames,
+        framesWithBbox: pr.frames_with_bbox,
+        scanQuality: pr.scan_quality
+          ? {
+              grade: pr.scan_quality.grade,
+              notes: pr.scan_quality.notes || [],
+              numFrames: pr.scan_quality.num_frames,
+              numWithBbox: pr.scan_quality.num_with_bbox,
+              fracWithBbox: pr.scan_quality.frac_with_bbox,
+              meanMaskCoverage: pr.scan_quality.mean_mask_coverage,
+              stdMaskCoverage: pr.scan_quality.std_mask_coverage,
+              meanBboxAreaFrac: pr.scan_quality.mean_bbox_area_frac,
+              minBboxAreaFrac: pr.scan_quality.min_bbox_area_frac,
+              maxBboxAreaFrac: pr.scan_quality.max_bbox_area_frac,
+              numMasksTouchingEdges:
+                pr.scan_quality.num_masks_touching_edges,
+              fracMasksTouchingEdges:
+                pr.scan_quality.frac_masks_touching_edges,
+            }
+          : undefined,
+        scaleEstimation: pr.scale_estimation
+          ? {
+              userHeightMm: pr.scale_estimation.user_height_mm,
+              markerHeightMmMean: pr.scale_estimation.marker_height_mm_mean,
+              markerHeightMmStd: pr.scale_estimation.marker_height_mm_std,
+              mmPerPixelFloorMean:
+                pr.scale_estimation.mm_per_pixel_floor_mean,
+              usedFrames: pr.scale_estimation.used_frames,
+            }
+          : undefined,
+        viewSelection: pr.view_selection
+          ? {
+              selectedIndices: pr.view_selection.selected_indices,
+              numSelected: pr.view_selection.num_selected,
+            }
+          : undefined,
+      };
+    }
+
+    // Update scan record with results
+    await this.updateScanResults(scanId, {
+      status: 'completed',
+      meshKey: dto.mesh_s3_key,
+      resultsKey: dto.results_s3_key,
+      processingResults,
+      measurements,
+    });
+
+    // If scanner deleted source images, clear the references
+    if (dto.images_deleted) {
+      await this.scanModel
+        .findByIdAndUpdate(scanId, {
+          imageKeys: [],
+          uploadedImageCount: 0,
+        })
+        .exec();
+      this.logger.log(
+        `Cleared image keys for scan ${scanId} (images deleted by scanner)`,
+      );
+    }
+
+    // Auto-create measurement record from scan data
+    if (measurements) {
+      try {
+        await this.measurementsService.create(userId, {
+          height: measurements.height,
+          chest: measurements.chest,
+          waist: measurements.waist,
+          hips: measurements.hips,
+          shoulders: measurements.shoulders,
+          sleeveLength: measurements.sleeveLength,
+          inseam: measurements.inseam,
+          neck: measurements.neck,
+          source: 'scan',
+          notes: `Auto-generated from scan ${scanId}`,
+        });
+        this.logger.log(`Created measurement record from scan ${scanId}`);
+      } catch (error) {
+        this.logger.error(
+          `Failed to create measurement from scan ${scanId}`,
+          error,
+        );
+      }
+    }
+
+    // Send success notification
+    await this.notificationsService.createNotification(
+      userId,
+      'scan_complete',
+      'Scan Complete!',
+      'Your body scan has been processed. View your measurements and 3D model now.',
+      { scanId },
+    );
+  }
+
+  /**
    * Update scan with processing results (called by scanner pipeline)
-   * This would typically be called via a webhook or job completion handler
    */
   async updateScanResults(
     scanId: string,
